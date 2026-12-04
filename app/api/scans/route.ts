@@ -1,4 +1,4 @@
-import { listScanHistory, saveScanRecord } from "@/core/scan-history";
+import { clearScanHistory, deleteStoredScan, listScanHistory, saveScanRecord } from "@/core/scan-history";
 import { LockfileInputError, MAX_LOCKFILE_BYTES, scanNpmLockText } from "@/core/upload-scan";
 
 export const runtime = "nodejs";
@@ -39,6 +39,19 @@ function safeProjectName(value: string | null): string {
 
 export async function GET(): Promise<Response> {
   return Response.json({ scans: await listScanHistory() });
+}
+
+export async function DELETE(request: Request): Promise<Response> {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try { if (new URL(origin).host !== (request.headers.get("host") ?? new URL(request.url).host)) return Response.json({ error: "Cross-origin requests are not accepted" }, { status: 403 }); }
+    catch { return Response.json({ error: "Invalid request origin" }, { status: 403 }); }
+  }
+  const url = new URL(request.url);
+  if (url.searchParams.get("all") === "true") { await clearScanHistory(); return Response.json({ deleted: "all" }); }
+  const id = url.searchParams.get("id");
+  if (!id || !(await deleteStoredScan(id))) return Response.json({ error: "Saved scan was not found" }, { status: 404 });
+  return Response.json({ deleted: id });
 }
 
 export async function POST(request: Request): Promise<Response> {

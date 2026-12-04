@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, unlink, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import type { AuditReport } from "./types.ts";
 
@@ -108,4 +108,27 @@ export async function listScanHistory(
     }))
     .sort((left, right) => right.generatedAt.localeCompare(left.generatedAt))
     .slice(0, Math.max(0, limit));
+}
+
+export async function deleteStoredScan(id: string, reportsDirectory = defaultReportsDirectory()): Promise<boolean> {
+  const scanPath = scanFilePath(id, reportsDirectory);
+  if (!scanPath) return false;
+  const stored = await loadStoredScan(id, reportsDirectory);
+  try {
+    await unlink(scanPath);
+    if (stored) {
+      const latestPath = path.join(reportsDirectory, "audit-report.json");
+      try {
+        const latest = JSON.parse(await readFile(latestPath, "utf8")) as AuditReport;
+        if (latest.generatedAt === stored.report.generatedAt && latest.target.name === stored.report.target.name) await unlink(latestPath);
+      } catch { /* Latest report is absent or unreadable; the saved scan was still deleted. */ }
+    }
+    return true;
+  } catch { return false; }
+}
+
+export async function clearScanHistory(reportsDirectory = defaultReportsDirectory()): Promise<void> {
+  await rm(path.join(reportsDirectory, "scans"), { recursive: true, force: true });
+  await mkdir(path.join(reportsDirectory, "scans"), { recursive: true });
+  await unlink(path.join(reportsDirectory, "audit-report.json")).catch(() => undefined);
 }

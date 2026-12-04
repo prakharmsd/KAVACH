@@ -1,11 +1,13 @@
 import type { PackageVulnerabilities } from "./osv.ts";
 import type { AuditReport } from "./types.ts";
+import semver from "semver";
 
 export function buildAuditReport(
   targetName: string,
   packages: PackageVulnerabilities[],
   generatedAt = new Date().toISOString(),
   dataSource = "OSV.dev",
+  cacheUpdatedAt?: string,
 ): AuditReport {
   const findings = packages.filter((item) => item.vulnerabilities.length > 0);
   return {
@@ -13,6 +15,7 @@ export function buildAuditReport(
     generatedAt,
     target: { name: targetName },
     dataSource,
+    cacheUpdatedAt,
     status: findings.length > 0 ? "findings" : "clean",
     packagesScanned: packages.length,
     vulnerablePackages: findings.length,
@@ -45,6 +48,7 @@ export function buildIncompleteReport(
 export function fixedVersionsFor(
   vulnerability: NonNullable<AuditReport["findings"][number]["vulnerabilities"][number]>,
   packageName?: string,
+  installedVersion?: string,
 ): string[] {
   const affectedPackages = packageName
     ? (vulnerability.affected ?? []).filter(
@@ -56,5 +60,12 @@ export function fixedVersionsFor(
       (range.events ?? []).flatMap((event) => (event.fixed ? [event.fixed] : [])),
     ),
   );
-  return [...new Set(versions)];
+  const uniqueVersions = [...new Set(versions)];
+  const installed = installedVersion ? semver.valid(installedVersion) : null;
+  if (!installed) return uniqueVersions;
+
+  const validFixes = uniqueVersions.filter((version) => semver.valid(version));
+  const sameMajorFixes = validFixes.filter((version) => semver.major(version) === semver.major(installed));
+  const candidates = sameMajorFixes.length > 0 ? sameMajorFixes : validFixes;
+  return candidates.sort((left, right) => semver.compare(left, right)).slice(0, 1);
 }

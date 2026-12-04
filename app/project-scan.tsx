@@ -9,6 +9,7 @@ interface ScanResponse {
   id?: string;
   error?: string;
 }
+interface CacheResponse extends ScanResponse { entries?: number; updatedAt?: string | null; diagnostics?: string[]; report?: { status: string; dataSource?: string; providerErrors?: string[] } }
 
 export function ProjectScanForm() {
   const router = useRouter();
@@ -55,13 +56,37 @@ export function ProjectScanForm() {
       }
       setNotice("Scan saved locally. Opening its report…");
       formRef.current?.reset();
-      router.push(`/?scan=${encodeURIComponent(result.id)}`);
-      router.refresh();
+      window.location.assign(`/?scan=${encodeURIComponent(result.id)}#report`);
     } catch {
       setError("Could not reach the local KAVACH server. Check that it is still running.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function refreshCache() {
+    setError(""); setNotice("");
+    const form = formRef.current ? new FormData(formRef.current) : null;
+    const file = form?.get("lockfile");
+    const projectName = String(form?.get("projectName") ?? "").trim();
+    if (!(file instanceof File) || file.size === 0) { setError("Choose a package-lock.json file before updating the local database."); return; }
+    if (file.size > MAX_FILE_BYTES) { setError("This lockfile is larger than the 8 MiB limit."); return; }
+    if (!projectName) { setError("Add a project label before updating the local database."); return; }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/advisories/refresh", {
+        method: "POST", headers: { "content-type": "application/json", "x-project-name": projectName }, body: file,
+      });
+      const result = await response.json() as CacheResponse;
+      if (!response.ok) {
+        const detail = result.diagnostics?.join(" ") ?? result.report?.providerErrors?.join(" ");
+        setError([result.error ?? "Could not update the local advisory database.", detail].filter(Boolean).join(" "));
+        return;
+      }
+      setNotice(`Local database updated from ${result.report?.dataSource ?? "online advisory sources"}. ${result.entries ?? 0} package/version records available${result.updatedAt ? ` · ${new Date(result.updatedAt).toLocaleString()}` : ""}.`);
+      router.refresh();
+    } catch { setError("Could not reach the local KAVACH server."); }
+    finally { setBusy(false); }
   }
 
   return (
@@ -84,8 +109,9 @@ export function ProjectScanForm() {
           <input name="lockfile" type="file" accept=".json,application/json" required />
         </label>
         <div className="project-scan-actions">
-          <p>Your lockfile stays local. Package names and versions go to OSV; if OSV is unavailable, the same coordinates go to the npm Registry fallback.</p>
-          <button className="primary-button scan-submit" type="submit" disabled={busy}>{busy ? "Scanning…" : "Scan project"}<span aria-hidden="true">↗</span></button>
+          <p>Your lockfile stays local. Package names and versions go to OSV and, if needed, npm Registry. Successful scans refresh the local cache automatically.</p>
+          <div className="scan-button-group"><button className="secondary-button" type="button" onClick={refreshCache} disabled={busy}>{busy ? "Updating…" : "Update local database"}</button>
+            <button className="primary-button scan-submit" type="submit" disabled={busy}>{busy ? "Scanning…" : "Scan project"}<span aria-hidden="true">↗</span></button></div>
         </div>
       </form>
       {error && <p className="scan-feedback scan-error" role="alert">{error}</p>}

@@ -40,4 +40,5 @@ export interface AuditReport {
   findings: PackageScan[];
   error?: string;
   providerErrors?: string[];
+  cacheUpdatedAt?: string;
 }

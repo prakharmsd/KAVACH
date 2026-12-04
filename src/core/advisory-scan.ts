@@ -3,14 +3,20 @@ import { scanNpmRegistryPackages } from "./npm-audit.ts";
 import { scanOsvPackages, type OsvClientOptions } from "./osv.ts";
 import type { NpmLockedPackage } from "./npm-lock.ts";
 import type { AuditReport } from "./types.ts";
+import { cacheAdvisories, lookupCachedAdvisories } from "./advisory-cache.ts";
 
 export interface AdvisoryScanOptions extends OsvClientOptions {
   npmAuditFetcher?: typeof fetch;
   npmAuditEndpoint?: string;
+  cacheFilePath?: string;
 }
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown scan error";
+}
+
+async function updateCache(findings: Awaited<ReturnType<typeof scanOsvPackages>>, source: string, filePath?: string): Promise<string | undefined> {
+  try { return await cacheAdvisories(findings, source, filePath); } catch { return undefined; }
 }
 
 /** Use OSV first, then npm's bulk advisory service if OSV is unavailable. */
@@ -21,7 +27,8 @@ export async function scanWithAdvisoryFallback(
 ): Promise<AuditReport> {
   try {
     const findings = await scanOsvPackages(packages, options);
-    return buildAuditReport(targetName, findings, undefined, "OSV.dev");
+    const cacheUpdatedAt = await updateCache(findings, "OSV.dev", options.cacheFilePath);
+    return buildAuditReport(targetName, findings, undefined, "OSV.dev", cacheUpdatedAt);
   } catch (osvError) {
     try {
       const findings = await scanNpmRegistryPackages(packages, {
@@ -29,10 +36,21 @@ export async function scanWithAdvisoryFallback(
         endpoint: options.npmAuditEndpoint,
         timeoutMs: options.timeoutMs,
       });
-      return buildAuditReport(targetName, findings, undefined, "npm Registry (fallback)");
+      const cacheUpdatedAt = await updateCache(findings, "npm Registry", options.cacheFilePath);
+      return buildAuditReport(targetName, findings, undefined, "npm Registry (fallback)", cacheUpdatedAt);
     } catch (npmError) {
       const osvMessage = errorText(osvError);
       const npmMessage = errorText(npmError);
+      const cached = await lookupCachedAdvisories(packages, options.cacheFilePath);
+      if (cached) {
+        const sources = cached.sources.join(", ") || "previous provider scan";
+        const report = buildAuditReport(
+          targetName, cached.packages, undefined, `Local advisory cache (from ${sources})`, cached.updatedAt,
+        );
+        report.providerErrors = [`Online refresh failed; showing locally cached advisory data from ${cached.updatedAt}.`,
+          `OSV.dev failed: ${osvMessage}`, `npm Registry fallback failed: ${npmMessage}`];
+        return report;
+      }
       return buildIncompleteReport(
         targetName,
         packages.length,

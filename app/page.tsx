@@ -1,7 +1,9 @@
 import { loadLatestReport, loadLatestTrialReport } from "@/core/report-store";
 import { listScanHistory, loadStoredScan } from "@/core/scan-history";
-import { fixedVersionsFor } from "@/core/report";
 import { ProjectScanForm } from "./project-scan";
+import { ScanHistoryControls } from "./scan-history-controls";
+import { ReportViewToggle } from "./report-view-toggle";
+import { CacheAutoRefresh } from "./cache-auto-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -9,10 +11,6 @@ function statusLabel(status: string): string {
   if (status === "clean") return "No known findings";
   if (status === "findings") return "Review required";
   return "Scan incomplete";
-}
-
-function severityLabel(vulnerability: { database_specific?: { severity?: string }; severity?: Array<{ score?: string }> }): string {
-  return vulnerability.database_specific?.severity ?? vulnerability.severity?.[0]?.score ?? "Not provided";
 }
 
 interface DashboardPageProps {
@@ -34,6 +32,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   return (
     <main className="shell">
+      <CacheAutoRefresh />
       <header className="topbar">
         <a className="brand" href="/" aria-label="Kavach home">
           <span className="brand-mark">K</span>
@@ -78,18 +77,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
       {history.length > 0 && <section className="panel scan-history-panel" aria-labelledby="scan-history-title">
         <div className="panel-heading"><div><p className="section-kicker">LOCAL HISTORY</p><h2 id="scan-history-title">Recent project scans</h2></div><span className="count-pill">{history.length} SAVED</span></div>
-        <div className="scan-history-list">{history.map((scan) => <a className={`scan-history-row${scan.id === scanId ? " scan-history-current" : ""}`} href={`/?scan=${encodeURIComponent(scan.id)}`} key={scan.id}>
-          <span className={`history-status history-${scan.status}`} aria-hidden="true" />
-          <span className="history-main"><strong>{scan.targetName}</strong><small>{new Date(scan.generatedAt).toLocaleString()} · {scan.packagesScanned} packages · {scan.vulnerablePackages} vulnerable</small></span>
-          <span className={`history-label history-label-${scan.status}`}>{scan.status}</span>
-        </a>)}</div>
+        <ScanHistoryControls scans={history} currentId={scanId} nowMs={Date.now()} />
       </section>}
 
       {report?.status === "incomplete" && (
         <div className="notice notice-error"><strong>Scan incomplete</strong><span>{report.providerErrors?.join(" ") ?? report.error ?? "The scan could not finish. No clean result was inferred."}</span></div>
       )}
+      {report?.status !== "incomplete" && report?.providerErrors && <div className="notice notice-warning"><strong>Showing saved local advisory data</strong><span>{report.providerErrors.join(" ")}</span></div>}
       {report?.status === "clean" && (
-        <div className="notice notice-success"><strong>No known findings in this scan</strong><span>This result reflects the packages and OSV data available at scan time; it is not a guarantee that the project is secure.</span></div>
+        <div className="notice notice-success"><strong>No known findings in this scan</strong><span>This result reflects the packages and {report.dataSource ?? "advisory data"} available at scan time; it is not a guarantee that the project is secure.</span></div>
       )}
 
       <section className="metric-grid" aria-label="Audit metrics">
@@ -115,45 +111,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
       <section className="content-grid">
         <article className="panel findings-panel" id="findings">
-          <div className="panel-heading">
+          <div className="panel-heading" id="report">
             <div><p className="section-kicker">WHAT NEEDS ATTENTION</p><h2>Vulnerability findings</h2></div>
             <span className="count-pill">{findingCount} TOTAL</span>
           </div>
-          {!report ? (
-            <div className="empty-state">
-              <div className="empty-icon">⌕</div>
-              <h3>No audit report yet</h3>
-              <p>Run an npm scan. KAVACH checks OSV first and uses the npm Registry advisory service if OSV is unavailable.</p>
-              <code>npm run scan -- fixtures/vulnerable-demo-app</code>
-            </div>
-          ) : report.findings.length === 0 ? (
-            <div className="empty-state compact-empty">
-              <div className="empty-icon">✓</div>
-              <h3>{report.status === "clean" ? "No known vulnerabilities found" : "No findings available"}</h3>
-              <p>{report.status === "clean" ? `The packages in this lockfile had no matching advisories in ${report.dataSource ?? "OSV.dev"} at scan time.` : "The scan did not return findings; check the incomplete status above."}</p>
-            </div>
-          ) : (
-            <div className="finding-list">
-              {report.findings.flatMap((item) => item.vulnerabilities.map((vulnerability) => {
-                const fixed = fixedVersionsFor(vulnerability, item.package.name);
-                const severity = severityLabel(vulnerability);
-                return (
-                  <div className="finding-row" key={`${item.package.name}-${item.package.version}-${vulnerability.id}`}>
-                    <div className="finding-icon">!</div>
-                    <div className="finding-main">
-                      <div className="finding-title"><strong>{item.package.name}</strong><span className="version-tag">{item.package.version}</span></div>
-                      <p>{vulnerability.summary ?? vulnerability.details?.split("\n")[0] ?? "Advisory details are not available."}</p>
-                      <div className="finding-meta"><span>{vulnerability.id}</span><span>·</span><span>{severity}</span>{fixed.length > 0 && <><span>·</span><span className="fixed-meta">Fix: {fixed.join(", ")}</span></>}</div>
-                    </div>
-                    <a className="detail-link" href={report.dataSource?.startsWith("npm Registry")
-                      ? vulnerability.references?.find((reference) => reference.url)?.url ?? `https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}`
-                      : `https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}`} target="_blank" rel="noreferrer">View advisory <span aria-hidden="true">↗</span></a>
-                  </div>
-                );
-              }))}
-            </div>
-          )}
-          <div className="panel-foot"><span>DATA SOURCE</span><strong>{report?.dataSource ?? "OSV.dev"}</strong><span className="foot-separator">/</span><span>SCAN TIME</span><strong>{report ? new Date(report.generatedAt).toLocaleString() : "Not run"}</strong></div>
+          <ReportViewToggle report={report} />
+          <div className="panel-foot"><span>DATA SOURCE</span><strong>{report?.dataSource ?? "OSV.dev"}</strong><span className="foot-separator">/</span><span>SCAN TIME</span><strong>{report ? new Date(report.generatedAt).toLocaleString() : "Not run"}</strong>{report?.cacheUpdatedAt && <><span className="foot-separator">/</span><span>CACHE</span><strong>{new Date(report.cacheUpdatedAt).toLocaleString()}</strong></>}</div>
         </article>
 
         <aside className="side-column">

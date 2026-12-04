@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Project-specific evidence for safer npm security upgrades.",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "scan": "node --experimental-strip-types src/cli.ts",
