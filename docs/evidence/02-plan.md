@@ -11,6 +11,13 @@
 ## Future scope
 Characterization-test generation, AST blast-radius analysis, broad automatic refactoring, additional ecosystems, arbitrary-repository repair, and PR creation.
 
+### User-project GUI follow-up
+- Keep the CLI as the direct path for automation and experienced users.
+- Add a dashboard flow to select a user-provided npm `package-lock.json` (or project folder) and run the same read-only OSV scan.
+- Begin with the lockfile only; do not upload the full source tree when the scan only needs package coordinates.
+- Keep per-project scan reports/history so a new scan does not silently replace the only prior result.
+- Do not run install, test, or repair commands from the uploaded project. Any later upgrade workflow needs explicit opt-in, visible commands, and stronger process isolation than a Git worktree.
+
 ## Safety boundaries
 - Scan is read-only by default.
 - Run installation, test, and repair commands on the bundled fixture only unless the user explicitly opts in.
