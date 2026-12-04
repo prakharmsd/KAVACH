@@ -26,5 +26,7 @@ jobs:
         run: npm run typecheck
       - name: Build dashboard
         run: npm run build
+      - name: Install controlled fixture dependencies
+        run: npm ci --prefix fixtures/vulnerable-demo-app --ignore-scripts
       - name: Test controlled fixture
         run: npm test --prefix fixtures/vulnerable-demo-app

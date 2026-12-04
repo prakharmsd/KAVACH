@@ -21,6 +21,7 @@
 - The latest local trial report is `reports/trial-report.json` and is git-ignored. The dashboard loads the report to show command outcomes, before/after scan states, the dependency diff, and PR summary.
 - Manual code review found and fixed a worktree cleanup branch-binding issue. Cleanup now requires the exact trial ID in the branch name; the regression test passes.
 - Trial evidence is now written to the local report before the owned worktree is removed, then updated with any cleanup outcome.
+- Published the public repository and inspected the first hosted CI run. Root tests, typecheck, and dashboard build passed; the fixture test failed because CI had not installed its lodash dependency. The workflow now has an explicit fixture `npm ci --ignore-scripts` step; rerun result pending.
 
 ## Model and reasoning-effort log
 Record actual model and effort for meaningful work sessions when available in the Codex UI. Do not infer or fabricate unavailable metadata.
