@@ -9,4 +9,4 @@ Implemented locally: `.github/workflows/ci.yml` runs for pull requests and pushe
 - Keep manual approval for upgrade trials and merge decisions.
 
 ## Evidence to capture
-Workflow file and exact permissions are recorded. The workflow grants `contents: read` only. First hosted run exposed a missing fixture dependency install; after adding a scripts-disabled fixture install, the hosted rerun passed all steps (18 tests). The next commit updates the checkout/setup actions to current Node 24-compatible major versions after GitHub reported a Node 20 deprecation warning. No scheduled job is implemented.
+Workflow file and exact permissions are recorded. The workflow grants `contents: read` only. First hosted run exposed a missing fixture dependency install; after adding a scripts-disabled fixture install, the hosted rerun passed all steps (18 tests). A follow-up uses Node 24-compatible checkout/setup actions and passed in 34 seconds with no annotations. [Hosted run](https://github.com/prakharmsd/Kavach-PR/actions/runs/47363247907). No scheduled job is implemented.
