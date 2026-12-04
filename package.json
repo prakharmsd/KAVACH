@@ -1,0 +1,29 @@
+{
+  "name": "kavach-pr",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Project-specific evidence for safer npm security upgrades.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "scan": "node --experimental-strip-types src/cli.ts",
+    "trial": "node --experimental-strip-types src/trial-cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

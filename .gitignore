@@ -1,0 +1,10 @@
+node_modules/
+.next/
+coverage/
+dist/
+*.tsbuildinfo
+reports/*.json
+!reports/.gitkeep
+.env
+.env.*
+!.env.example

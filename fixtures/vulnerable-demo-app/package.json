@@ -1,0 +1,12 @@
+{
+  "name": "kavach-vulnerable-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A controlled fixture used to demonstrate dependency audit evidence.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "lodash": "4.17.20"
+  }
+}

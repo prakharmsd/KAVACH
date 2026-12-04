@@ -1,0 +1,27 @@
+# 02 — Plan
+
+## MVP by 2026-12-18
+- Strict TypeScript Node.js CLI for npm `package-lock.json` v2/v3.
+- OSV-backed findings, with explicit clean / findings / incomplete states.
+- Controlled demo fixture and one upgrade path with checks before and after.
+- Temporary Git worktree for upgrade trials; no destructive rollback in the source checkout and no automatic merge.
+- Required local Next.js dashboard reading the structured report: findings, upgrade state, diff, check output, rollback reason, and PR summary.
+- Tests, setup guide, public repo commit history, AGENTS.md, Evidence Pack, and runnable release.
+
+## Future scope
+Characterization-test generation, AST blast-radius analysis, broad automatic refactoring, additional ecosystems, arbitrary-repository repair, and PR creation.
+
+## Safety boundaries
+- Scan is read-only by default.
+- Run installation, test, and repair commands on the bundled fixture only unless the user explicitly opts in.
+- A worktree is not an operating-system sandbox; do not claim it makes untrusted scripts safe.
+- A passing check means only that the named check passed; it is not a guarantee of correctness.
+
+## Architecture decisions
+### Decisions recorded
+- Use npm lockfile v2/v3 first; other ecosystems remain future scope.
+- Run the first upgrade demo only against a fresh copy of the bundled fixture. The CLI does not accept arbitrary project paths or commands.
+- Use `npm ci --ignore-scripts` and `npm install --ignore-scripts` in the controlled trial, run the named fixture test before and after, then compare OSV reports.
+- Require both complete OSV scans and zero remaining lodash advisories before labeling the trial passed. Network failures remain incomplete.
+- Capture the exact dependency diff and command outcomes before removing the temporary worktree. Never auto-merge.
+- Git worktrees isolate repository changes but do not sandbox arbitrary code; fixture lifecycle scripts stay disabled.
