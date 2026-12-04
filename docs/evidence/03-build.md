@@ -22,7 +22,7 @@
 - Manual code review found and fixed a worktree cleanup branch-binding issue. Cleanup now requires the exact trial ID in the branch name; the regression test passes.
 - Trial evidence is now written to the local report before the owned worktree is removed, then updated with any cleanup outcome.
 - Re-ran the standalone fixture scan with registry/OSV network access after the sandbox-blocked attempt. It returned `findings` for 1 vulnerable package and 4 advisories; the dashboard now shows those findings beside the successful trial’s `findings` → `clean` before/after result.
-- Published the public repository and inspected the first hosted CI run. Root tests, typecheck, and dashboard build passed; the fixture test failed because CI had not installed its lodash dependency. The workflow now has an explicit fixture `npm ci --ignore-scripts` step; rerun result pending.
+- Published the public repository and inspected the first hosted CI run. Root tests, typecheck, and dashboard build passed; the fixture test failed because CI had not installed its lodash dependency. Added a fixture `npm ci --ignore-scripts` step. Subsequent hosted runs passed; latest run [47364479663](https://github.com/prakharmsd/Kavach-PR/actions/runs/47364479663) completed successfully with 18 tests.
 
 ## Model and reasoning-effort log
 Record actual model and effort for meaningful work sessions when available in the Codex UI. Do not infer or fabricate unavailable metadata.
