@@ -6,7 +6,7 @@ import { scanNpmProject } from "./core/scan.ts";
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function usage(): void {
-  console.log(`KAVACH — npm security upgrade evidence\n\nUsage:\n  npm run scan -- [project-directory]\n\nScans package-lock.json v2/v3 (read-only) and sends package names and versions to OSV.dev.\nThe latest report and scan history are kept locally for the dashboard.`);
+  console.log(`KAVACH — npm security upgrade evidence\n\nUsage:\n  npm run scan -- [project-directory]\n\nScans package-lock.json v2/v3 (read-only), querying OSV.dev and falling back to npm Registry advisories.\nOnly package names and versions are sent to those services; the full lockfile stays local.\nThe latest report and scan history are kept locally for the dashboard.`);
 }
 
 async function main(): Promise<void> {
@@ -24,6 +24,7 @@ async function main(): Promise<void> {
   console.log(`Scan status: ${report.status}`);
   console.log(`Packages scanned: ${report.packagesScanned}`);
   console.log(`Vulnerable packages: ${report.vulnerablePackages}`);
+  if (report.dataSource) console.log(`Data source: ${report.dataSource}`);
   console.log(`Scan ID: ${stored.id}`);
   console.log(`Report: ${reportPath}`);
   if (report.error) {

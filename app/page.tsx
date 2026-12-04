@@ -123,14 +123,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <div className="empty-state">
               <div className="empty-icon">⌕</div>
               <h3>No audit report yet</h3>
-              <p>Run a scan against an npm project. The dashboard will show findings and the OSV response status here.</p>
+              <p>Run an npm scan. KAVACH checks OSV first and uses the npm Registry advisory service if OSV is unavailable.</p>
               <code>npm run scan -- fixtures/vulnerable-demo-app</code>
             </div>
           ) : report.findings.length === 0 ? (
             <div className="empty-state compact-empty">
               <div className="empty-icon">✓</div>
               <h3>{report.status === "clean" ? "No known vulnerabilities found" : "No findings available"}</h3>
-              <p>{report.status === "clean" ? "The packages in this lockfile had no matching OSV advisories at scan time." : "The scan did not return findings; check the incomplete status above."}</p>
+              <p>{report.status === "clean" ? `The packages in this lockfile had no matching advisories in ${report.dataSource ?? "OSV.dev"} at scan time.` : "The scan did not return findings; check the incomplete status above."}</p>
             </div>
           ) : (
             <div className="finding-list">
@@ -145,13 +145,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       <p>{vulnerability.summary ?? vulnerability.details?.split("\n")[0] ?? "Advisory details are not available."}</p>
                       <div className="finding-meta"><span>{vulnerability.id}</span><span>·</span><span>{severity}</span>{fixed.length > 0 && <><span>·</span><span className="fixed-meta">Fix: {fixed.join(", ")}</span></>}</div>
                     </div>
-                    <a className="detail-link" href={`https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}`} target="_blank" rel="noreferrer">View advisory <span aria-hidden="true">↗</span></a>
+                    <a className="detail-link" href={report.dataSource?.startsWith("npm Registry")
+                      ? vulnerability.references?.find((reference) => reference.url)?.url ?? `https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}`
+                      : `https://osv.dev/vulnerability/${encodeURIComponent(vulnerability.id)}`} target="_blank" rel="noreferrer">View advisory <span aria-hidden="true">↗</span></a>
                   </div>
                 );
               }))}
             </div>
           )}
-          <div className="panel-foot"><span>DATA SOURCE</span><strong>OSV.dev</strong><span className="foot-separator">/</span><span>SCAN TIME</span><strong>{report ? new Date(report.generatedAt).toLocaleString() : "Not run"}</strong></div>
+          <div className="panel-foot"><span>DATA SOURCE</span><strong>{report?.dataSource ?? "OSV.dev"}</strong><span className="foot-separator">/</span><span>SCAN TIME</span><strong>{report ? new Date(report.generatedAt).toLocaleString() : "Not run"}</strong></div>
         </article>
 
         <aside className="side-column">

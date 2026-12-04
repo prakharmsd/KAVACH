@@ -5,12 +5,14 @@ export function buildAuditReport(
   targetName: string,
   packages: PackageVulnerabilities[],
   generatedAt = new Date().toISOString(),
+  dataSource = "OSV.dev",
 ): AuditReport {
   const findings = packages.filter((item) => item.vulnerabilities.length > 0);
   return {
     schemaVersion: 1,
     generatedAt,
     target: { name: targetName },
+    dataSource,
     status: findings.length > 0 ? "findings" : "clean",
     packagesScanned: packages.length,
     vulnerablePackages: findings.length,
@@ -23,11 +25,13 @@ export function buildIncompleteReport(
   packageCount: number,
   error: string,
   generatedAt = new Date().toISOString(),
+  dataSource?: string,
 ): AuditReport {
   return {
     schemaVersion: 1,
     generatedAt,
     target: { name: targetName },
+    dataSource,
     status: "incomplete",
     packagesScanned: packageCount,
     vulnerablePackages: 0,

@@ -1,12 +1,11 @@
 import { parseNpmLock } from "./npm-lock.ts";
-import { scanOsvPackages, type OsvClientOptions } from "./osv.ts";
-import { buildAuditReport, buildIncompleteReport } from "./report.ts";
+import { scanWithAdvisoryFallback, type AdvisoryScanOptions } from "./advisory-scan.ts";
 import type { AuditReport } from "./types.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
 
-export interface UploadedLockScanOptions extends OsvClientOptions {
+export interface UploadedLockScanOptions extends AdvisoryScanOptions {
   maxBytes?: number;
   maxPackages?: number;
 }
@@ -47,10 +46,5 @@ export async function scanNpmLockText(
     throw new LockfileInputError(`package-lock.json exceeds the package limit of ${maxPackages}`);
   }
 
-  try {
-    const results = await scanOsvPackages(packages, options);
-    return buildAuditReport(targetName, results);
-  } catch (error) {
-    return buildIncompleteReport(targetName, packages.length, readableError(error));
-  }
+  return scanWithAdvisoryFallback(packages, targetName, options);
 }

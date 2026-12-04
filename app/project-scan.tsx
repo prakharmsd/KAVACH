@@ -84,7 +84,7 @@ export function ProjectScanForm() {
           <input name="lockfile" type="file" accept=".json,application/json" required />
         </label>
         <div className="project-scan-actions">
-          <p>Your lockfile is processed locally. Only package names and versions are sent to OSV.</p>
+          <p>Your lockfile stays local. Package names and versions go to OSV; if OSV is unavailable, the same coordinates go to the npm Registry fallback.</p>
           <button className="primary-button scan-submit" type="submit" disabled={busy}>{busy ? "Scanning…" : "Scan project"}<span aria-hidden="true">↗</span></button>
         </div>
       </form>

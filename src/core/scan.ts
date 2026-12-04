@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseNpmLock } from "./npm-lock.ts";
-import { scanOsvPackages, type OsvClientOptions } from "./osv.ts";
-import { buildAuditReport, buildIncompleteReport } from "./report.ts";
+import { scanWithAdvisoryFallback, type AdvisoryScanOptions } from "./advisory-scan.ts";
+import { buildIncompleteReport } from "./report.ts";
 import type { AuditReport } from "./types.ts";
 
 function readableError(error: unknown): string {
@@ -12,7 +12,7 @@ function readableError(error: unknown): string {
 
 export async function scanNpmProject(
   projectPath: string,
-  options: OsvClientOptions = {},
+  options: AdvisoryScanOptions = {},
 ): Promise<AuditReport> {
   const absolutePath = path.resolve(projectPath);
   const targetName = path.basename(absolutePath) || "npm-project";
@@ -30,10 +30,5 @@ export async function scanNpmProject(
     return buildIncompleteReport(targetName, 0, reason);
   }
 
-  try {
-    const results = await scanOsvPackages(packages, options);
-    return buildAuditReport(targetName, results);
-  } catch (error) {
-    return buildIncompleteReport(targetName, packages.length, readableError(error));
-  }
+  return scanWithAdvisoryFallback(packages, targetName, options);
 }

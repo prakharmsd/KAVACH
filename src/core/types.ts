@@ -33,6 +33,7 @@ export interface AuditReport {
   schemaVersion: 1;
   generatedAt: string;
   target: { name: string };
+  dataSource?: string;
   status: ScanStatus;
   packagesScanned: number;
   vulnerablePackages: number;

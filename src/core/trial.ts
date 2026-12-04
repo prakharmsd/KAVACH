@@ -169,7 +169,7 @@ export async function runControlledFixtureTrial(reportPath?: string): Promise<Up
     report.afterAudit = await scanNpmProject(trial.worktreePath);
     if (report.afterAudit.status === "incomplete") throw new Error("Post-upgrade vulnerability scan was incomplete");
     if (report.afterAudit.findings.some((item) => item.package.name === PACKAGE_NAME)) {
-      throw new Error("OSV still reports lodash advisories after the upgrade");
+      throw new Error("Advisory sources still report lodash vulnerabilities after the upgrade");
     }
     report.status = "passed";
   } catch (error) {

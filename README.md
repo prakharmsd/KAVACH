@@ -6,8 +6,8 @@ KAVACH helps developers inspect npm dependency risk and review a controlled upgr
 Early scaffold. The scanner, upgrade trial, and dashboard are under active development; do not treat this repository as a finished security product.
 
 ## MVP scope
-- npm lockfile v2/v3 scanning with OSV from the CLI or dashboard.
-- Local scan history for selected lockfiles; only package names and versions are sent to OSV.
+- npm lockfile v2/v3 scanning with OSV.dev and the npm Registry advisory fallback.
+- Local scan history for selected lockfiles; only package names and versions are sent to advisory providers.
 - Read-only scanning by default; report network failures as incomplete.
 - Controlled fixture for upgrade verification.
 - Required Next.js dashboard backed by a structured report.
@@ -27,9 +27,9 @@ npm run trial
 npm run dev
 ```
 
-The scanner sends npm package names and versions from the selected lockfile to OSV.dev. Reports and scan history stay local and are ignored by Git. Start the dashboard to select a user project lockfile and review current or previous reports.
+The scanner sends npm package names and versions from the selected lockfile to OSV.dev. If OSV.dev is unavailable, it sends the same package coordinates to the npm Registry bulk advisory service. The full lockfile stays local. Reports and scan history stay local and are ignored by Git. Start the dashboard to select a user project lockfile and review current or previous reports.
 
-To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, enter a project label, and choose that project's `package-lock.json`. The local server validates the npm lockfile version, file size, and package count before querying OSV. The lockfile is not sent to OSV; only package names and versions are. Scans are stored locally in `reports/scans/`, with the current report also available as `reports/audit-report.json`.
+To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, enter a project label, and choose that project's `package-lock.json`. The local server validates the npm lockfile version, file size, and package count before querying advisory providers. The lockfile is not sent to either provider; only package names and versions are. Scans are stored locally in `reports/scans/`, with the current report also available as `reports/audit-report.json`.
 
 `npm run trial` runs one fixed lodash upgrade against a fresh copy of the bundled demo fixture. It creates a temporary Git worktree, installs with lifecycle scripts disabled, checks the baseline, updates to lodash 4.18.1, runs the fixture test, and compares OSV findings. Upgrade trials remain fixture-only. The trial record (`reports/trial-report.json`) includes command results, a dependency diff, and a review summary. Network failures are shown as incomplete; passing tests are not a guarantee of correctness or security.
 
