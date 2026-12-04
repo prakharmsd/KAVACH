@@ -5,7 +5,7 @@ Published as a public repository: https://github.com/prakharmsd/KAVACH. The repo
 
 ## Ship checklist
 - Public GitHub repository with meaningful commit history, `AGENTS.md`, tests, and no credentials or private target-repository data. **Done.**
-- Runnable fresh-clone setup instructions. **Documented; clean-clone smoke check pending.**
+- Runnable fresh-clone setup instructions. **Documented and verified from local clone `0fd7c3d`; hosted rerun pending.**
 - Dashboard maker credit verified in the rendered browser preview.
 - Three-minute walkthrough outline: [`09-demo.md`](09-demo.md). **Prepared; recording and clean-checkout screenshot pending.**
 - Submission form fields checked against the actual repository, Evidence Pack, and release. **Pending.**

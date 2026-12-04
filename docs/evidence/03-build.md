@@ -27,6 +27,7 @@
 - Completed the local advisory cache, refresh control, history deletion/clear controls, and Simple/Detailed/Technical report views. Added an installed-version-aware fix suggestion so KAVACH prefers the smallest applicable patch in the installed major version.
 - Added an animated “Made by prakharmsd” GitHub profile link in the dashboard footer. Verified its rendered accessible name and link in the browser; motion is disabled when the user requests reduced motion.
 - Current local validation after cache-test isolation: `npm test` — 27 passed across 8 files; `npm run typecheck` — passed; `npm run build` — passed with Next.js 16.5.0; `npm test --prefix fixtures/vulnerable-demo-app` — 1 passed.
+- Clean local clone of commit `0fd7c3d`: `npm ci` passed; `npm test` passed (27 tests); `npm run typecheck` passed; fixture `npm ci --ignore-scripts` passed; fixture test passed (1 test); `npm run build` passed. The fixture test was intentionally run only after its locked dependencies were installed, matching CI.
 - GitHub Actions run [47391754804](https://github.com/prakharmsd/KAVACH/actions/runs/47391754804) failed on `ad60f69` because an offline-scan test inherited the real local advisory cache. Isolated the upload and project-scan test cache paths under temporary test directories; all local tests now pass. The fix is pending a push and hosted CI rerun.
 
 ## Model and reasoning-effort log
