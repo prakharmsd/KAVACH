@@ -3,7 +3,7 @@ node_modules/
 coverage/
 dist/
 *.tsbuildinfo
-reports/*.json
+reports/**
 !reports/.gitkeep
 .env
 .env.*

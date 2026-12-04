@@ -1,0 +1,79 @@
+import { listScanHistory, saveScanRecord } from "@/core/scan-history";
+import { LockfileInputError, MAX_LOCKFILE_BYTES, scanNpmLockText } from "@/core/upload-scan";
+
+export const runtime = "nodejs";
+
+async function readTextWithinLimit(request: Request): Promise<string> {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > MAX_LOCKFILE_BYTES) throw new LockfileInputError("package-lock.json exceeds the 8 MiB upload limit");
+  if (!request.body) throw new LockfileInputError("No package-lock.json was received");
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let bytesRead = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytesRead += value.byteLength;
+      if (bytesRead > MAX_LOCKFILE_BYTES) {
+        await reader.cancel();
+        throw new LockfileInputError("package-lock.json exceeds the 8 MiB upload limit");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function safeProjectName(value: string | null): string {
+  const name = (value ?? "uploaded-project")
+    .trim()
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
+    .slice(0, 80);
+  return name || "uploaded-project";
+}
+
+export async function GET(): Promise<Response> {
+  return Response.json({ scans: await listScanHistory() });
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    const requestUrl = new URL(request.url);
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
+    const requestHost = forwardedHost ?? request.headers.get("host") ?? requestUrl.host;
+    const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
+    const requestProtocol = forwardedProto ? `${forwardedProto}:` : requestUrl.protocol;
+    try {
+      const originUrl = new URL(origin);
+      if (originUrl.host !== requestHost || originUrl.protocol !== requestProtocol) {
+        return Response.json({ error: "Cross-origin scan requests are not accepted" }, { status: 403 });
+      }
+    } catch {
+      return Response.json({ error: "Cross-origin scan requests are not accepted" }, { status: 403 });
+    }
+  }
+  const contentType = request.headers.get("content-type")?.split(";")[0].trim();
+  if (contentType !== "application/json") {
+    return Response.json({ error: "Send the package-lock.json file as application/json" }, { status: 415 });
+  }
+
+  try {
+    const lockText = await readTextWithinLimit(request);
+    const targetName = safeProjectName(request.headers.get("x-project-name"));
+    const report = await scanNpmLockText(lockText, targetName);
+    const record = await saveScanRecord(report, "package-lock.json");
+    return Response.json(record, { status: 201 });
+  } catch (error) {
+    const status = error instanceof LockfileInputError
+      ? /maximum size|upload limit/i.test(error.message) ? 413 : 400
+      : 500;
+    const message = error instanceof Error ? error.message : "Could not complete the scan";
+    return Response.json({ error: message }, { status });
+  }
+}

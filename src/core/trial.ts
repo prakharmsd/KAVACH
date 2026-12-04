@@ -109,7 +109,7 @@ function makeSummary(report: UpgradeTrialReport): string {
   const checks = report.commands.map((item) => `- \`${item.command}\`: ${item.exitCode === 0 ? "passed" : `failed (exit ${item.exitCode})`}`);
   const status = report.status === "passed" ? "Checks passed" : `Trial ${report.status}`;
   return [
-    `## Kavach-PR dependency trial: ${report.package.name} ${report.package.from} → ${report.package.to}`,
+    `## KAVACH dependency trial: ${report.package.name} ${report.package.from} → ${report.package.to}`,
     "",
     `**Result:** ${status}. This is a proposed worktree diff for human review; nothing was merged.`,
     "",

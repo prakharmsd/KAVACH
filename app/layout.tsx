@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kavach-PR | Upgrade evidence",
-  description: "Review npm security findings and project-specific upgrade evidence.",
+  title: "KAVACH | Dependency security",
+  description: "Scan npm dependency lockfiles and review security upgrade evidence locally.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -1,12 +1,12 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { saveScanRecord } from "./core/scan-history.ts";
 import { scanNpmProject } from "./core/scan.ts";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function usage(): void {
-  console.log(`Kavach-PR — npm security upgrade evidence\n\nUsage:\n  npm run scan -- [project-directory]\n\nScans package-lock.json v2/v3 (read-only) and sends package names and versions to OSV.dev.\nThe report is written to reports/audit-report.json for the local dashboard.`);
+  console.log(`KAVACH — npm security upgrade evidence\n\nUsage:\n  npm run scan -- [project-directory]\n\nScans package-lock.json v2/v3 (read-only) and sends package names and versions to OSV.dev.\nThe latest report and scan history are kept locally for the dashboard.`);
 }
 
 async function main(): Promise<void> {
@@ -18,13 +18,13 @@ async function main(): Promise<void> {
 
   const targetPath = path.resolve(args[0] ?? path.join(projectRoot, "fixtures/vulnerable-demo-app"));
   const report = await scanNpmProject(targetPath);
+  const stored = await saveScanRecord(report, "package-lock.json", path.join(projectRoot, "reports"));
   const reportPath = path.join(projectRoot, "reports", "audit-report.json");
-  await mkdir(path.dirname(reportPath), { recursive: true });
-  await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
 
   console.log(`Scan status: ${report.status}`);
   console.log(`Packages scanned: ${report.packagesScanned}`);
   console.log(`Vulnerable packages: ${report.vulnerablePackages}`);
+  console.log(`Scan ID: ${stored.id}`);
   console.log(`Report: ${reportPath}`);
   if (report.error) {
     console.error(`Scan incomplete: ${report.error}`);

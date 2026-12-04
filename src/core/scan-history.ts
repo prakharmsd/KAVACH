@@ -1,0 +1,111 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { AuditReport } from "./types.ts";
+
+const SCAN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const HISTORY_LIMIT = 25;
+
+export interface StoredScanRecord {
+  id: string;
+  fileName: string;
+  report: AuditReport;
+}
+
+export interface ScanHistoryEntry {
+  id: string;
+  fileName: string;
+  targetName: string;
+  generatedAt: string;
+  status: AuditReport["status"];
+  packagesScanned: number;
+  vulnerablePackages: number;
+}
+
+function defaultReportsDirectory(): string {
+  return path.join(process.cwd(), "reports");
+}
+
+function isAuditReport(value: unknown): value is AuditReport {
+  if (typeof value !== "object" || value === null) return false;
+  const report = value as Partial<AuditReport>;
+  return report.schemaVersion === 1
+    && typeof report.generatedAt === "string"
+    && typeof report.target?.name === "string"
+    && ["clean", "findings", "incomplete"].includes(String(report.status))
+    && Array.isArray(report.findings);
+}
+
+function scanFilePath(id: string, reportsDirectory: string): string | null {
+  if (!SCAN_ID_PATTERN.test(id)) return null;
+  return path.join(reportsDirectory, "scans", `${id}.json`);
+}
+
+export async function saveScanRecord(
+  report: AuditReport,
+  fileName: string,
+  reportsDirectory = defaultReportsDirectory(),
+): Promise<StoredScanRecord> {
+  const record: StoredScanRecord = {
+    id: randomUUID(),
+    fileName: path.basename(fileName) || "package-lock.json",
+    report,
+  };
+  const historyDirectory = path.join(reportsDirectory, "scans");
+  await mkdir(historyDirectory, { recursive: true });
+  await writeFile(path.join(historyDirectory, `${record.id}.json`), `${JSON.stringify(record, null, 2)}\n`, {
+    encoding: "utf8",
+    flag: "wx",
+  });
+
+  const latestPath = path.join(reportsDirectory, "audit-report.json");
+  const temporaryPath = `${latestPath}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporaryPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    await rename(temporaryPath, latestPath);
+  } catch (error) {
+    await unlink(temporaryPath).catch(() => undefined);
+    throw error;
+  }
+  return record;
+}
+
+export async function loadStoredScan(
+  id: string,
+  reportsDirectory = defaultReportsDirectory(),
+): Promise<StoredScanRecord | null> {
+  const scanPath = scanFilePath(id, reportsDirectory);
+  if (!scanPath) return null;
+  try {
+    const record = JSON.parse(await readFile(scanPath, "utf8")) as StoredScanRecord;
+    if (record.id !== id || typeof record.fileName !== "string" || !isAuditReport(record.report)) return null;
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+export async function listScanHistory(
+  reportsDirectory = defaultReportsDirectory(),
+  limit = HISTORY_LIMIT,
+): Promise<ScanHistoryEntry[]> {
+  const historyDirectory = path.join(reportsDirectory, "scans");
+  const entries = await readdir(historyDirectory, { withFileTypes: true }).catch(() => []);
+  const records = await Promise.all(entries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+    .map((entry) => loadStoredScan(entry.name.slice(0, -5), reportsDirectory)));
+
+  return records
+    .filter((record): record is StoredScanRecord => record !== null)
+    .map(({ id, fileName, report }) => ({
+      id,
+      fileName,
+      targetName: report.target.name,
+      generatedAt: report.generatedAt,
+      status: report.status,
+      packagesScanned: report.packagesScanned,
+      vulnerablePackages: report.vulnerablePackages,
+    }))
+    .sort((left, right) => right.generatedAt.localeCompare(left.generatedAt))
+    .slice(0, Math.max(0, limit));
+}

@@ -1,5 +1,7 @@
 import { loadLatestReport, loadLatestTrialReport } from "@/core/report-store";
+import { listScanHistory, loadStoredScan } from "@/core/scan-history";
 import { fixedVersionsFor } from "@/core/report";
+import { ProjectScanForm } from "./project-scan";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +15,20 @@ function severityLabel(vulnerability: { database_specific?: { severity?: string 
   return vulnerability.database_specific?.severity ?? vulnerability.severity?.[0]?.score ?? "Not provided";
 }
 
-export default async function DashboardPage() {
-  const [report, trial] = await Promise.all([loadLatestReport(), loadLatestTrialReport()]);
+interface DashboardPageProps {
+  searchParams: Promise<{ scan?: string | string[] }>;
+}
+
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
+  const params = await searchParams;
+  const scanId = typeof params.scan === "string" ? params.scan : undefined;
+  const [latestReport, trial, history] = await Promise.all([
+    loadLatestReport(),
+    loadLatestTrialReport(),
+    listScanHistory(),
+  ]);
+  const selectedScan = scanId ? await loadStoredScan(scanId) : null;
+  const report = scanId ? selectedScan?.report ?? null : latestReport;
   const findingCount = report?.findings.reduce((sum, item) => sum + item.vulnerabilities.length, 0) ?? 0;
   const status = report?.status ?? "not-run";
 
@@ -23,7 +37,7 @@ export default async function DashboardPage() {
       <header className="topbar">
         <a className="brand" href="/" aria-label="Kavach home">
           <span className="brand-mark">K</span>
-          <span>KAVACH<span className="brand-light">/PR</span></span>
+          <span>KAVACH</span>
         </a>
         <nav className="top-nav" aria-label="Main navigation">
           <a className="nav-active" href="#overview">Overview</a>
@@ -57,6 +71,19 @@ export default async function DashboardPage() {
         </div>
         <div className={`status-chip status-${status}`}><span className="status-dot" />{report ? statusLabel(report.status) : "Waiting for first scan"}</div>
       </section>
+
+      <ProjectScanForm />
+
+      {scanId && !selectedScan && <div className="notice notice-error"><strong>Saved scan not found</strong><span>It may have been deleted from local scan history.</span></div>}
+
+      {history.length > 0 && <section className="panel scan-history-panel" aria-labelledby="scan-history-title">
+        <div className="panel-heading"><div><p className="section-kicker">LOCAL HISTORY</p><h2 id="scan-history-title">Recent project scans</h2></div><span className="count-pill">{history.length} SAVED</span></div>
+        <div className="scan-history-list">{history.map((scan) => <a className={`scan-history-row${scan.id === scanId ? " scan-history-current" : ""}`} href={`/?scan=${encodeURIComponent(scan.id)}`} key={scan.id}>
+          <span className={`history-status history-${scan.status}`} aria-hidden="true" />
+          <span className="history-main"><strong>{scan.targetName}</strong><small>{new Date(scan.generatedAt).toLocaleString()} · {scan.packagesScanned} packages · {scan.vulnerablePackages} vulnerable</small></span>
+          <span className={`history-label history-label-${scan.status}`}>{scan.status}</span>
+        </a>)}</div>
+      </section>}
 
       {report?.status === "incomplete" && (
         <div className="notice notice-error"><strong>Scan incomplete</strong><span>{report.error ?? "The scan could not finish. No clean result was inferred."}</span></div>
@@ -129,7 +156,7 @@ export default async function DashboardPage() {
 
         <aside className="side-column">
           <article className="panel trial-panel" id="upgrade-trial">
-            <div className="panel-heading compact-heading"><div><p className="section-kicker">CONTROLLED WORKTREE</p><h2>Upgrade trial</h2></div><span className="lock-icon">⌑</span></div>
+            <div className="panel-heading compact-heading"><div><p className="section-kicker">DEMO FIXTURE TRIAL</p><h2>Upgrade trial</h2></div><span className="lock-icon">⌑</span></div>
             {!trial ? <div className="trial-empty">
               <div className="trial-step"><span>1</span><div><strong>Choose one finding</strong><small>One package per isolated trial</small></div></div>
               <div className="trial-connector" />
@@ -161,7 +188,7 @@ export default async function DashboardPage() {
         </aside>
       </section>
 
-      <footer className="footer"><span>KAVACH/PR <span className="footer-dot">·</span> SAFE UPGRADE EVIDENCE</span><span>Built for maintainers, reviewed by humans.</span></footer>
+      <footer className="footer"><span>KAVACH <span className="footer-dot">·</span> SAFE UPGRADE EVIDENCE</span><span>Built for maintainers, reviewed by humans.</span></footer>
     </main>
   );
 }

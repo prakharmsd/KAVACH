@@ -28,6 +28,7 @@ export interface OsvClientOptions {
 
 const DEFAULT_API = "https://api.osv.dev/v1";
 const BATCH_SIZE = 1000;
+const DETAIL_CONCURRENCY = 8;
 
 function packageKey(pkg: NpmLockedPackage): string {
   return `${pkg.name}\u0000${pkg.version}`;
@@ -113,8 +114,23 @@ export async function scanOsvPackages(
 
   const allIds = [...new Set(idsByPackage.flat())];
   const details = new Map<string, OsvVulnerability>();
-  for (const id of allIds) {
-    details.set(id, await fetchVulnerability(id, fetcher, apiBase, timeoutMs));
+  let nextDetail = 0;
+  let detailError: unknown;
+  const workers = Array.from({ length: Math.min(DETAIL_CONCURRENCY, allIds.length) }, async () => {
+    while (detailError === undefined) {
+      const index = nextDetail++;
+      if (index >= allIds.length) return;
+      const id = allIds[index];
+      try {
+        details.set(id, await fetchVulnerability(id, fetcher, apiBase, timeoutMs));
+      } catch (error) {
+        detailError = error;
+      }
+    }
+  });
+  await Promise.all(workers);
+  if (detailError !== undefined) {
+    throw detailError instanceof Error ? detailError : new Error("OSV advisory lookup failed");
   }
 
   return uniquePackages.map((pkg, index) => ({

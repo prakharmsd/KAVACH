@@ -1,7 +1,7 @@
 # 01 — Understand
 
 ## Problem hypothesis
-Maintainers may delay security upgrades when they cannot tell whether a proposed dependency change will break their own project. Kavach-PR will explore whether a project-specific verification report makes the decision easier.
+Maintainers may delay security upgrades when they cannot tell whether a proposed dependency change will break their own project. KAVACH explores whether a project-specific verification report makes the decision easier.
 
 ## Current evidence
 - The competition brief identifies dependency debt and breaking upgrades as the project problem. This is currently a hypothesis from the project brief, not user-interview validation.

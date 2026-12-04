@@ -1,12 +1,13 @@
-# Kavach-PR Contributor Guide
+# KAVACH Contributor Guide
 
 ## Mission
-Kavach-PR helps maintainers understand npm dependency vulnerabilities and review a proposed upgrade with project-specific verification evidence. The Dec 18 MVP includes both a CLI and a local Next.js dashboard.
+KAVACH helps maintainers understand npm dependency vulnerabilities and review a proposed upgrade with project-specific verification evidence. The MVP includes a CLI and a local Next.js dashboard.
 
 ## Scope
 - MVP supports npm `package-lock.json` v2 and v3 only. Clearly reject unsupported formats.
 - Scanning is read-only and uses OSV. A network or API failure is an incomplete scan, never a clean result.
-- Upgrade experiments are limited to the controlled demo fixture by default. Use an isolated Git worktree and never reset, delete, or auto-merge changes in the source checkout.
+- The dashboard may accept a user-provided npm lockfile for read-only scanning; cap input size and package count, and send only package coordinates to OSV.
+- Dashboard scans accept a user-provided npm lockfile and run read-only. Upgrade experiments are limited to the controlled demo fixture. Use an isolated Git worktree and never reset, delete, or auto-merge changes in the source checkout.
 - Never execute scripts from an arbitrary target repository without explicit user opt-in. A Git worktree is not an OS sandbox.
 - Codex-generated patches and tests are proposals. Show diffs and named check results; do not claim a passing test suite guarantees correctness.
 - The dashboard reads the structured audit report as its source of truth.
