@@ -86,7 +86,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       </section>}
 
       {report?.status === "incomplete" && (
-        <div className="notice notice-error"><strong>Scan incomplete</strong><span>{report.error ?? "The scan could not finish. No clean result was inferred."}</span></div>
+        <div className="notice notice-error"><strong>Scan incomplete</strong><span>{report.providerErrors?.join(" ") ?? report.error ?? "The scan could not finish. No clean result was inferred."}</span></div>
       )}
       {report?.status === "clean" && (
         <div className="notice notice-success"><strong>No known findings in this scan</strong><span>This result reflects the packages and OSV data available at scan time; it is not a guarantee that the project is secure.</span></div>

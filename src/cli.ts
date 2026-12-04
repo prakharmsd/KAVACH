@@ -29,6 +29,7 @@ async function main(): Promise<void> {
   console.log(`Report: ${reportPath}`);
   if (report.error) {
     console.error(`Scan incomplete: ${report.error}`);
+    for (const providerError of report.providerErrors ?? []) console.error(providerError);
     process.exitCode = 1;
   }
 }

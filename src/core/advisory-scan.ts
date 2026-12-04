@@ -31,12 +31,15 @@ export async function scanWithAdvisoryFallback(
       });
       return buildAuditReport(targetName, findings, undefined, "npm Registry (fallback)");
     } catch (npmError) {
+      const osvMessage = errorText(osvError);
+      const npmMessage = errorText(npmError);
       return buildIncompleteReport(
         targetName,
         packages.length,
-        `OSV.dev failed: ${errorText(osvError)}. npm Registry fallback failed: ${errorText(npmError)}.`,
+        osvMessage,
         undefined,
         "OSV.dev + npm Registry",
+        [`OSV.dev failed: ${osvMessage}`, `npm Registry fallback failed: ${npmMessage}`],
       );
     }
   }

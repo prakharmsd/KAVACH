@@ -26,6 +26,7 @@ export function buildIncompleteReport(
   error: string,
   generatedAt = new Date().toISOString(),
   dataSource?: string,
+  providerErrors?: string[],
 ): AuditReport {
   return {
     schemaVersion: 1,
@@ -37,6 +38,7 @@ export function buildIncompleteReport(
     vulnerablePackages: 0,
     findings: [],
     error,
+    providerErrors,
   };
 }
 

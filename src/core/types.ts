@@ -39,4 +39,5 @@ export interface AuditReport {
   vulnerablePackages: number;
   findings: PackageScan[];
   error?: string;
+  providerErrors?: string[];
 }
