@@ -21,6 +21,7 @@
 - Current local run after isolating advisory caches in upload and project scan tests: `npm test` — 27 passed across 8 files; `npm run typecheck` — passed; `npm run build` — passed; `npm test --prefix fixtures/vulnerable-demo-app` — 1 passed.
 - Fresh local clone of `0fd7c3d`: `npm ci`; root tests (27); typecheck; fixture dependency install with `--ignore-scripts`; fixture test (1); production build — all passed.
 - Hosted run [47391754804](https://github.com/prakharmsd/KAVACH/actions/runs/47391754804) failed on `ad60f69`: the offline upload-scan test unexpectedly read the developer machine's populated local cache. Tests now use temporary cache paths to keep machine data out of test outcomes. Hosted run [47394441645](https://github.com/prakharmsd/KAVACH/actions/runs/47394441645) passed on `f6dea86`.
+- Evidence-only commit `b95d1d6` also passed hosted CI: [run 47394966319](https://github.com/prakharmsd/KAVACH/actions/runs/47394966319).
 
 ## Follow-up coverage
 Add route-level tests for oversized streamed requests and malformed request bodies. Repeat a successful dashboard lockfile upload from a clean checkout with live advisory access; this checkout validation covered install, tests, typecheck, build, and the fixture test.

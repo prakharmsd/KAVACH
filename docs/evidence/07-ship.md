@@ -9,4 +9,4 @@ Published as a public repository: https://github.com/prakharmsd/KAVACH. The repo
 - Dashboard maker credit verified in the rendered browser preview.
 - Three-minute walkthrough outline: [`09-demo.md`](09-demo.md). **Prepared; recording and clean-checkout screenshot pending.**
 - Submission form fields checked against the actual repository, Evidence Pack, and release. **Pending.**
-- Hosted CI passed on latest commit `f6dea86`: [run 47394441645](https://github.com/prakharmsd/KAVACH/actions/runs/47394441645). Local and clean-clone tests, typecheck, production build, and fixture test also pass.
+- Latest pushed commit `b95d1d6` is an evidence-only update; hosted CI passed on it: [run 47394966319](https://github.com/prakharmsd/KAVACH/actions/runs/47394966319). Local and clean-clone tests, typecheck, production build, and fixture test also pass.
