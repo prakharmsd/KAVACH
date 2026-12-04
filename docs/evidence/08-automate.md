@@ -1,7 +1,7 @@
 # 08 — Automate
 
 ## Current status
-Implemented locally: `.github/workflows/ci.yml` runs for pull requests and pushes to `main`.
+Implemented locally: `.github/workflows/ci.yml` runs for pull requests and pushes to any branch, including the competition branch.
 
 ## Planned automation
 - GitHub Actions on pull requests: install from the lockfile, run root tests, typecheck, build, and the controlled fixture test.
