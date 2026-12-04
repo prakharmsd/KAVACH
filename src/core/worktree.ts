@@ -73,7 +73,7 @@ export async function createTrialWorktree(
   const id = randomUUID();
   const token = randomUUID();
   const worktreeRoot = await mkdirAndResolve(
-    options.baseDirectory ?? path.join(os.tmpdir(), "kavach-pr-trials"),
+    options.baseDirectory ?? path.join(os.tmpdir(), "kavach-trials"),
   );
   const worktreePath = path.join(worktreeRoot, `trial-${id}`);
   const ownershipMarker = path.join(worktreeRoot, `.${id}.owner`);

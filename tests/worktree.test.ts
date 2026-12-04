@@ -60,7 +60,7 @@ describe("isolated trial worktrees", () => {
     await removeTrialWorktree(trial);
   });
 
-  it("refuses to delete a different Kavach-prefixed branch", async () => {
+  it("refuses to delete a branch from a different trial", async () => {
     const { repo, trials } = await createCommittedRepo();
     const trial = await createTrialWorktree(repo, { baseDirectory: trials });
 

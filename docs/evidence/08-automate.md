@@ -9,4 +9,4 @@ Implemented locally: `.github/workflows/ci.yml` runs for pull requests and pushe
 - Keep manual approval for upgrade trials and merge decisions.
 
 ## Evidence to capture
-Workflow file and exact permissions are recorded. The workflow grants `contents: read` only. The latest hosted run [47370138069](https://github.com/prakharmsd/Kavach-PR/actions/runs/47370138069) passed with 27 tests, typecheck, production build, and fixture validation. No scheduled job is implemented.
+Workflow file and exact permissions are recorded. The workflow grants `contents: read` only. The latest hosted run [47370138069](https://github.com/prakharmsd/KAVACH/actions/runs/47370138069) passed with 27 tests, typecheck, production build, and fixture validation. No scheduled job is implemented.

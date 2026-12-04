@@ -22,7 +22,7 @@
 - Manual code review found and fixed a worktree cleanup branch-binding issue. Cleanup now requires the exact trial ID in the branch name; the regression test passes.
 - Trial evidence is now written to the local report before the owned worktree is removed, then updated with any cleanup outcome.
 - Re-ran the standalone fixture scan with registry/OSV network access after the sandbox-blocked attempt. It returned `findings` for 1 vulnerable package and 4 advisories; the dashboard now shows those findings beside the successful trial’s `findings` → `clean` before/after result.
-- Published the public repository and inspected hosted CI. Root tests, typecheck, build, and fixture tests pass. The user-project dashboard and local scan history are now included. Latest hosted run [47370138069](https://github.com/prakharmsd/Kavach-PR/actions/runs/47370138069) completed successfully with 27 tests; the route uses explicit parameter typing so typecheck also passes before Next.js generates route types.
+- Published the public repository and inspected hosted CI. Root tests, typecheck, build, and fixture tests pass. The user-project dashboard and local scan history are now included. Latest hosted run [47370138069](https://github.com/prakharmsd/KAVACH/actions/runs/47370138069) completed successfully with 27 tests; the route uses explicit parameter typing so typecheck also passes before Next.js generates route types.
 
 ## Model and reasoning-effort log
 Record actual model and effort for meaningful work sessions when available in the Codex UI. Do not infer or fabricate unavailable metadata.
