@@ -1,5 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanNpmLockText } from "../src/core/upload-scan";
+
+const temporaryDirectories: string[] = [];
+
+async function scan(lockText: string, targetName: string, options: Parameters<typeof scanNpmLockText>[2] = {}) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
+  temporaryDirectories.push(directory);
+  return scanNpmLockText(lockText, targetName, { ...options, cacheFilePath: path.join(directory, "advisory-cache.json") });
+}
+
+afterEach(async () => {
+  await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+});
 
 function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
@@ -18,7 +33,7 @@ describe("scanNpmLockText", () => {
   it("scans a user-selected lockfile without requiring a project directory", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ results: [{}] }));
 
-    const report = await scanNpmLockText(lockText, "inventory-service", { fetcher });
+    const report = await scan(lockText, "inventory-service", { fetcher });
 
     expect(report).toMatchObject({
       status: "clean",
@@ -32,23 +47,23 @@ describe("scanNpmLockText", () => {
 
   it("rejects malformed JSON and unsupported lockfiles before contacting OSV", async () => {
     const fetcher = vi.fn<typeof fetch>();
-    await expect(scanNpmLockText("{", "bad-app", { fetcher })).rejects.toThrow(/valid JSON/);
-    await expect(scanNpmLockText(JSON.stringify({ lockfileVersion: 1, packages: {} }), "old-app", { fetcher }))
+    await expect(scan("{", "bad-app", { fetcher })).rejects.toThrow(/valid JSON/);
+    await expect(scan(JSON.stringify({ lockfileVersion: 1, packages: {} }), "old-app", { fetcher }))
       .rejects.toThrow(/lockfileVersion 2 or 3/);
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("enforces byte and package-count limits", async () => {
     const fetcher = vi.fn<typeof fetch>();
-    await expect(scanNpmLockText(lockText, "large-app", { fetcher, maxBytes: 8 })).rejects.toThrow(/maximum size/);
-    await expect(scanNpmLockText(lockText, "many-packages", { fetcher, maxPackages: 0 })).rejects.toThrow(/package limit/);
+    await expect(scan(lockText, "large-app", { fetcher, maxBytes: 8 })).rejects.toThrow(/maximum size/);
+    await expect(scan(lockText, "many-packages", { fetcher, maxPackages: 0 })).rejects.toThrow(/package limit/);
     expect(fetcher).not.toHaveBeenCalled();
   });
 
   it("returns incomplete rather than clean when OSV is unavailable", async () => {
     const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("network timeout"));
 
-    const report = await scanNpmLockText(lockText, "offline-app", { fetcher });
+    const report = await scan(lockText, "offline-app", { fetcher });
 
     expect(report).toMatchObject({ status: "incomplete", target: { name: "offline-app" }, packagesScanned: 1 });
     expect(report.error).toBe("network timeout");

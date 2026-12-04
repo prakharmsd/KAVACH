@@ -153,7 +153,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </aside>
       </section>
 
-      <footer className="footer"><span>KAVACH <span className="footer-dot">·</span> SAFE UPGRADE EVIDENCE</span><span>Built for maintainers, reviewed by humans.</span></footer>
+      <footer className="footer"><span>KAVACH <span className="footer-dot">·</span> SAFE UPGRADE EVIDENCE</span><span>Built for maintainers, reviewed by humans.</span><a className="maker-credit" href="https://github.com/prakharmsd" target="_blank" rel="noreferrer" aria-label="Made by prakharmsd on GitHub"><span className="maker-spark" aria-hidden="true">✳</span><span>Made by <strong>prakharmsd</strong></span><span className="maker-arrow" aria-hidden="true">↗</span></a></footer>
     </main>
   );
 }

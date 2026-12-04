@@ -17,6 +17,10 @@ function response(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
+async function scan(directory: string, options: Parameters<typeof scanNpmProject>[1] = {}) {
+  return scanNpmProject(directory, { ...options, cacheFilePath: path.join(directory, ".kavach-test-cache", "advisory-cache.json") });
+}
+
 afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map((directory) =>
     rm(directory, { recursive: true, force: true }),
@@ -28,7 +32,7 @@ describe("scanNpmProject", () => {
     const directory = await projectWithLock({ lockfileVersion: 1, dependencies: {} });
     const fetcher = vi.fn<typeof fetch>();
 
-    const report = await scanNpmProject(directory, { fetcher });
+    const report = await scan(directory, { fetcher });
 
     expect(report).toMatchObject({ status: "incomplete", packagesScanned: 0 });
     expect(report.error).toMatch(/lockfileVersion 2 or 3/);
@@ -42,7 +46,7 @@ describe("scanNpmProject", () => {
     });
     const fetcher = vi.fn<typeof fetch>().mockRejectedValueOnce(new Error("network timeout"));
 
-    const report = await scanNpmProject(directory, { fetcher });
+    const report = await scan(directory, { fetcher });
 
     expect(report.status).toBe("incomplete");
     expect(report.error).toBe("network timeout");
@@ -56,7 +60,7 @@ describe("scanNpmProject", () => {
     });
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response({ results: [{}] }));
 
-    const report = await scanNpmProject(directory, { fetcher });
+    const report = await scan(directory, { fetcher });
 
     expect(report).toMatchObject({ status: "clean", packagesScanned: 1, vulnerablePackages: 0 });
   });
@@ -70,7 +74,7 @@ describe("scanNpmProject", () => {
       .mockResolvedValueOnce(response({ results: [{ vulns: [{ id: "GHSA-demo" }] }] }))
       .mockResolvedValueOnce(response({ id: "GHSA-demo", summary: "Demo issue" }));
 
-    const report = await scanNpmProject(directory, { fetcher });
+    const report = await scan(directory, { fetcher });
 
     expect(report).toMatchObject({ status: "findings", packagesScanned: 1, vulnerablePackages: 1 });
     expect(report.findings[0].vulnerabilities[0].summary).toBe("Demo issue");

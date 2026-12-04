@@ -3,7 +3,7 @@
 KAVACH helps developers inspect npm dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI for automation or the local dashboard to select and scan a project's `package-lock.json`.
 
 ## Status
-Early scaffold. The scanner, upgrade trial, and dashboard are under active development; do not treat this repository as a finished security product.
+Competition MVP in active development. KAVACH supports read-only npm lockfile scans, advisory-backed reports, a local dashboard and cache, and a controlled upgrade trial on the bundled fixture. It is not a guarantee of security or an automatic repair tool.
 
 ## MVP scope
 - npm lockfile v2/v3 scanning with OSV.dev, the npm Registry advisory fallback, and a local exact-version advisory cache.
@@ -19,9 +19,10 @@ Early scaffold. The scanner, upgrade trial, and dashboard are under active devel
 
 ## Development
 ```powershell
-npm install
+npm ci
 npm test
 npm run typecheck
+npm run build
 npm run scan -- fixtures/vulnerable-demo-app
 npm run trial
 npm run dev
@@ -34,6 +35,18 @@ To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, ent
 `npm run trial` runs one fixed lodash upgrade against a fresh copy of the bundled demo fixture. It creates a temporary Git worktree, installs with lifecycle scripts disabled, checks the baseline, updates to lodash 4.18.1, runs the fixture test, and compares OSV findings. Upgrade trials remain fixture-only. The trial record (`reports/trial-report.json`) includes command results, a dependency diff, and a review summary. Network failures are shown as incomplete; passing tests are not a guarantee of correctness or security.
 
 Dashboard uploads are limited to npm `package-lock.json` v2/v3 files up to 8 MiB and 20,000 locked packages. KAVACH processes the file locally and never runs project scripts during a scan. The dashboard keeps the latest 25 scan summaries visible; full reports remain stored locally. History entries show elapsed time and can be deleted individually or cleared together.
+
+## Scan status and data sent
+- `findings`: an advisory matched one or more locked package versions.
+- `clean`: no advisory matched in the available data snapshot; this does not prove the project is secure.
+- `incomplete`: one or more online sources failed and the local cache did not fully cover the lockfile. KAVACH does not convert partial coverage into a clean result.
+
+KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it can send those same coordinates to the npm Registry advisory service. It never sends the uploaded lockfile or project source. When both services are unavailable, a complete exact-coordinate local cache can support an offline report; the report names the cache source and age.
+
+## Current boundaries and future scope
+Upgrade trials run only on KAVACH's bundled demo fixture. Scanning another project's lockfile is read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Generated characterization tests, code blast-radius analysis, arbitrary-project repair, more package ecosystems, and automatic pull requests remain future work.
+
+The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](docs/evidence/09-demo.md). Lifecycle and validation evidence is in [`docs/evidence/`](docs/evidence/).
 
 ## Evidence
 The eight lifecycle artifacts are being built under `docs/evidence/`. Current validation and scope notes are in `01-understand.md` and `02-plan.md`.

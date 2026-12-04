@@ -18,6 +18,8 @@
 - `npm run scan -- fixtures/vulnerable-demo-app`: live OSV smoke test found 1 vulnerable package and wrote a local report. The result is recorded in `docs/evidence/03-build.md`; the report itself is ignored by Git.
 - Dashboard upload smoke test: the bundled `package-lock.json` was accepted and a report was saved to local history. The OSV request failed in this environment; KAVACH correctly recorded `incomplete` instead of reporting a clean scan.
 - Hosted CI: [run 47370138069](https://github.com/prakharmsd/KAVACH/actions/runs/47370138069) passed on commit `d9cb799` with 8 test files and 27 tests.
+- Current local run after isolating advisory caches in upload and project scan tests: `npm test` — 27 passed across 8 files; `npm run typecheck` — passed; `npm run build` — passed; `npm test --prefix fixtures/vulnerable-demo-app` — 1 passed.
+- Hosted run [47391754804](https://github.com/prakharmsd/KAVACH/actions/runs/47391754804) failed on `ad60f69`: the offline upload-scan test unexpectedly read the developer machine's populated local cache. Tests now use temporary cache paths to keep machine data out of test outcomes. A hosted rerun is pending after the fix is pushed.
 
 ## Follow-up coverage
-Add route-level tests for oversized streamed requests and malformed request bodies. Repeat the dashboard smoke test in an environment with OSV access to confirm the full successful-upload path against the live service.
+Add route-level tests for oversized streamed requests and malformed request bodies. Repeat the dashboard upload smoke test from a clean checkout and confirm the hosted workflow passes on the cache-isolation fix.

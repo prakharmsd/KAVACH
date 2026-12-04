@@ -24,6 +24,10 @@
 - Trial evidence is now written to the local report before the owned worktree is removed, then updated with any cleanup outcome.
 - Re-ran the standalone fixture scan with registry/OSV network access after the sandbox-blocked attempt. It returned `findings` for 1 vulnerable package and 4 advisories; the dashboard now shows those findings beside the successful trial’s `findings` → `clean` before/after result.
 - Published the public repository and inspected hosted CI. Root tests, typecheck, build, and fixture tests pass. The user-project dashboard and local scan history are now included. Latest hosted run [47370138069](https://github.com/prakharmsd/KAVACH/actions/runs/47370138069) completed successfully with 27 tests; the route uses explicit parameter typing so typecheck also passes before Next.js generates route types.
+- Completed the local advisory cache, refresh control, history deletion/clear controls, and Simple/Detailed/Technical report views. Added an installed-version-aware fix suggestion so KAVACH prefers the smallest applicable patch in the installed major version.
+- Added an animated “Made by prakharmsd” GitHub profile link in the dashboard footer. Verified its rendered accessible name and link in the browser; motion is disabled when the user requests reduced motion.
+- Current local validation after cache-test isolation: `npm test` — 27 passed across 8 files; `npm run typecheck` — passed; `npm run build` — passed with Next.js 16.5.0; `npm test --prefix fixtures/vulnerable-demo-app` — 1 passed.
+- GitHub Actions run [47391754804](https://github.com/prakharmsd/KAVACH/actions/runs/47391754804) failed on `ad60f69` because an offline-scan test inherited the real local advisory cache. Isolated the upload and project-scan test cache paths under temporary test directories; all local tests now pass. The fix is pending a push and hosted CI rerun.
 
 ## Model and reasoning-effort log
 Record actual model and effort for meaningful work sessions when available in the Codex UI. Do not infer or fabricate unavailable metadata.
