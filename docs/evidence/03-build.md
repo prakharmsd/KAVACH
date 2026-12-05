@@ -29,6 +29,8 @@
 - Current local validation after cache-test isolation: `npm test` — 27 passed across 8 files; `npm run typecheck` — passed; `npm run build` — passed with Next.js 16.5.0; `npm test --prefix fixtures/vulnerable-demo-app` — 1 passed.
 - Clean local clone of commit `0fd7c3d`: `npm ci` passed; `npm test` passed (27 tests); `npm run typecheck` passed; fixture `npm ci --ignore-scripts` passed; fixture test passed (1 test); `npm run build` passed. The fixture test was intentionally run only after its locked dependencies were installed, matching CI.
 - GitHub Actions run [47391754804](https://github.com/prakharmsd/KAVACH/actions/runs/47391754804) failed on `ad60f69` because an offline-scan test inherited the real local advisory cache. Isolated upload and project-scan tests under temporary cache paths. Hosted run [47394441645](https://github.com/prakharmsd/KAVACH/actions/runs/47394441645) passed on `f6dea86`.
+- Added a maker profile preview with hover, keyboard focus, and tap-to-toggle behavior. The local browser preview shows GitHub and LinkedIn links; reduced-motion preferences disable its animations.
+- Added read-only Cargo.lock v3/v4 scanning for crates.io registry packages in the CLI and dashboard. Git and alternate registries fail incomplete, path/workspace packages are omitted, and no Cargo command or project code is run. No live OSV request was made for this extension.
 
 ## Model and reasoning-effort log
 Record actual model and effort for meaningful work sessions when available in the Codex UI. Do not infer or fabricate unavailable metadata.

@@ -27,11 +27,11 @@ export function ProjectScanForm() {
     const file = form.get("lockfile");
     const projectName = String(form.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) {
-      setError("Choose package-lock.json or requirements.txt to scan.");
+      setError("Choose package-lock.json, requirements.txt, or Cargo.lock to scan.");
       return;
     }
-    if (!["package-lock.json", "requirements.txt"].includes(file.name)) {
-      setError("KAVACH currently supports package-lock.json and requirements.txt files.");
+    if (!["package-lock.json", "requirements.txt", "Cargo.lock"].includes(file.name)) {
+      setError("KAVACH currently supports package-lock.json, requirements.txt, and Cargo.lock files.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -48,7 +48,7 @@ export function ProjectScanForm() {
       const response = await fetch("/api/scans", {
         method: "POST",
         headers: {
-          "content-type": file.name === "requirements.txt" ? "text/plain" : "application/json",
+          "content-type": file.name === "package-lock.json" ? "application/json" : "text/plain",
           "x-project-name": projectName,
           "x-input-file": file.name,
         },
@@ -75,13 +75,13 @@ export function ProjectScanForm() {
     const file = form?.get("lockfile");
     const projectName = String(form?.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) { setError("Choose a dependency file before updating the local database."); return; }
-    if (!["package-lock.json", "requirements.txt"].includes(file.name)) { setError("KAVACH currently supports package-lock.json and requirements.txt files."); return; }
+    if (!["package-lock.json", "requirements.txt", "Cargo.lock"].includes(file.name)) { setError("KAVACH currently supports package-lock.json, requirements.txt, and Cargo.lock files."); return; }
     if (file.size > MAX_FILE_BYTES) { setError("This dependency file is larger than the 8 MiB limit."); return; }
     if (!projectName) { setError("Add a project label before updating the local database."); return; }
     setBusy(true);
     try {
       const response = await fetch("/api/advisories/refresh", {
-        method: "POST", headers: { "content-type": file.name === "requirements.txt" ? "text/plain" : "application/json", "x-project-name": projectName, "x-input-file": file.name }, body: file,
+        method: "POST", headers: { "content-type": file.name === "package-lock.json" ? "application/json" : "text/plain", "x-project-name": projectName, "x-input-file": file.name }, body: file,
       });
       const result = await response.json() as CacheResponse;
       if (!response.ok) {
@@ -111,11 +111,11 @@ export function ProjectScanForm() {
         </label>
         <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
-          <span><strong>Select package-lock.json or requirements.txt</strong><small>npm lockfile v2/v3 or exact PyPI pins · up to 8 MiB</small></span>
-          <input name="lockfile" type="file" accept=".json,.txt,application/json,text/plain" required />
+          <span><strong>Select a dependency file</strong><small>npm lockfile v2/v3, exact PyPI pins, or Cargo.lock v3/v4 · up to 8 MiB</small></span>
+          <input name="lockfile" type="file" accept=".json,.txt,.lock,application/json,text/plain" required />
         </label>
         <div className="project-scan-actions">
-          <p>Your dependency file stays local. Only exact package names and versions go to OSV; npm also has a Registry fallback. Successful scans refresh the local cache automatically.</p>
+          <p>Your dependency file stays local. Only package names and locked versions go to OSV; npm also has a Registry fallback. Successful scans refresh the local cache automatically.</p>
           <div className="scan-button-group"><button className="secondary-button" type="button" onClick={refreshCache} disabled={busy}>{busy ? "Updating…" : "Update local database"}</button>
             <button className="primary-button scan-submit" type="submit" disabled={busy}>{busy ? "Scanning…" : "Scan project"}<span aria-hidden="true">↗</span></button></div>
         </div>

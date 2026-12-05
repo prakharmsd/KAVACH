@@ -31,7 +31,7 @@ export function buildIncompleteReport(
   generatedAt = new Date().toISOString(),
   dataSource?: string,
   providerErrors?: string[],
-  ecosystem: "npm" | "PyPI" = "npm",
+  ecosystem: "npm" | "PyPI" | "crates.io" = "npm",
 ): AuditReport {
   return {
     schemaVersion: 1,

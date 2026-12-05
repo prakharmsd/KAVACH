@@ -5,8 +5,8 @@ export const runtime = "nodejs";
 
 async function readTextWithinLimit(request: Request): Promise<string> {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_LOCKFILE_BYTES) throw new LockfileInputError("package-lock.json exceeds the 8 MiB upload limit");
-  if (!request.body) throw new LockfileInputError("No package-lock.json was received");
+  if (contentLength > MAX_LOCKFILE_BYTES) throw new LockfileInputError("Dependency file exceeds the 8 MiB upload limit");
+  if (!request.body) throw new LockfileInputError("No dependency file was received");
 
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
@@ -19,7 +19,7 @@ async function readTextWithinLimit(request: Request): Promise<string> {
       bytesRead += value.byteLength;
       if (bytesRead > MAX_LOCKFILE_BYTES) {
         await reader.cancel();
-        throw new LockfileInputError("package-lock.json exceeds the 8 MiB upload limit");
+        throw new LockfileInputError("Dependency file exceeds the 8 MiB upload limit");
       }
       text += decoder.decode(value, { stream: true });
     }
@@ -74,9 +74,9 @@ export async function POST(request: Request): Promise<Response> {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
   const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
   if ((fileName === "package-lock.json" && contentType !== "application/json")
-    || (fileName === "requirements.txt" && contentType !== "text/plain")
-    || !["package-lock.json", "requirements.txt"].includes(fileName)) {
-    return Response.json({ error: "Send package-lock.json as JSON or requirements.txt as plain text" }, { status: 415 });
+    || (["requirements.txt", "Cargo.lock"].includes(fileName) && contentType !== "text/plain")
+    || !["package-lock.json", "requirements.txt", "Cargo.lock"].includes(fileName)) {
+    return Response.json({ error: "Send package-lock.json as JSON, or requirements.txt/Cargo.lock as plain text" }, { status: 415 });
   }
 
   try {

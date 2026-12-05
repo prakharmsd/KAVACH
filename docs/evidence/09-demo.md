@@ -24,7 +24,7 @@ Point out the local database refresh control and cache timestamp. Open a previou
 Show the recorded fixture trial: baseline finding, exact lodash change, named checks, resulting scan state, dependency diff, and PR summary. State clearly that this trial is restricted to KAVACH's bundled fixture and does not alter an uploaded project.
 
 ### 2:40–3:00 — Boundaries and close
-“KAVACH provides review evidence, not a promise that a change is safe. Arbitrary-project repair, generated tests, code blast-radius analysis, additional ecosystems, and automatic pull requests are future scope.” End on the dashboard footer credit and GitHub repository.
+“KAVACH provides review evidence, not a promise that a change is safe. Arbitrary-project repair, broad code refactoring, ecosystems beyond npm, PyPI, and crates.io, and automatic pull requests are future scope. Characterization-test ideas are drafts for the controlled fixture only.” End on the dashboard profile preview and GitHub repository.
 
 ## Capture checklist
 - Record at 1080p or higher with browser zoom set so the scan form, report, and footer are readable.

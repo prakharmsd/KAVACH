@@ -85,4 +85,33 @@ describe("scanDependencyFileText", () => {
       queries: [{ package: { name: "requests", ecosystem: "PyPI" }, version: "2.32.3" }],
     });
   });
+
+  it("dispatches registry Cargo.lock coordinates to OSV as crates.io", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-cargo-upload-test-"));
+    temporaryDirectories.push(directory);
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ results: [{}] }));
+    const cargoLock = 'version = 4\n[[package]]\nname = "serde"\nversion = "1.0.203"\nsource = "registry+https://github.com/rust-lang/crates.io-index"';
+    const report = await scanDependencyFileText("Cargo.lock", cargoLock, "rust-service", {
+      fetcher,
+      cacheFilePath: path.join(directory, "cargo-cache.json"),
+    });
+    expect(report).toMatchObject({ status: "clean", ecosystem: "crates.io", packagesScanned: 1 });
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+      queries: [{ package: { name: "serde", ecosystem: "crates.io" }, version: "1.0.203" }],
+    });
+  });
+
+  it("marks Git dependencies as incomplete instead of presenting a clean crates.io scan", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-cargo-git-test-"));
+    temporaryDirectories.push(directory);
+    const fetcher = vi.fn<typeof fetch>();
+    const cargoLock = 'version = 4\n[[package]]\nname = "serde"\nversion = "1.0.203"\nsource = "git+https://example.invalid/serde#abc"';
+    const report = await scanDependencyFileText("Cargo.lock", cargoLock, "rust-service", {
+      fetcher,
+      cacheFilePath: path.join(directory, "cargo-cache.json"),
+    });
+    expect(report).toMatchObject({ status: "incomplete", ecosystem: "crates.io", packagesScanned: 0 });
+    expect(report.error).toMatch(/unsupported Cargo source/);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

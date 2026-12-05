@@ -11,7 +11,7 @@ function utcLabel(value: string): string { return `${value.slice(0, 19).replace(
 
 export function ReportViewToggle({ report }: { report: AuditReport | null }) {
   const [view, setView] = useState<"simple" | "detailed" | "technical">("simple");
-  if (!report) return <div className="empty-state"><div className="empty-icon">⌕</div><h3>No audit report yet</h3><p>Run a dependency scan. OSV is supported for npm and PyPI; npm also uses the npm Registry fallback if OSV is unavailable.</p><code>npm run scan -- fixtures/vulnerable-demo-app</code></div>;
+  if (!report) return <div className="empty-state"><div className="empty-icon">⌕</div><h3>No audit report yet</h3><p>Run a dependency scan. OSV is supported for npm, PyPI, and crates.io; npm also uses the npm Registry fallback if OSV is unavailable.</p><code>npm run scan -- fixtures/vulnerable-demo-app</code></div>;
   return <>
     <div className="report-view-switch" role="group" aria-label="Report detail level">
       <span>Report view</span>

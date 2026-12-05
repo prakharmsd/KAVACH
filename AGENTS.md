@@ -4,11 +4,11 @@
 KAVACH helps maintainers understand npm dependency vulnerabilities and review a proposed upgrade with project-specific verification evidence. The MVP includes a CLI and a local Next.js dashboard.
 
 ## Scope
-- MVP supports npm `package-lock.json` v2 and v3 only. Clearly reject unsupported formats.
-- This future-scope extension also accepts exact-pin PyPI `requirements.txt` files. It uses OSV.dev and the local cache; never resolve Python environments or run their setup code. The npm Registry fallback is npm-only.
+- MVP supports npm `package-lock.json` v2 and v3, exact-pin PyPI `requirements.txt`, and Cargo.lock v3/v4 records from the default crates.io registry. Clearly reject or report incomplete for unsupported formats and sources.
+- PyPI scanning never resolves Python environments or runs setup code. Cargo scanning never runs Cargo or project code; unsupported Git and alternate registry sources make the scan incomplete. The npm Registry fallback is npm-only.
 - Scanning is read-only and uses OSV. A network or API failure is an incomplete scan, never a clean result.
-- The dashboard may accept a user-provided npm lockfile for read-only scanning; cap input size and package count, and send only package coordinates to OSV.dev. If OSV.dev fails, the same coordinates may be sent to the npm Registry advisory fallback; disclose both destinations in the UI.
-- Dashboard scans accept user-provided npm lockfiles or exact-pin PyPI requirements files and run read-only. Upgrade experiments are limited to the controlled demo fixture. Use an isolated Git worktree and never reset, delete, or auto-merge changes in the source checkout.
+- The dashboard may accept a user-provided supported dependency file for read-only scanning; cap input size and package count, and send only package coordinates to OSV.dev. If OSV.dev fails for npm, the same coordinates may be sent to the npm Registry advisory fallback; disclose both destinations in the UI.
+- Dashboard scans accept user-provided npm lockfiles, exact-pin PyPI requirements files, or Cargo.lock files and run read-only. Upgrade experiments are limited to the controlled demo fixture. Use an isolated Git worktree and never reset, delete, or auto-merge changes in the source checkout.
 - Never execute scripts from an arbitrary target repository without explicit user opt-in. A Git worktree is not an OS sandbox.
 - Codex-generated patches and tests are proposals. Show diffs and named check results; do not claim a passing test suite guarantees correctness.
 - The dashboard reads the structured audit report as its source of truth.
@@ -24,7 +24,7 @@ KAVACH helps maintainers understand npm dependency vulnerabilities and review a 
 
 ## Product Milestones
 - Core: npm lockfile parser, OSV scanner, structured report, controlled upgrade trial, required dashboard.
-- Future: generated characterization tests, AST blast-radius analysis, broader self-healing, more package ecosystems, and automated PR creation.
+- Future: draft characterization-test proposals, AST blast-radius analysis, broader self-healing, additional package ecosystems, and automated PR creation.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

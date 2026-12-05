@@ -1,0 +1,19 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { MakerProfile } from "../app/maker-profile";
+
+describe("maker profile footer preview", () => {
+  it("provides accessible GitHub and LinkedIn links in a toggleable preview", () => {
+    const markup = renderToStaticMarkup(createElement(MakerProfile));
+    expect(markup).toContain("Made by");
+    expect(markup).toContain("prakharmsd");
+    expect(markup).toContain('href="https://github.com/prakharmsd"');
+    expect(markup).toContain('href="https://www.linkedin.com/in/kumar-prakhar-391856202/"');
+    expect(markup).toContain('type="checkbox"');
+    expect(markup).toContain("Show Prakhar&#x27;s profile links");
+    expect(markup).toContain('aria-controls="maker-profile-preview"');
+    expect(markup).toContain('target="_blank"');
+    expect(markup).toContain('rel="noreferrer"');
+  });
+});

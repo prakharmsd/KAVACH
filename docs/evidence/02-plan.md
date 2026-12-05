@@ -1,7 +1,7 @@
 # 02 — Plan
 
 ## MVP by 2026-12-18
-- Strict TypeScript Node.js CLI for npm `package-lock.json` v2/v3.
+- Strict TypeScript Node.js CLI for npm `package-lock.json` v2/v3, exact-pin PyPI, and crates.io Cargo.lock v3/v4.
 - OSV-backed findings, with explicit clean / findings / incomplete states.
 - Controlled demo fixture and one upgrade path with checks before and after.
 - Temporary Git worktree for upgrade trials; no destructive rollback in the source checkout and no automatic merge.
@@ -9,18 +9,20 @@
 - Tests, setup guide, public repo commit history, AGENTS.md, Evidence Pack, and runnable release.
 
 ## Future scope
-Draft-only characterization-test proposals for the controlled fixture, broad automatic refactoring, ecosystems beyond npm and exact-pin PyPI, arbitrary-repository repair, and PR creation.
+Draft-only characterization-test proposals for the controlled fixture are complete. Broad automatic refactoring, arbitrary-repository repair, ecosystems beyond npm/PyPI/crates.io, and PR creation remain future scope.
 
 Read-only AST import impact analysis is implemented as a bounded, report-only feature. It finds direct JS/TS source references to packages already identified by the lockfile scan; it does not establish runtime reachability or change project files. `npm run impact -- fixtures/vulnerable-demo-app` reported one lodash reference in `index.js` and a complete source analysis.
 
-Exact-pin PyPI `requirements.txt` scanning is now available through CLI and dashboard uploads. It uses OSV.dev and the ecosystem-aware local cache, keeps the npm Registry fallback npm-only, and never runs project code. It does not resolve or claim coverage of transitive Python dependencies.
+Exact-pin PyPI `requirements.txt` scanning is available through CLI and dashboard uploads. It uses OSV.dev and the ecosystem-aware local cache, keeps the npm Registry fallback npm-only, and never runs project code. It does not resolve or claim coverage of transitive Python dependencies.
+
+Cargo.lock v3/v4 scanning supports registry packages from crates.io through `npm run scan:cargo` and the dashboard. It uses OSV.dev and the ecosystem-aware local cache. Git and alternate-registry records are rejected as incomplete; path/workspace package records are omitted. No Cargo command or project code is executed.
 
 Draft-only characterization-test proposals are available for the controlled vulnerable demo fixture through `npm run test-proposals`. The CLI statically parses `index.js` and writes review prompts to `reports/test-proposals.json`; it does not execute source or proposed tests and does not edit the fixture. These proposals are syntax-derived suggestions, not verified requirements or runnable tests.
 
 ### User-project GUI scanning — implemented
 - Keep the CLI as the direct path for automation and experienced users.
-- The dashboard accepts a user-provided npm `package-lock.json` and runs the same read-only OSV scan.
-- Accept the lockfile only; the scanner needs package coordinates rather than the full source tree.
+- The dashboard accepts supported npm `package-lock.json`, exact-pin PyPI `requirements.txt`, and Cargo.lock v3/v4 crates.io inputs for read-only OSV scans.
+- Accept the dependency file only; the scanner needs package coordinates rather than the full source tree.
 - Keep per-project scan reports/history so a new scan does not silently replace prior results.
 - Do not run install, test, or repair commands from the uploaded project. Any later upgrade workflow needs explicit opt-in, visible commands, and stronger process isolation than a Git worktree.
 
@@ -32,7 +34,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 
 ## Architecture decisions
 ### Decisions recorded
-- Use npm lockfile v2/v3 first; other ecosystems remain future scope.
+- Keep additional package managers out of scope until their lockfile source and coordinate semantics can be verified.
 - Run the first upgrade demo only against a fresh copy of the bundled fixture. The CLI does not accept arbitrary project paths or commands.
 - Use `npm ci --ignore-scripts` and `npm install --ignore-scripts` in the controlled trial, run the named fixture test before and after, then compare OSV reports.
 - Require both complete OSV scans and zero remaining lodash advisories before labeling the trial passed. Network failures remain incomplete.

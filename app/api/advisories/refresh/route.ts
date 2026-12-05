@@ -17,7 +17,7 @@ export async function GET(): Promise<Response> {
           await cacheAdvisories(findings, "OSV.dev");
         } catch {
           const npmPackages = packages.filter((pkg) => !pkg.ecosystem || pkg.ecosystem === "npm");
-          if (npmPackages.length === 0) throw new Error("OSV.dev is unavailable and no non-OSV fallback is configured for cached PyPI entries");
+          if (npmPackages.length === 0) throw new Error("OSV.dev is unavailable and no non-OSV fallback is configured for cached non-npm entries");
           const findings = await scanNpmRegistryPackages(npmPackages);
           await cacheAdvisories(findings, "npm Registry");
         }
@@ -33,13 +33,13 @@ export async function GET(): Promise<Response> {
 
 async function readLockfile(request: Request): Promise<string> {
   const reader = request.body?.getReader();
-  if (!reader) throw new LockfileInputError("Choose a package-lock.json file first");
+  if (!reader) throw new LockfileInputError("Choose a dependency file first");
   const decoder = new TextDecoder(); let bytes = 0; let text = "";
   try {
     while (true) {
       const { done, value } = await reader.read(); if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_LOCKFILE_BYTES) { await reader.cancel(); throw new LockfileInputError("package-lock.json exceeds the 8 MiB upload limit"); }
+      if (bytes > MAX_LOCKFILE_BYTES) { await reader.cancel(); throw new LockfileInputError("Dependency file exceeds the 8 MiB upload limit"); }
       text += decoder.decode(value, { stream: true });
     }
     return text + decoder.decode();
@@ -55,8 +55,8 @@ export async function POST(request: Request): Promise<Response> {
   const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
   if ((fileName === "package-lock.json" && contentType !== "application/json")
-    || (fileName === "requirements.txt" && contentType !== "text/plain")
-    || !["package-lock.json", "requirements.txt"].includes(fileName)) return Response.json({ error: "Send package-lock.json as JSON or requirements.txt as plain text" }, { status: 415 });
+    || (["requirements.txt", "Cargo.lock"].includes(fileName) && contentType !== "text/plain")
+    || !["package-lock.json", "requirements.txt", "Cargo.lock"].includes(fileName)) return Response.json({ error: "Send package-lock.json as JSON, or requirements.txt/Cargo.lock as plain text" }, { status: 415 });
   try {
     const name = (request.headers.get("x-project-name") ?? "uploaded-project").trim().slice(0, 80) || "uploaded-project";
     const report = await scanDependencyFileText(fileName, await readLockfile(request), name);

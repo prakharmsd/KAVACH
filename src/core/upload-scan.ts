@@ -3,6 +3,8 @@ import { scanWithAdvisoryFallback, type AdvisoryScanOptions } from "./advisory-s
 import type { AuditReport } from "./types.ts";
 import { parsePythonRequirements } from "./python-requirements.ts";
 import { scanPythonRequirementsText } from "./python-scan.ts";
+import { parseCargoLock, CargoLockInputError } from "./cargo-lock.ts";
+import { scanCargoLockText } from "./cargo-scan.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -80,5 +82,18 @@ export async function scanDependencyFileText(
 ): Promise<AuditReport> {
   if (fileName === "package-lock.json") return scanNpmLockText(text, targetName, options);
   if (fileName === "requirements.txt") return scanRequirementsText(text, targetName, options);
-  throw new LockfileInputError("Choose package-lock.json or exactly pinned requirements.txt");
+  if (fileName === "Cargo.lock") {
+    const maxBytes = options.maxBytes ?? MAX_LOCKFILE_BYTES;
+    const maxPackages = options.maxPackages ?? MAX_LOCKED_PACKAGES;
+    try {
+      if (Buffer.byteLength(text, "utf8") > maxBytes) throw new LockfileInputError(`Cargo.lock exceeds the maximum size of ${maxBytes} bytes`);
+      const packages = parseCargoLock(text, { maxBytes, maxPackages });
+      return scanWithAdvisoryFallback(packages, targetName, options);
+    } catch (error) {
+      if (error instanceof LockfileInputError) throw error;
+      if (error instanceof CargoLockInputError && /maximum size|package limit/.test(error.message)) throw new LockfileInputError(error.message);
+      return scanCargoLockText(text, targetName, options);
+    }
+  }
+  throw new LockfileInputError("Choose package-lock.json, exactly pinned requirements.txt, or Cargo.lock");
 }

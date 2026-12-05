@@ -30,7 +30,9 @@ export async function scanWithAdvisoryFallback(
     const cacheUpdatedAt = await updateCache(findings, "OSV.dev", options.cacheFilePath);
     return buildAuditReport(targetName, findings, undefined, "OSV.dev", cacheUpdatedAt);
   } catch (osvError) {
-    const hasNonNpmPackage = packages.some((pkg) => pkg.ecosystem && pkg.ecosystem !== "npm");
+    const nonNpmEcosystems = [...new Set(packages.map((pkg) => pkg.ecosystem ?? "npm").filter((ecosystem) => ecosystem !== "npm"))];
+    const hasNonNpmPackage = nonNpmEcosystems.length > 0;
+    const fallbackNote = `No non-OSV advisory fallback is configured for ${nonNpmEcosystems.join(", ")}.`;
     if (hasNonNpmPackage) {
       const osvMessage = errorText(osvError);
       const cached = await lookupCachedAdvisories(packages, options.cacheFilePath);
@@ -41,13 +43,13 @@ export async function scanWithAdvisoryFallback(
         report.providerErrors = [
           `Online refresh failed; showing locally cached advisory data from ${cached.updatedAt}.`,
           `OSV.dev failed: ${osvMessage}`,
-          "No non-OSV advisory fallback is configured for PyPI.",
+          fallbackNote,
         ];
         return report;
       }
-      return buildIncompleteReport(targetName, packages.length, osvMessage, undefined, "OSV.dev (PyPI)", [
+      return buildIncompleteReport(targetName, packages.length, osvMessage, undefined, `OSV.dev (${nonNpmEcosystems.join(", ")})`, [
         `OSV.dev failed: ${osvMessage}`,
-        "No non-OSV advisory fallback is configured for PyPI.",
+        fallbackNote,
       ]);
     }
     try {

@@ -22,7 +22,9 @@ function serializeCacheWrite<T>(operation: () => Promise<T>): Promise<T> {
   return result;
 }
 function key(pkg: NpmLockedPackage): string {
-  return pkg.ecosystem === "PyPI" ? `PyPI\u0000${pkg.name}\u0000${pkg.version}` : `${pkg.name}\u0000${pkg.version}`;
+  return pkg.ecosystem && pkg.ecosystem !== "npm"
+    ? `${pkg.ecosystem}\u0000${pkg.name}\u0000${pkg.version}`
+    : `${pkg.name}\u0000${pkg.version}`;
 }
 function validCache(value: unknown): value is CacheFile {
   if (typeof value !== "object" || value === null) return false;
