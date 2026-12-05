@@ -15,8 +15,18 @@ describe("maker profile footer preview", () => {
     expect(markup).toContain('type="checkbox"');
     expect(markup).toContain("Show Prakhar&#x27;s profile links");
     expect(markup).toContain('aria-controls="maker-profile-preview"');
+    expect(markup).toContain('aria-expanded="false"');
+    expect(markup).toContain('class="maker-hud-overlay"');
     expect(markup).toContain('target="_blank"');
     expect(markup).toContain('rel="noreferrer"');
+  });
+
+  it("closes a pinned preview on outside pointer input or Escape", async () => {
+    const component = await readFile(path.join(process.cwd(), "app", "maker-profile.tsx"), "utf8");
+    expect(component).toContain('document.addEventListener("pointerdown", closeOnOutside)');
+    expect(component).toContain('!profileRef.current.contains(event.target as Node)');
+    expect(component).toContain('document.addEventListener("keydown", closeOnEscape)');
+    expect(component).toContain('event.key === "Escape"');
   });
 
   it("keeps the hover panel connected to its trigger with no pointer gap", async () => {
@@ -25,14 +35,19 @@ describe("maker profile footer preview", () => {
     expect(css).toContain(".maker-profile:hover .maker-preview");
   });
 
-  it("adds sci-fi hover effects and disables their motion when requested", async () => {
+  it("traces the card edge and respects the clicked toggle state", async () => {
     const css = await readFile(path.join(process.cwd(), "app", "globals.css"), "utf8");
     expect(css).toContain("@keyframes maker-orbit");
-    expect(css).toContain("@keyframes maker-scanline");
+    expect(css).toContain("@keyframes maker-reactor-pulse");
+    expect(css).toContain("@keyframes maker-edge-trace");
+    expect(css).toContain("@keyframes maker-hud-sweep");
     expect(css).toContain(".maker-profile:hover .maker-preview:before");
-    const scanlineAnimation = css.slice(css.indexOf("@keyframes maker-scanline"), css.indexOf("@keyframes maker-energy"));
-    expect(scanlineAnimation).toContain("background-position");
-    expect(scanlineAnimation).not.toContain("translateX");
+    expect(css).toContain(".maker-toggle:checked~.maker-preview");
+    const edgeAnimation = css.slice(css.indexOf("@keyframes maker-edge-trace"), css.indexOf("@keyframes maker-energy"));
+    expect(edgeAnimation).toContain("--maker-edge-angle");
+    expect(css).toContain("conic-gradient(from var(--maker-edge-angle,0deg)");
+    expect(css).toContain("var(--amber)");
+    expect(css).toContain("mask-composite:exclude");
     const reducedMotionRules = css.slice(css.lastIndexOf("@media(prefers-reduced-motion:reduce)"));
     expect(reducedMotionRules).toContain("animation:none");
   });
