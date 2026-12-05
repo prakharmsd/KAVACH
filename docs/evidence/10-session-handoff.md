@@ -3,15 +3,16 @@
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest pushed product feature commit: `a2683e2` (`Add cinematic maker HUD and upload guards`)
-- Hosted CI passed for `a2683e2`: [run 47521768271](https://github.com/prakharmsd/KAVACH/actions/runs/47521768271).
-- Uncommitted local feature work adds a findings-only Markdown PR draft export; validation is 57 tests, typecheck, and build all passing. This work has not been pushed.
+- Latest pushed product feature commit: `77bcc75` (`Add local remediation PR draft export`)
+- Hosted CI passed for `77bcc75`: [run 47534116502](https://github.com/prakharmsd/KAVACH/actions/runs/47534116502).
+- Uncommitted local feature work generalizes controlled fixture trial selection; final deterministic validation is 62 tests across 16 files, typecheck, and build passing. Registry timeouts affected the follow-up end-to-end trial. This work has not been pushed.
 - Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
 - npm lockfile v2/v3 CLI and dashboard scans; OSV.dev, npm Registry fallback, and exact-version local advisory cache.
 - Dashboard scan upload, Simple/Detailed/Technical reports, local scan history controls, and cache refresh controls.
 - Controlled lodash upgrade trial for the bundled fixture only.
+- Controlled trial now accepts a selected direct fixture dependency and exact version; default remains lodash 4.18.1. Upgrade trials stay fixture-only.
 - Fix recommendations prefer the smallest applicable fixed version in the installed major line.
 - Animated footer credit links to `https://github.com/prakharmsd`, with keyboard focus styling and reduced-motion support.
 - Footer hover/focus/tap preview links to GitHub and LinkedIn.
@@ -34,3 +35,6 @@ Draft-only characterization-test proposals are implemented for the controlled de
 - `clean` is an advisory snapshot, not a security guarantee. Incomplete provider/cache coverage must never become clean.
 - The Git worktree used for the fixture trial is not an OS sandbox.
 - Keep local scan reports, cache contents, target repository paths, and credentials out of Git and demo recordings.
+
+## Current local work — 2026-12-05
+The controlled fixture upgrade trial now accepts a direct fixture dependency and exact target version, verifies that the selected version covers the baseline advisory fixes, and runs only in its isolated fixture worktree. Final local validation: 62 tests across 16 files, typecheck, and production build pass. The network-dependent npm trial retries timed out and are recorded in docs/evidence/04-test.md; no user project code was run. Changes are local and unpushed; ask the user before pushing.

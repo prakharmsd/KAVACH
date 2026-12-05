@@ -48,3 +48,12 @@ Add route-level tests for oversized streamed requests and malformed request bodi
 - Initial focused run failed because the draft builder did not exist; after implementation `npm test -- --run tests/remediation-draft.test.ts` passed (3 tests).
 - Full `npm test -- --maxWorkers=1 --isolate=false` passed (57 tests across 15 files); `npm run typecheck` passed; `npm run build` passed.
 - The dashboard export is a local file download only. No arbitrary project data is edited, no project command is run, and no GitHub PR is created.
+
+## 2026-12-05 controlled fixture trial selection
+- Added four tests before implementation for default lodash selection, selecting a direct fixture dependency and exact version, rejecting packages outside the fixture or invalid/unchanged versions, and rejecting repository-path/command CLI options.
+- `npm test -- --run tests/trial-options.test.ts` — 4 passed. `npm run trial -- --help` — passed.
+- The first `npm run trial` attempt hit a Windows EPERM while npm accessed its local cache before the upgrade; the same bundled-fixture trial then passed with registry/cache access: lodash `4.17.20` → `4.18.1`, fixture checks passed, and the after-scan was clean.
+- Full `npm test -- --maxWorkers=1 --isolate=false` — 61 passed across 16 files; `npm run typecheck` — passed; `npm run build` — passed.
+- Additional explicit `lodash@4.18.0` end-to-end selection: fixture install and baseline test passed, but npm update timed out after 120 seconds. A subsequent default trial retry timed out during `npm ci`; the report preserved `ETIMEDOUT`. The option resolver tests cover selection and advisory-fixed-version eligibility without live network dependence.
+
+- Final deterministic validation after adding the advisory-fix eligibility guard: `npm test -- --maxWorkers=1 --isolate=false` — 62 passed across 16 files; `npm run typecheck` — passed; `npm run build` — passed. Typecheck initially identified use of an unavailable SemVer helper; it was replaced with the supported `compare` API and all checks were rerun successfully.

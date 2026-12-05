@@ -4,12 +4,13 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 import { scanNpmProject } from "./scan.ts";
 import { createTrialWorktree, removeTrialWorktree, type TrialWorktree } from "./worktree.ts";
+import { parseNpmLock } from "./npm-lock.ts";
+import { resolveFixtureTrialRequest, targetCoversAdvisoryFixes, type TrialOptions } from "./trial-options.ts";
 import type { AuditReport } from "./types.ts";
 
-const PACKAGE_NAME = "lodash";
-const TARGET_VERSION = "4.18.1";
 const COMMAND_TIMEOUT_MS = 120_000;
 const OUTPUT_LIMIT = 20_000;
 
@@ -51,18 +52,24 @@ function runGit(cwd: string, args: string[]): string {
   }).trim();
 }
 
+function npmCliPath(): string {
+  const candidate = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+  if (!existsSync(candidate)) throw new Error("Could not locate npm next to Node.js");
+  return candidate;
+}
+
 function runNpm(cwd: string, args: string[]): TrialCommandResult {
   const command = `npm ${args.join(" ")}`;
   const startedAt = Date.now();
   try {
-    const windows = process.platform === "win32";
-    const result = windows
-      ? execFileSync("cmd.exe", ["/d", "/s", "/c", `npm.cmd ${args.join(" ")}`], {
+    const result = process.platform === "win32"
+      ? execFileSync(process.execPath, [npmCliPath(), ...args], {
           cwd,
           encoding: "utf8",
           windowsHide: true,
           timeout: COMMAND_TIMEOUT_MS,
           maxBuffer: 2 * 1024 * 1024,
+          env: { ...process.env, npm_config_ignore_scripts: args.includes("--ignore-scripts") ? "true" : process.env.npm_config_ignore_scripts },
         })
       : execFileSync("npm", args, {
           cwd,
@@ -78,18 +85,18 @@ function runNpm(cwd: string, args: string[]): TrialCommandResult {
       command,
       exitCode: typeof details.status === "number" ? details.status : 1,
       stdout: trimOutput(details.stdout),
-      stderr: trimOutput(details.stderr ?? details.message),
+      stderr: trimOutput(details.stderr) || trimOutput(details.message),
       durationMs: Date.now() - startedAt,
     };
   }
 }
 
-function baseReport(from: string, commands: TrialCommandResult[]): UpgradeTrialReport {
+function baseReport(packageName: string, from: string, to: string, commands: TrialCommandResult[]): UpgradeTrialReport {
   return {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     status: "incomplete",
-    package: { name: PACKAGE_NAME, from, to: TARGET_VERSION },
+    package: { name: packageName, from, to },
     isolation: { method: "temporary Git worktree", sourceCheckoutChanged: false },
     commands,
     diff: "",
@@ -122,19 +129,17 @@ function makeSummary(report: UpgradeTrialReport): string {
   ].join("\n");
 }
 
-/** Runs the fixed lodash demo upgrade only; the CLI does not accept arbitrary target paths or commands. */
-export async function runControlledFixtureTrial(reportPath?: string): Promise<UpgradeTrialReport> {
+/** Runs a selected direct npm upgrade only in KAVACH's bundled fixture; no arbitrary project path or command is accepted. */
+export async function runControlledFixtureTrial(reportPath?: string, options: TrialOptions = {}): Promise<UpgradeTrialReport> {
   const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
   const projectRoot = path.resolve(moduleDirectory, "../..");
   const fixturePath = path.join(projectRoot, "fixtures", "vulnerable-demo-app");
-  const fixturePackage = JSON.parse(await readFile(path.join(fixturePath, "package.json"), "utf8")) as {
-    dependencies?: Record<string, string>;
-  };
-  const from = fixturePackage.dependencies?.[PACKAGE_NAME];
-  if (!from) throw new Error("Controlled fixture must declare lodash as a direct dependency");
+  const fixturePackage = JSON.parse(await readFile(path.join(fixturePath, "package.json"), "utf8")) as { dependencies?: Record<string, unknown> };
+  const fixtureLock = JSON.parse(await readFile(path.join(fixturePath, "package-lock.json"), "utf8")) as unknown;
+  const request = resolveFixtureTrialRequest(fixturePackage.dependencies ?? {}, parseNpmLock(fixtureLock), options);
 
   const commands: TrialCommandResult[] = [];
-  const report = baseReport(from.replace(/^\^|~/, ""), commands);
+  const report = baseReport(request.packageName, request.from, request.to, commands);
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), "kavach-demo-trial-"));
   let trial: TrialWorktree | undefined;
   let cleanupError: string | undefined;
@@ -157,19 +162,23 @@ export async function runControlledFixtureTrial(reportPath?: string): Promise<Up
 
     report.baselineAudit = await scanNpmProject(trial.worktreePath);
     if (report.baselineAudit.status === "incomplete") throw new Error("Baseline vulnerability scan was incomplete; no security result can be compared");
-    if (!report.baselineAudit.findings.some((item) => item.package.name === PACKAGE_NAME)) {
-      throw new Error("The controlled fixture no longer has a matching lodash advisory");
+    const targetFindings = report.baselineAudit.findings.filter((item) => item.package.name === request.packageName && item.package.version === request.from);
+    if (targetFindings.length === 0) {
+      throw new Error(`The controlled fixture has no matching advisory for ${request.packageName}@${request.from}`);
+    }
+    if (!targetCoversAdvisoryFixes(targetFindings.flatMap((item) => item.vulnerabilities), request.packageName, request.from, request.to)) {
+      throw new Error(`${request.to} does not meet the advisory-listed fixed versions for every ${request.packageName} finding`);
     }
 
-    commands.push(runNpm(trial.worktreePath, ["install", "--ignore-scripts", "--save-exact", `${PACKAGE_NAME}@${TARGET_VERSION}`]));
-    if (commands.at(-1)?.exitCode !== 0) throw new Error("The pinned lodash upgrade command failed");
+    commands.push(runNpm(trial.worktreePath, ["install", "--ignore-scripts", "--save-exact", `${request.packageName}@${request.to}`]));
+    if (commands.at(-1)?.exitCode !== 0) throw new Error(`The pinned ${request.packageName} upgrade command failed`);
     commands.push(runNpm(trial.worktreePath, ["test"]));
     if (commands.at(-1)?.exitCode !== 0) throw new Error("Fixture tests failed after the upgrade");
 
     report.afterAudit = await scanNpmProject(trial.worktreePath);
     if (report.afterAudit.status === "incomplete") throw new Error("Post-upgrade vulnerability scan was incomplete");
-    if (report.afterAudit.findings.some((item) => item.package.name === PACKAGE_NAME)) {
-      throw new Error("Advisory sources still report lodash vulnerabilities after the upgrade");
+    if (report.afterAudit.findings.some((item) => item.package.name === request.packageName)) {
+      throw new Error(`Advisory sources still report ${request.packageName} vulnerabilities after the upgrade`);
     }
     report.status = "passed";
   } catch (error) {
