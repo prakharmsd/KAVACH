@@ -24,4 +24,16 @@ describe("maker profile footer preview", () => {
     expect(css).toMatch(/\.maker-preview\{[^}]*bottom:100%/);
     expect(css).toContain(".maker-profile:hover .maker-preview");
   });
+
+  it("adds sci-fi hover effects and disables their motion when requested", async () => {
+    const css = await readFile(path.join(process.cwd(), "app", "globals.css"), "utf8");
+    expect(css).toContain("@keyframes maker-orbit");
+    expect(css).toContain("@keyframes maker-scanline");
+    expect(css).toContain(".maker-profile:hover .maker-preview:before");
+    const scanlineAnimation = css.slice(css.indexOf("@keyframes maker-scanline"), css.indexOf("@keyframes maker-energy"));
+    expect(scanlineAnimation).toContain("background-position");
+    expect(scanlineAnimation).not.toContain("translateX");
+    const reducedMotionRules = css.slice(css.lastIndexOf("@media(prefers-reduced-motion:reduce)"));
+    expect(reducedMotionRules).toContain("animation:none");
+  });
 });

@@ -31,6 +31,7 @@
 - GitHub Actions run [47391754804](https://github.com/prakharmsd/KAVACH/actions/runs/47391754804) failed on `ad60f69` because an offline-scan test inherited the real local advisory cache. Isolated upload and project-scan tests under temporary cache paths. Hosted run [47394441645](https://github.com/prakharmsd/KAVACH/actions/runs/47394441645) passed on `f6dea86`.
 - Added a maker profile preview with hover, keyboard focus, and tap-to-toggle behavior. The local browser preview shows GitHub and LinkedIn links; reduced-motion preferences disable its animations.
 - Follow-up pointer testing found that the preview could close when moving across the original 13px gap. Positioned the panel directly against its trigger and removed the vertical opening transform; the regression test, typecheck, and build pass.
+- Added a sci-fi hover treatment to the maker footer: an orbiting accent ring, contained scanline sweep, and subtle energy glow. Reduced-motion preferences disable the effects; the live dashboard was visually checked after correcting the scanline bounds.
 - Added read-only Cargo.lock v3/v4 scanning for crates.io registry packages in the CLI and dashboard. Git and alternate registries fail incomplete, path/workspace packages are omitted, and no Cargo command or project code is run. No live OSV request was made for this extension.
 
 ## Model and reasoning-effort log

@@ -93,9 +93,15 @@ h1 span{color:#8d9bad}
 @media(max-width:760px){.scan-button-group{width:100%;flex-wrap:wrap}.scan-button-group button{flex:1}.history-open{gap:8px}.scan-history-row{gap:5px}.history-main small{line-height:1.5}.simple-finding>span{display:block;margin:5px 0 0}.detailed-advisory dl{grid-template-columns:1fr;gap:4px}.detailed-advisory dd{margin-bottom:7px}}
 .maker-profile{position:relative;z-index:4;display:flex;justify-content:flex-end}
 .maker-toggle{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.maker-credit{cursor:pointer;user-select:none}
+.maker-credit{position:relative;cursor:pointer;user-select:none}
+.maker-credit:before{content:"";position:absolute;left:0;right:0;bottom:-5px;height:1px;background:linear-gradient(90deg,transparent,var(--green),var(--cyan),transparent);opacity:0;transform:scaleX(.25);transform-origin:right;transition:opacity .2s,transform .25s ease}
+.maker-profile:hover .maker-credit:before,.maker-profile:focus-within .maker-credit:before,.maker-toggle:checked+.maker-credit:before{opacity:.9;transform:scaleX(1);transform-origin:left}
+.maker-spark{position:relative}
+.maker-spark:after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px;border:1px solid rgba(115,229,210,.75);border-left-color:transparent;border-radius:50%;opacity:0;transform:rotate(0deg) scale(.72);pointer-events:none}
+.maker-profile:hover .maker-spark:after,.maker-profile:focus-within .maker-spark:after,.maker-toggle:checked+.maker-credit .maker-spark:after{opacity:1;animation:maker-orbit 2.8s linear infinite}
 .maker-toggle:focus-visible+.maker-credit{outline:2px solid var(--green);outline-offset:5px;border-radius:2px}
 .maker-preview{position:absolute;right:0;bottom:100%;width:236px;padding:12px;border:1px solid #354532;border-radius:8px;background:linear-gradient(145deg,#17211b,#0d1218 75%);box-shadow:0 15px 45px rgba(0,0,0,.52),0 0 24px rgba(156,251,85,.08);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s;pointer-events:none}
+.maker-preview:before{content:"";position:absolute;z-index:2;left:12px;right:12px;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--green),var(--cyan),transparent);background-size:220% 100%;background-position:100% 0;opacity:0;pointer-events:none}
 .maker-preview:after{content:"";position:absolute;right:19px;bottom:-6px;width:10px;height:10px;background:#101710;border-right:1px solid #354532;border-bottom:1px solid #354532;transform:rotate(45deg)}
 .maker-preview>p{margin:0 0 9px;color:#84947f;font:9px 'DM Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
 .maker-preview>a{position:relative;z-index:1;display:flex;align-items:center;gap:9px;padding:9px 7px;border:1px solid transparent;border-radius:5px;color:#91a0af;transition:background .18s,border-color .18s,transform .18s}
@@ -107,5 +113,10 @@ h1 span{color:#8d9bad}
 .maker-preview>a small{font:9px 'DM Mono',monospace;color:#8290a0}
 .maker-preview>a>span:last-child{font-size:12px;color:#9cfb55}
 .maker-profile:hover .maker-preview,.maker-profile:focus-within .maker-preview,.maker-toggle:checked~.maker-preview{opacity:1;visibility:visible;pointer-events:auto}
+.maker-profile:hover .maker-preview:before,.maker-profile:focus-within .maker-preview:before,.maker-toggle:checked~.maker-preview:before{opacity:1;animation:maker-scanline 2.6s ease-in-out infinite}
+.maker-profile:hover .maker-preview,.maker-profile:focus-within .maker-preview,.maker-toggle:checked~.maker-preview{animation:maker-energy 3.2s ease-in-out infinite}
+@keyframes maker-orbit{to{transform:rotate(360deg) scale(1)}}
+@keyframes maker-scanline{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+@keyframes maker-energy{0%,100%{border-color:#354532;box-shadow:0 15px 45px rgba(0,0,0,.52),0 0 18px rgba(156,251,85,.07)}50%{border-color:#52754b;box-shadow:0 15px 45px rgba(0,0,0,.52),0 0 25px rgba(156,251,85,.17),0 0 8px rgba(115,229,210,.12)}}
 @media(max-width:680px){.maker-profile{justify-content:flex-start}.maker-preview{left:0;right:auto;transform-origin:bottom left}.maker-preview:after{left:19px;right:auto}}
-@media(prefers-reduced-motion:reduce){.maker-preview,.maker-preview>a{transition:none}.maker-preview{transform:none}.maker-preview:after{display:none}}
+@media(prefers-reduced-motion:reduce){.maker-preview,.maker-preview>a,.maker-credit:before{transition:none}.maker-profile:hover .maker-spark:after,.maker-profile:focus-within .maker-spark:after,.maker-toggle:checked+.maker-credit .maker-spark:after,.maker-profile:hover .maker-preview,.maker-profile:focus-within .maker-preview,.maker-toggle:checked~.maker-preview,.maker-profile:hover .maker-preview:before,.maker-profile:focus-within .maker-preview:before,.maker-toggle:checked~.maker-preview:before{animation:none}.maker-preview:after{display:none}}
