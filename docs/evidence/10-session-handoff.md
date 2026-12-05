@@ -3,9 +3,9 @@
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest pushed commit: `b95d1d6` (`Record passing hosted validation`)
-- Latest hosted CI: [run 47394966319](https://github.com/prakharmsd/KAVACH/actions/runs/47394966319), passed.
-- The source working tree was clean at the start of this checkpoint. Personal reports and advisory cache are ignored by Git.
+- Latest pushed commit: `f5fbd28` (`Add read-only source impact analysis`)
+- Latest completed hosted CI before this commit: [run 47394966319](https://github.com/prakharmsd/KAVACH/actions/runs/47394966319), passed. CI for `f5fbd28` is pending.
+- The source working tree was clean after this push. Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
 - npm lockfile v2/v3 CLI and dashboard scans; OSV.dev, npm Registry fallback, and exact-version local advisory cache.
