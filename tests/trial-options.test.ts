@@ -24,6 +24,7 @@ describe("controlled fixture trial options", () => {
     expect(() => resolveFixtureTrialRequest({}, fixturePackages, { packageName: "left-pad", targetVersion: "1.3.0" })).toThrow(/direct dependency in the controlled fixture/);
     expect(() => resolveFixtureTrialRequest({ lodash: "^4.17.20" }, fixturePackages, { targetVersion: "latest" })).toThrow(/exact semantic target version/);
     expect(() => resolveFixtureTrialRequest({ lodash: "^4.17.20" }, fixturePackages, { targetVersion: "4.17.20" })).toThrow(/already installed/);
+    expect(() => resolveFixtureTrialRequest({ lodash: "^4.17.20" }, fixturePackages, { targetVersion: "4.17.18" })).toThrow(/must be newer than/);
   });
 
   it("parses only package and version options, never a repository path or command", () => {

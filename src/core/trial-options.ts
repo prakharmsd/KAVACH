@@ -33,7 +33,9 @@ export function resolveFixtureTrialRequest(
   if (!targetVersion || semver.valid(targetVersion) !== targetVersion) {
     throw new Error("An exact semantic target version is required, such as 1.2.3");
   }
-  if (targetVersion === locked.version) throw new Error(`${packageName}@${targetVersion} is already installed in the controlled fixture`);
+  const versionOrder = semver.compare(targetVersion, locked.version);
+  if (versionOrder === 0) throw new Error(`${packageName}@${targetVersion} is already installed in the controlled fixture`);
+  if (versionOrder < 0) throw new Error(`${packageName}@${targetVersion} must be newer than the installed ${locked.version} version`);
   return { packageName, from: locked.version, to: targetVersion };
 }
 
