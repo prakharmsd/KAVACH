@@ -50,7 +50,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <div className="hero-copy">
           <p className="eyebrow"><span className="eyebrow-line" /> SECURITY UPGRADE WORKSPACE</p>
           <h1>Know what changes<br /><span>before you upgrade.</span></h1>
-          <p className="hero-subtitle">A project-specific view of npm vulnerabilities, proposed fixes, and the checks behind each decision.</p>
+          <p className="hero-subtitle">A project-specific view of npm and PyPI vulnerabilities, proposed fixes, and the evidence behind each decision.</p>
           <div className="hero-actions">
             <a className="primary-button" href="#findings">Review findings <span aria-hidden="true">↗</span></a>
             <span className="hero-note">Read-only scan · Human-reviewed changes</span>
@@ -92,7 +92,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <article className="metric-card metric-primary">
           <div className="metric-label">LOCKED PACKAGES <span>01</span></div>
           <div className="metric-value">{report?.packagesScanned ?? "—"}</div>
-          <div className="metric-foot">npm package versions checked</div>
+          <div className="metric-foot">{report?.ecosystem ?? "npm"} package versions checked</div>
           <div className="metric-rail"><span style={{ width: report ? "100%" : "12%" }} /></div>
         </article>
         <article className="metric-card">

@@ -54,7 +54,7 @@ async function queryBatch(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         queries: pending.map(({ pkg, pageToken }) => ({
-          package: { name: pkg.name, ecosystem: "npm" },
+          package: { name: pkg.name, ecosystem: pkg.ecosystem ?? "npm" },
           version: pkg.version,
           ...(pageToken ? { page_token: pageToken } : {}),
         })),
@@ -96,7 +96,7 @@ async function fetchVulnerability(
   return readJson<OsvVulnerability>(response, `OSV advisory ${id}`);
 }
 
-/** Queries OSV for each locked npm package and hydrates advisory details. */
+/** Queries OSV for supported ecosystem coordinates and hydrates advisory details. */
 export async function scanOsvPackages(
   packages: NpmLockedPackage[],
   options: OsvClientOptions = {},

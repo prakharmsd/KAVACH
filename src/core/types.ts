@@ -1,4 +1,4 @@
-import type { NpmLockedPackage } from "./npm-lock.ts";
+import type { NpmLockedPackage, PackageEcosystem } from "./npm-lock.ts";
 
 export interface OsvAffectedRange {
   type?: string;
@@ -33,6 +33,7 @@ export interface AuditReport {
   schemaVersion: 1;
   generatedAt: string;
   target: { name: string };
+  ecosystem?: PackageEcosystem;
   dataSource?: string;
   status: ScanStatus;
   packagesScanned: number;

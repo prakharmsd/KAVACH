@@ -43,6 +43,14 @@ describe("scanOsvPackages", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("queries each explicitly supported package ecosystem", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ results: [{}] }));
+    await scanOsvPackages([{ ...packageRecord, ecosystem: "PyPI" }], { fetcher });
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+      queries: [{ package: { name: "demo-package", ecosystem: "PyPI" }, version: "1.2.3" }],
+    });
+  });
+
   it("follows per-query pagination before hydrating details", async () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(

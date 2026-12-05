@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanNpmLockText } from "../src/core/upload-scan";
+import { scanDependencyFileText } from "../src/core/upload-scan";
 
 const temporaryDirectories: string[] = [];
 
@@ -67,5 +68,21 @@ describe("scanNpmLockText", () => {
 
     expect(report).toMatchObject({ status: "incomplete", target: { name: "offline-app" }, packagesScanned: 1 });
     expect(report.error).toBe("network timeout");
+  });
+});
+
+describe("scanDependencyFileText", () => {
+  it("dispatches exactly pinned PyPI requirements to OSV", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-pypi-upload-test-"));
+    temporaryDirectories.push(directory);
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ results: [{}] }));
+    const report = await scanDependencyFileText("requirements.txt", "requests==2.32.3", "python-service", {
+      fetcher,
+      cacheFilePath: path.join(directory, "python-cache.json"),
+    });
+    expect(report).toMatchObject({ status: "clean", target: { name: "python-service" }, packagesScanned: 1 });
+    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+      queries: [{ package: { name: "requests", ecosystem: "PyPI" }, version: "2.32.3" }],
+    });
   });
 });

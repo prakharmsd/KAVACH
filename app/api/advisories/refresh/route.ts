@@ -1,7 +1,7 @@
 import { advisoryCacheStatus, cacheAdvisories, cachedPackageCoordinates, recordAutoRefreshAttempt, shouldAutoRefreshCache } from "@/core/advisory-cache";
 import { scanNpmRegistryPackages } from "@/core/npm-audit";
 import { scanOsvPackages } from "@/core/osv";
-import { MAX_LOCKFILE_BYTES, LockfileInputError, scanNpmLockText } from "@/core/upload-scan";
+import { MAX_LOCKFILE_BYTES, LockfileInputError, scanDependencyFileText } from "@/core/upload-scan";
 
 export const runtime = "nodejs";
 
@@ -16,7 +16,9 @@ export async function GET(): Promise<Response> {
           const findings = await scanOsvPackages(packages);
           await cacheAdvisories(findings, "OSV.dev");
         } catch {
-          const findings = await scanNpmRegistryPackages(packages);
+          const npmPackages = packages.filter((pkg) => !pkg.ecosystem || pkg.ecosystem === "npm");
+          if (npmPackages.length === 0) throw new Error("OSV.dev is unavailable and no non-OSV fallback is configured for cached PyPI entries");
+          const findings = await scanNpmRegistryPackages(npmPackages);
           await cacheAdvisories(findings, "npm Registry");
         }
         await recordAutoRefreshAttempt();
@@ -50,10 +52,14 @@ export async function POST(request: Request): Promise<Response> {
     try { if (new URL(origin).host !== (request.headers.get("host") ?? new URL(request.url).host)) return Response.json({ error: "Cross-origin requests are not accepted" }, { status: 403 }); }
     catch { return Response.json({ error: "Invalid request origin" }, { status: 403 }); }
   }
-  if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return Response.json({ error: "Send a package-lock.json file" }, { status: 415 });
+  const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
+  const contentType = request.headers.get("content-type")?.split(";")[0].trim();
+  if ((fileName === "package-lock.json" && contentType !== "application/json")
+    || (fileName === "requirements.txt" && contentType !== "text/plain")
+    || !["package-lock.json", "requirements.txt"].includes(fileName)) return Response.json({ error: "Send package-lock.json as JSON or requirements.txt as plain text" }, { status: 415 });
   try {
     const name = (request.headers.get("x-project-name") ?? "uploaded-project").trim().slice(0, 80) || "uploaded-project";
-    const report = await scanNpmLockText(await readLockfile(request), name);
+    const report = await scanDependencyFileText(fileName, await readLockfile(request), name);
     if (report.status === "incomplete" || report.dataSource?.startsWith("Local advisory cache")) {
       const cache = await advisoryCacheStatus();
       const diagnostics = [...(report.providerErrors ?? [report.error ?? "Online advisory lookup failed."])];

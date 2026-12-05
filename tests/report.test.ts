@@ -35,4 +35,16 @@ describe("audit reports", () => {
     ],
     }, "demo")).toEqual(["2.0.1", "2.1.0"]);
   });
+
+  it("keeps PyPI fixed-version data scoped to the PyPI advisory", () => {
+    const report = buildAuditReport("python-service", [{
+      package: { name: "demo", version: "1.0.0", path: "requirements.txt:1", ecosystem: "PyPI" },
+      vulnerabilities: [{ id: "PYSEC-demo", affected: [
+        { package: { name: "demo", ecosystem: "PyPI" }, ranges: [{ events: [{ fixed: "1.0.1" }] }] },
+        { package: { name: "demo", ecosystem: "npm" }, ranges: [{ events: [{ fixed: "9.9.9" }] }] },
+      ] }],
+    }]);
+    expect(report.ecosystem).toBe("PyPI");
+    expect(fixedVersionsFor(report.findings[0].vulnerabilities[0], "demo", "1.0.0", "PyPI")).toEqual(["1.0.1"]);
+  });
 });

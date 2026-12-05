@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "KAVACH | Dependency security",
-  description: "Scan npm dependency lockfiles and review security upgrade evidence locally.",
+  description: "Scan npm and PyPI dependency files and review security upgrade evidence locally.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

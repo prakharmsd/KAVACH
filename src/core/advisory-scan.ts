@@ -30,6 +30,26 @@ export async function scanWithAdvisoryFallback(
     const cacheUpdatedAt = await updateCache(findings, "OSV.dev", options.cacheFilePath);
     return buildAuditReport(targetName, findings, undefined, "OSV.dev", cacheUpdatedAt);
   } catch (osvError) {
+    const hasNonNpmPackage = packages.some((pkg) => pkg.ecosystem && pkg.ecosystem !== "npm");
+    if (hasNonNpmPackage) {
+      const osvMessage = errorText(osvError);
+      const cached = await lookupCachedAdvisories(packages, options.cacheFilePath);
+      if (cached) {
+        const sources = cached.sources.join(", ") || "previous provider scan";
+        const report = buildAuditReport(targetName, cached.packages, undefined,
+          `Local advisory cache (from ${sources})`, cached.updatedAt);
+        report.providerErrors = [
+          `Online refresh failed; showing locally cached advisory data from ${cached.updatedAt}.`,
+          `OSV.dev failed: ${osvMessage}`,
+          "No non-OSV advisory fallback is configured for PyPI.",
+        ];
+        return report;
+      }
+      return buildIncompleteReport(targetName, packages.length, osvMessage, undefined, "OSV.dev (PyPI)", [
+        `OSV.dev failed: ${osvMessage}`,
+        "No non-OSV advisory fallback is configured for PyPI.",
+      ]);
+    }
     try {
       const findings = await scanNpmRegistryPackages(packages, {
         fetcher: options.npmAuditFetcher ?? options.fetcher,

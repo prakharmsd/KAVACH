@@ -48,4 +48,20 @@ describe("POST /api/scans origin handling", () => {
 
     expect(response.status).toBe(415);
   });
+
+  it("requires plain text for the PyPI requirements upload", async () => {
+    const response = await POST(new Request("http://localhost:3000/api/scans", {
+      method: "POST",
+      headers: {
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+        "x-input-file": "requirements.txt",
+        "x-project-name": "python-service",
+      },
+      body: "requests==2.32.3",
+    }));
+
+    expect(response.status).toBe(415);
+  });
 });

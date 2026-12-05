@@ -21,7 +21,9 @@ function serializeCacheWrite<T>(operation: () => Promise<T>): Promise<T> {
   cacheWriteQueue = result.then(() => undefined, () => undefined);
   return result;
 }
-function key(pkg: NpmLockedPackage): string { return `${pkg.name}\u0000${pkg.version}`; }
+function key(pkg: NpmLockedPackage): string {
+  return pkg.ecosystem === "PyPI" ? `PyPI\u0000${pkg.name}\u0000${pkg.version}` : `${pkg.name}\u0000${pkg.version}`;
+}
 function validCache(value: unknown): value is CacheFile {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Partial<CacheFile>;

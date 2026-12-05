@@ -11,7 +11,7 @@ function utcLabel(value: string): string { return `${value.slice(0, 19).replace(
 
 export function ReportViewToggle({ report }: { report: AuditReport | null }) {
   const [view, setView] = useState<"simple" | "detailed" | "technical">("simple");
-  if (!report) return <div className="empty-state"><div className="empty-icon">⌕</div><h3>No audit report yet</h3><p>Run an npm scan. KAVACH checks OSV first and uses the npm Registry advisory service if OSV is unavailable.</p><code>npm run scan -- fixtures/vulnerable-demo-app</code></div>;
+  if (!report) return <div className="empty-state"><div className="empty-icon">⌕</div><h3>No audit report yet</h3><p>Run a dependency scan. OSV is supported for npm and PyPI; npm also uses the npm Registry fallback if OSV is unavailable.</p><code>npm run scan -- fixtures/vulnerable-demo-app</code></div>;
   return <>
     <div className="report-view-switch" role="group" aria-label="Report detail level">
       <span>Report view</span>
@@ -27,12 +27,13 @@ export function ReportViewToggle({ report }: { report: AuditReport | null }) {
         {report.findings.length === 0 ? <p className="detailed-empty">{report.status === "clean" ? "No known advisory matched these exact package versions in this data snapshot. Keep dependencies current and rescan after updates." : "KAVACH could not verify all packages. Do not interpret this result as clean; restore provider access or populate the local cache, then scan again."}</p>
           : report.findings.map((item) => <section className="detailed-package" key={`${item.package.name}-${item.package.version}`}><h4>{item.package.name} <code>{item.package.version}</code></h4><p className="detailed-path">Lockfile location: <code>{item.package.path}</code></p>
             {item.vulnerabilities.map((vulnerability) => {
-              const fixed = fixedVersionsFor(vulnerability, item.package.name, item.package.version);
+              const ecosystem = item.package.ecosystem ?? report.ecosystem ?? "npm";
+              const fixed = fixedVersionsFor(vulnerability, item.package.name, item.package.version, ecosystem);
               const refs = (vulnerability.references ?? []).filter((ref) => ref.url);
-              const affected = (vulnerability.affected ?? []).filter((entry) => !entry.package?.name || entry.package.name === item.package.name);
+              const affected = (vulnerability.affected ?? []).filter((entry) => (!entry.package?.name || entry.package.name === item.package.name) && (!entry.package?.ecosystem || entry.package.ecosystem === ecosystem));
               return <article className="detailed-advisory" key={vulnerability.id}><div className="detailed-advisory-head"><strong>{vulnerability.summary ?? vulnerability.id}</strong><span>{vulnerability.id} · {severity(vulnerability)}</span></div>
                 {vulnerability.details && <p>{vulnerability.details}</p>}
-                <dl><dt>Installed version</dt><dd>{item.package.version}</dd><dt>Affected versions recorded</dt><dd>{affected.map((entry) => entry.versions?.join(", ") || (entry.ranges?.length ? entry.ranges.map((range) => JSON.stringify(range.events ?? [])).join("; ") : "Not specified")).join("; ") || "Not specified"}</dd><dt>Fix information</dt><dd>{fixed.length ? `Advisory lists fixed version(s): ${fixed.join(", ")}` : "No fixed version was supplied by this advisory source."}</dd><dt>Suggested action</dt><dd>{fixed.length ? `Review release notes and compatibility, upgrade ${item.package.name} to ${fixed.join(" or ")}, run your project checks, then rescan.` : `Check the upstream advisory and package release history for a patched version. If none exists, consider removing or replacing this dependency, then rescan.`}</dd></dl>
+                <dl><dt>Installed version</dt><dd>{item.package.version}</dd><dt>Affected versions recorded</dt><dd>{affected.map((entry) => entry.versions?.join(", ") || (entry.ranges?.length ? entry.ranges.map((range) => JSON.stringify(range.events ?? [])).join("; ") : "Not specified")).join("; ") || "Not specified"}</dd><dt>Fix information</dt><dd>{fixed.length ? `Advisory lists fixed version(s): ${fixed.join(", ")}` : "No fixed version was supplied by this advisory source."}</dd><dt>Suggested action</dt><dd>{fixed.length && ecosystem === "PyPI" ? `Review the upstream advisory and release notes, choose a compatible patched ${item.package.name} version, run your project checks, then rescan.` : fixed.length ? `Review release notes and compatibility, upgrade ${item.package.name} to ${fixed.join(" or ")}, run your project checks, then rescan.` : `Check the upstream advisory and package release history for a patched version. If none exists, consider removing or replacing this dependency, then rescan.`}</dd></dl>
                 {refs.length > 0 && <div className="detailed-links">References: {refs.map((ref) => <a key={ref.url} href={ref.url} target="_blank" rel="noreferrer">{ref.url}</a>)}</div>}
               </article>;
             })}
@@ -41,7 +42,7 @@ export function ReportViewToggle({ report }: { report: AuditReport | null }) {
       : <div className="simple-report" aria-live="polite">
       <h3>{report.vulnerablePackages} {report.vulnerablePackages === 1 ? "package needs" : "packages need"} attention</h3>
       <p>These exact versions matched published security advisories. Review the fix suggestion and update safely.</p>
-      {report.findings.map((item) => <div className="simple-finding" key={`${item.package.name}-${item.package.version}`}><strong>{item.package.name}</strong><span>Installed version: {item.package.version}</span><ul>{item.vulnerabilities.map((v) => { const fixed = fixedVersionsFor(v, item.package.name, item.package.version); return <li key={v.id}>{v.summary ?? v.id}{fixed.length > 0 ? ` · Suggested fix: ${fixed.join(", ")}` : " · No fix version recorded"}</li>; })}</ul></div>)}
+      {report.findings.map((item) => <div className="simple-finding" key={`${item.package.name}-${item.package.version}`}><strong>{item.package.name}</strong><span>Installed version: {item.package.version}</span><ul>{item.vulnerabilities.map((v) => { const ecosystem = item.package.ecosystem ?? report.ecosystem ?? "npm"; const fixed = fixedVersionsFor(v, item.package.name, item.package.version, ecosystem); const label = ecosystem === "PyPI" ? "Advisory fixed version(s)" : "Suggested fix"; return <li key={v.id}>{v.summary ?? v.id}{fixed.length > 0 ? ` · ${label}: ${fixed.join(", ")}` : " · No fix version recorded"}</li>; })}</ul></div>)}
     </div>}
   </>;
 }

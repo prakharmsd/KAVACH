@@ -3,8 +3,8 @@
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest pushed commit: `f5fbd28` (`Add read-only source impact analysis`)
-- Latest completed hosted CI before this commit: [run 47394966319](https://github.com/prakharmsd/KAVACH/actions/runs/47394966319), passed. CI for `f5fbd28` is pending.
+- Latest pushed commit: `71516dc` (`Record impact analysis verification`)
+- Latest completed hosted CI before this commit: [run 47394966319](https://github.com/prakharmsd/KAVACH/actions/runs/47394966319), passed. Newer commits may still be running CI.
 - The source working tree was clean after this push. Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
@@ -23,7 +23,7 @@
 4. Inspect the competition form fields and map them to the finished repo/evidence. The Google Form requires sign-in. The user asked to keep it paused until they give the order; do not continue or submit it before then.
 
 ## Future scope discussion
-The user resumed future-scope work. A bounded read-only JS/TS AST import-reference analyzer and `npm run impact` CLI were added in the current working tree. It uses findings from the npm lockfile scan, reports package/advisory-to-source-file references, never executes or uploads project source, and marks skipped or malformed files as partial. Verified: 30 tests pass, typecheck passes, build passes, and `npm run impact -- fixtures/vulnerable-demo-app` reported one lodash reference in `index.js` with four advisory IDs. The local dashboard is open at `http://127.0.0.1:3000/` and `npm run dev` is running. Broader ecosystems need a common package-coordinate/advisory model. Arbitrary-project repair must remain disabled until execution has explicit opt-in and stronger isolation than a Git worktree. Automatic PR creation needs a separately reviewed GitHub authorization and submission flow.
+The user resumed future-scope work. Implemented bounded JS/TS import impact analysis (`npm run impact`) and exact-pin PyPI `requirements.txt` scanning via `npm run scan:pypi` plus the dashboard. PyPI OSV queries and the local cache are ecosystem-aware; npm fallback stays npm-only. Python scanning only reads exact pins and never resolves an environment or runs project code. The impact analyzer parses source locally and marks skipped or malformed files as partial. Current local checks: 40 tests passed, typecheck passed, production build passed; PyPI scan and ecosystem-specific cache/report behavior have mocked tests. The local dashboard is open at `http://127.0.0.1:3000/` and `npm run dev` is running. More ecosystems need a prioritized target and package-manager-specific parser; arbitrary-project repair must remain disabled until execution has explicit opt-in and stronger isolation than a Git worktree. Automatic PR creation needs GitHub authorization and a separately reviewed publishing flow.
 
 ## Product boundaries to preserve
 - User-project lockfile scanning stays read-only; never execute scripts from an arbitrary uploaded project.

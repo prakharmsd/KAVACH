@@ -14,6 +14,7 @@ export function buildAuditReport(
     schemaVersion: 1,
     generatedAt,
     target: { name: targetName },
+    ecosystem: packages[0]?.package.ecosystem ?? "npm",
     dataSource,
     cacheUpdatedAt,
     status: findings.length > 0 ? "findings" : "clean",
@@ -30,11 +31,13 @@ export function buildIncompleteReport(
   generatedAt = new Date().toISOString(),
   dataSource?: string,
   providerErrors?: string[],
+  ecosystem: "npm" | "PyPI" = "npm",
 ): AuditReport {
   return {
     schemaVersion: 1,
     generatedAt,
     target: { name: targetName },
+    ecosystem,
     dataSource,
     status: "incomplete",
     packagesScanned: packageCount,
@@ -49,10 +52,11 @@ export function fixedVersionsFor(
   vulnerability: NonNullable<AuditReport["findings"][number]["vulnerabilities"][number]>,
   packageName?: string,
   installedVersion?: string,
+  ecosystem = "npm",
 ): string[] {
   const affectedPackages = packageName
     ? (vulnerability.affected ?? []).filter(
-        (affected) => affected.package?.ecosystem === "npm" && affected.package.name === packageName,
+        (affected) => affected.package?.ecosystem === ecosystem && affected.package.name === packageName,
       )
     : vulnerability.affected ?? [];
   const versions = affectedPackages.flatMap((affected) =>
@@ -61,6 +65,7 @@ export function fixedVersionsFor(
     ),
   );
   const uniqueVersions = [...new Set(versions)];
+  if (ecosystem === "PyPI") return uniqueVersions;
   const installed = installedVersion ? semver.valid(installedVersion) : null;
   if (!installed) return uniqueVersions;
 

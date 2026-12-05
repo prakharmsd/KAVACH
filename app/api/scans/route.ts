@@ -1,5 +1,5 @@
 import { clearScanHistory, deleteStoredScan, listScanHistory, saveScanRecord } from "@/core/scan-history";
-import { LockfileInputError, MAX_LOCKFILE_BYTES, scanNpmLockText } from "@/core/upload-scan";
+import { LockfileInputError, MAX_LOCKFILE_BYTES, scanDependencyFileText } from "@/core/upload-scan";
 
 export const runtime = "nodejs";
 
@@ -72,15 +72,18 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
-  if (contentType !== "application/json") {
-    return Response.json({ error: "Send the package-lock.json file as application/json" }, { status: 415 });
+  const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
+  if ((fileName === "package-lock.json" && contentType !== "application/json")
+    || (fileName === "requirements.txt" && contentType !== "text/plain")
+    || !["package-lock.json", "requirements.txt"].includes(fileName)) {
+    return Response.json({ error: "Send package-lock.json as JSON or requirements.txt as plain text" }, { status: 415 });
   }
 
   try {
     const lockText = await readTextWithinLimit(request);
     const targetName = safeProjectName(request.headers.get("x-project-name"));
-    const report = await scanNpmLockText(lockText, targetName);
-    const record = await saveScanRecord(report, "package-lock.json");
+    const report = await scanDependencyFileText(fileName, lockText, targetName);
+    const record = await saveScanRecord(report, fileName);
     return Response.json(record, { status: 201 });
   } catch (error) {
     const status = error instanceof LockfileInputError

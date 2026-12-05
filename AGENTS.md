@@ -5,9 +5,10 @@ KAVACH helps maintainers understand npm dependency vulnerabilities and review a 
 
 ## Scope
 - MVP supports npm `package-lock.json` v2 and v3 only. Clearly reject unsupported formats.
+- This future-scope extension also accepts exact-pin PyPI `requirements.txt` files. It uses OSV.dev and the local cache; never resolve Python environments or run their setup code. The npm Registry fallback is npm-only.
 - Scanning is read-only and uses OSV. A network or API failure is an incomplete scan, never a clean result.
 - The dashboard may accept a user-provided npm lockfile for read-only scanning; cap input size and package count, and send only package coordinates to OSV.dev. If OSV.dev fails, the same coordinates may be sent to the npm Registry advisory fallback; disclose both destinations in the UI.
-- Dashboard scans accept a user-provided npm lockfile and run read-only. Upgrade experiments are limited to the controlled demo fixture. Use an isolated Git worktree and never reset, delete, or auto-merge changes in the source checkout.
+- Dashboard scans accept user-provided npm lockfiles or exact-pin PyPI requirements files and run read-only. Upgrade experiments are limited to the controlled demo fixture. Use an isolated Git worktree and never reset, delete, or auto-merge changes in the source checkout.
 - Never execute scripts from an arbitrary target repository without explicit user opt-in. A Git worktree is not an OS sandbox.
 - Codex-generated patches and tests are proposals. Show diffs and named check results; do not claim a passing test suite guarantees correctness.
 - The dashboard reads the structured audit report as its source of truth.

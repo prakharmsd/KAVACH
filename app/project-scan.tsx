@@ -27,11 +27,15 @@ export function ProjectScanForm() {
     const file = form.get("lockfile");
     const projectName = String(form.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) {
-      setError("Choose a package-lock.json file to scan.");
+      setError("Choose package-lock.json or requirements.txt to scan.");
+      return;
+    }
+    if (!["package-lock.json", "requirements.txt"].includes(file.name)) {
+      setError("KAVACH currently supports package-lock.json and requirements.txt files.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setError("This lockfile is larger than the 8 MiB limit.");
+      setError("This dependency file is larger than the 8 MiB limit.");
       return;
     }
     if (!projectName) {
@@ -44,8 +48,9 @@ export function ProjectScanForm() {
       const response = await fetch("/api/scans", {
         method: "POST",
         headers: {
-          "content-type": "application/json",
+          "content-type": file.name === "requirements.txt" ? "text/plain" : "application/json",
           "x-project-name": projectName,
+          "x-input-file": file.name,
         },
         body: file,
       });
@@ -69,13 +74,14 @@ export function ProjectScanForm() {
     const form = formRef.current ? new FormData(formRef.current) : null;
     const file = form?.get("lockfile");
     const projectName = String(form?.get("projectName") ?? "").trim();
-    if (!(file instanceof File) || file.size === 0) { setError("Choose a package-lock.json file before updating the local database."); return; }
-    if (file.size > MAX_FILE_BYTES) { setError("This lockfile is larger than the 8 MiB limit."); return; }
+    if (!(file instanceof File) || file.size === 0) { setError("Choose a dependency file before updating the local database."); return; }
+    if (!["package-lock.json", "requirements.txt"].includes(file.name)) { setError("KAVACH currently supports package-lock.json and requirements.txt files."); return; }
+    if (file.size > MAX_FILE_BYTES) { setError("This dependency file is larger than the 8 MiB limit."); return; }
     if (!projectName) { setError("Add a project label before updating the local database."); return; }
     setBusy(true);
     try {
       const response = await fetch("/api/advisories/refresh", {
-        method: "POST", headers: { "content-type": "application/json", "x-project-name": projectName }, body: file,
+        method: "POST", headers: { "content-type": file.name === "requirements.txt" ? "text/plain" : "application/json", "x-project-name": projectName, "x-input-file": file.name }, body: file,
       });
       const result = await response.json() as CacheResponse;
       if (!response.ok) {
@@ -94,9 +100,9 @@ export function ProjectScanForm() {
       <div className="panel-heading">
         <div>
           <p className="section-kicker">SCAN YOUR PROJECT</p>
-          <h2 id="project-scan-title">Choose an npm lockfile</h2>
+          <h2 id="project-scan-title">Choose a dependency file</h2>
         </div>
-        <span className="scan-input-mark" aria-hidden="true">JSON</span>
+        <span className="scan-input-mark" aria-hidden="true">DEPS</span>
       </div>
       <form ref={formRef} className="project-scan-form" onSubmit={submitScan}>
         <label className="project-name-field">
@@ -105,11 +111,11 @@ export function ProjectScanForm() {
         </label>
         <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
-          <span><strong>Select package-lock.json</strong><small>npm lockfile v2 or v3 · up to 8 MiB</small></span>
-          <input name="lockfile" type="file" accept=".json,application/json" required />
+          <span><strong>Select package-lock.json or requirements.txt</strong><small>npm lockfile v2/v3 or exact PyPI pins · up to 8 MiB</small></span>
+          <input name="lockfile" type="file" accept=".json,.txt,application/json,text/plain" required />
         </label>
         <div className="project-scan-actions">
-          <p>Your lockfile stays local. Package names and versions go to OSV and, if needed, npm Registry. Successful scans refresh the local cache automatically.</p>
+          <p>Your dependency file stays local. Only exact package names and versions go to OSV; npm also has a Registry fallback. Successful scans refresh the local cache automatically.</p>
           <div className="scan-button-group"><button className="secondary-button" type="button" onClick={refreshCache} disabled={busy}>{busy ? "Updating…" : "Update local database"}</button>
             <button className="primary-button scan-submit" type="submit" disabled={busy}>{busy ? "Scanning…" : "Scan project"}<span aria-hidden="true">↗</span></button></div>
         </div>

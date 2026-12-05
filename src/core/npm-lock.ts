@@ -1,7 +1,10 @@
+export type PackageEcosystem = "npm" | "PyPI";
+
 export interface NpmLockedPackage {
   name: string;
   version: string;
   path: string;
+  ecosystem?: PackageEcosystem;
 }
 
 type LockPackage = {
