@@ -3,9 +3,9 @@
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest pushed commit: `71516dc` (`Record impact analysis verification`)
-- Latest completed hosted CI before this commit: [run 47394966319](https://github.com/prakharmsd/KAVACH/actions/runs/47394966319), passed. Newer commits may still be running CI.
-- The source working tree was clean after this push. Personal reports and advisory cache are ignored by Git.
+- Latest feature commit: `2d3511c` (`Add exact-pin PyPI scanning`)
+- Hosted CI for the PyPI feature commit has not been checked yet.
+- Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
 - npm lockfile v2/v3 CLI and dashboard scans; OSV.dev, npm Registry fallback, and exact-version local advisory cache.

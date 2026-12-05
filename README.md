@@ -50,7 +50,7 @@ Dashboard uploads are limited to npm `package-lock.json` v2/v3 or exact-pin PyPI
 KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it can send those same coordinates to the npm Registry advisory service. It never sends the uploaded lockfile or project source. When both services are unavailable, a complete exact-coordinate local cache can support an offline report; the report names the cache source and age.
 
 ## Current boundaries and future scope
-Upgrade trials run only on KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Generated characterization tests, arbitrary-project repair, ecosystems beyond npm and exact-pin PyPI, and automatic pull requests remain future work.
+Upgrade trials run only on KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Generated characterization tests, broad automatic refactoring, arbitrary-project repair, ecosystems beyond npm and exact-pin PyPI, and automatic pull requests remain future work.
 
 The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](docs/evidence/09-demo.md). Lifecycle and validation evidence is in [`docs/evidence/`](docs/evidence/).
 
