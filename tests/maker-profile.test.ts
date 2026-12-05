@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -15,5 +17,11 @@ describe("maker profile footer preview", () => {
     expect(markup).toContain('aria-controls="maker-profile-preview"');
     expect(markup).toContain('target="_blank"');
     expect(markup).toContain('rel="noreferrer"');
+  });
+
+  it("keeps the hover panel connected to its trigger with no pointer gap", async () => {
+    const css = await readFile(path.join(process.cwd(), "app", "globals.css"), "utf8");
+    expect(css).toMatch(/\.maker-preview\{[^}]*bottom:100%/);
+    expect(css).toContain(".maker-profile:hover .maker-preview");
   });
 });
