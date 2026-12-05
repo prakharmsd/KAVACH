@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "scan": "node --experimental-strip-types src/cli.ts",
+    "impact": "node --experimental-strip-types src/impact-cli.ts",
     "trial": "node --experimental-strip-types src/trial-cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",

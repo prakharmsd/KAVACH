@@ -9,7 +9,9 @@
 - Tests, setup guide, public repo commit history, AGENTS.md, Evidence Pack, and runnable release.
 
 ## Future scope
-Characterization-test generation, AST blast-radius analysis, broad automatic refactoring, additional ecosystems, arbitrary-repository repair, and PR creation.
+Characterization-test generation, broad automatic refactoring, additional ecosystems, arbitrary-repository repair, and PR creation.
+
+Read-only AST import impact analysis is implemented as a bounded, report-only feature. It finds direct JS/TS source references to packages already identified by the lockfile scan; it does not establish runtime reachability or change project files. `npm run impact -- fixtures/vulnerable-demo-app` reported one lodash reference in `index.js` and a complete source analysis.
 
 ### User-project GUI scanning — implemented
 - Keep the CLI as the direct path for automation and experienced users.

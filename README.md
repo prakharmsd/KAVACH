@@ -24,11 +24,14 @@ npm test
 npm run typecheck
 npm run build
 npm run scan -- fixtures/vulnerable-demo-app
+npm run impact -- fixtures/vulnerable-demo-app
 npm run trial
 npm run dev
 ```
 
 The scanner sends npm package names and versions from the selected lockfile to OSV.dev. If OSV.dev is unavailable, it sends the same package coordinates to the npm Registry bulk advisory service. Successful scans refresh a local exact package/version advisory cache. The dashboard checks the cache on load and automatically refreshes known entries if the last update is at least 24 hours old. When both internet sources fail, the cache is used only if it has records for every package/version in the lockfile; partial coverage remains incomplete. Use **Update local database** on the dashboard to explicitly refresh cache entries for the selected lockfile. The full lockfile stays local. Reports, advisory cache, and scan history stay local and are ignored by Git.
+
+`npm run impact -- <project-directory>` runs the read-only lockfile scan and then parses bounded JS/TS source files for direct static `import`, `export ... from`, `require("...")`, and literal `import("...")` references to packages with advisory findings. It writes `reports/impact-report.json`. Source is parsed locally, never executed or sent to advisory providers. The report lists matching files and advisory IDs, but a match does not prove runtime reachability and no match does not prove the package is unused. Computed loading, aliases, generated code, and unsupported formats may be missed; parse/read/size-limit skips produce a partial analysis instead of implying no impact.
 
 To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, enter a project label, and choose that project's `package-lock.json`. The local server validates the npm lockfile version, file size, and package count before querying advisory providers. The lockfile is not sent to either provider; only package names and versions are. Scans are stored locally in `reports/scans/`, with the current report also available as `reports/audit-report.json`.
 
@@ -44,7 +47,7 @@ Dashboard uploads are limited to npm `package-lock.json` v2/v3 files up to 8 MiB
 KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it can send those same coordinates to the npm Registry advisory service. It never sends the uploaded lockfile or project source. When both services are unavailable, a complete exact-coordinate local cache can support an offline report; the report names the cache source and age.
 
 ## Current boundaries and future scope
-Upgrade trials run only on KAVACH's bundled demo fixture. Scanning another project's lockfile is read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Generated characterization tests, code blast-radius analysis, arbitrary-project repair, more package ecosystems, and automatic pull requests remain future work.
+Upgrade trials run only on KAVACH's bundled demo fixture. Scanning another project's lockfile and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Generated characterization tests, arbitrary-project repair, more package ecosystems, and automatic pull requests remain future work.
 
 The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](docs/evidence/09-demo.md). Lifecycle and validation evidence is in [`docs/evidence/`](docs/evidence/).
 
