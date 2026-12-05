@@ -7,4 +7,4 @@
 - `09-demo.md`: timed three-minute walkthrough outline for the local dashboard and controlled fixture trial.
 
 ## Remaining work
-README documents clean-clone setup, supported npm lockfile formats and limits, explicit scan states, OSV/npm data disclosure, local-cache behavior, and the fixture-only upgrade boundary. Capture a clean-checkout screenshot and demo recording before submission; do not include a user's personal scan history in either artifact.
+README documents clean-clone setup, supported npm lockfile formats and limits, explicit scan states, OSV/npm data disclosure, local-cache behavior, and the fixture-only upgrade boundary. A clean-checkout dashboard screenshot is saved at [`kavach-clean-checkout-report.png`](kavach-clean-checkout-report.png). Record the three-minute demo before submission; avoid personal project labels, file paths, and unrelated local history.

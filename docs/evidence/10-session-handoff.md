@@ -3,8 +3,8 @@
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest product feature commit: `4fbd538` (`Add Cargo scanning and maker profile preview`)
-- Hosted CI for `4fbd538` has not been checked yet.
+- Latest pushed product feature commit: `a2683e2` (`Add cinematic maker HUD and upload guards`)
+- Hosted CI passed for `a2683e2`: [run 47521768271](https://github.com/prakharmsd/KAVACH/actions/runs/47521768271).
 - Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
@@ -15,15 +15,13 @@
 - Animated footer credit links to `https://github.com/prakharmsd`, with keyboard focus styling and reduced-motion support.
 - Footer hover/focus/tap preview links to GitHub and LinkedIn.
 - Read-only Cargo.lock v3/v4 crates.io scanning in CLI and dashboard; unsupported Git/alternate sources report incomplete.
-- Local validation: 27 tests across 8 files; strict typecheck; production build; 1 bundled fixture test.
+- Latest local validation: 54 tests across 14 files; strict typecheck; production build.
 - Clean-clone validation: dependency install, 27 root tests, typecheck, fixture dependency install with lifecycle scripts disabled, fixture test, and production build all passed. GitHub Actions subsequently passed on the pushed commits.
 - Latest local validation: 49 tests across 14 files, strict typecheck, and production build passed. No live crates.io OSV scan was run.
 
 ## Remaining submission work
-1. Capture a dashboard screenshot and record the three-minute walkthrough. The script is in [`09-demo.md`](09-demo.md); use a clean checkout and avoid showing private project labels or paths.
-2. Run a successful dashboard lockfile upload smoke check from a clean checkout with live advisory access.
-3. Add route tests for malformed and oversized streamed uploads if time allows.
-4. Inspect the competition form fields and map them to the finished repo/evidence. The Google Form requires sign-in. The user asked to keep it paused until they give the order; do not continue or submit it before then.
+1. Record the three-minute walkthrough using [`09-demo.md`](09-demo.md); a clean-checkout screenshot already exists at [`kavach-clean-checkout-report.png`](kavach-clean-checkout-report.png).
+2. The clean-clone live dashboard upload and fixture trial are complete. Malformed and oversized streamed upload tests are included. The user asked to keep the Google Form paused until they give the order; do not continue or submit it before then.
 
 ## Future scope discussion
 The user resumed future-scope work. Implemented bounded JS/TS import impact analysis (`npm run impact`) and exact-pin PyPI `requirements.txt` scanning via `npm run scan:pypi` plus the dashboard. PyPI OSV queries and the local cache are ecosystem-aware; npm fallback stays npm-only. Python scanning only reads exact pins and never resolves an environment or runs project code. The impact analyzer parses source locally and marks skipped or malformed files as partial. Current local checks: 40 tests passed, typecheck passed, production build passed; PyPI scan and ecosystem-specific cache/report behavior have mocked tests. The local dashboard is open at `http://127.0.0.1:3000/` and `npm run dev` is running. More ecosystems need a prioritized target and package-manager-specific parser; arbitrary-project repair must remain disabled until execution has explicit opt-in and stronger isolation than a Git worktree. Automatic PR creation needs GitHub authorization and a separately reviewed publishing flow.

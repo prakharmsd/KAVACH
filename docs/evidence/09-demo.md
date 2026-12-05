@@ -27,7 +27,11 @@ Show the recorded fixture trial: baseline finding, exact lodash change, named ch
 “KAVACH provides review evidence, not a promise that a change is safe. Arbitrary-project repair, broad code refactoring, ecosystems beyond npm, PyPI, and crates.io, and automatic pull requests are future scope. Characterization-test ideas are drafts for the controlled fixture only.” End on the dashboard profile preview and GitHub repository.
 
 ## Capture checklist
-- Record at 1080p or higher with browser zoom set so the scan form, report, and footer are readable.
+- A clean-checkout dashboard screenshot is captured at [`kavach-clean-checkout-report.png`](kavach-clean-checkout-report.png) and visually reviewed. Record the walkthrough at 1080p or higher with browser zoom set so the scan form, report, and footer are readable.
 - Keep the demo on a fresh checkout or use a disposable project label; never expose personal scan history.
 - Show the report and trial sections in separate shots if the viewport cannot make both readable.
 - Save the final recording and any screenshots under `docs/evidence/` only after visually reviewing them for private project names or paths.
+
+## Capture status — 2026-12-05
+- Screenshot complete. The image shows the disposable `kavach-demo-live-access` scan, its findings state, and the successful controlled fixture trial; it contains no personal target paths.
+- Video remains pending. Snip & Sketch on this machine only offers still capture, and temporary browser-recorder installation did not complete. Do not claim a recording exists.

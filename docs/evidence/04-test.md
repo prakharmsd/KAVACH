@@ -34,3 +34,11 @@
 
 ## Follow-up coverage
 Add route-level tests for oversized streamed requests and malformed request bodies. Repeat a successful dashboard lockfile upload from a clean checkout with live advisory access; this checkout validation covered install, tests, typecheck, build, and the fixture test.
+
+## 2026-12-05 clean-checkout and upload-boundary verification
+- Latest pushed commit `a2683e2` (`Add cinematic maker HUD and upload guards`): `npm ci`, `npm test -- --maxWorkers=1 --isolate=false` (54 passed across 14 files), `npm run typecheck`, and `npm run build` all passed from fresh clone `KAVACH-clean-a2683e2`.
+- Added malformed JSON and oversized streamed upload coverage. The oversized request test confirms the stream is cancelled after the size cap is crossed.
+- Dashboard upload from the fresh clone reached OSV.dev successfully for the bundled demo fixture: 1 locked package (`lodash@4.17.20`), 4 advisories, status `findings` / review required, and fix suggestions present. This is a live integration smoke check, not a repeatable unit test.
+- `npm run trial` in the fresh clone passed for the controlled fixture: lodash `4.17.20` → `4.18.1`, with named checks and before/after scan evidence.
+- Hosted GitHub Actions for `a2683e2` passed: [run 47521768271](https://github.com/prakharmsd/KAVACH/actions/runs/47521768271).
+- Reviewed dashboard screenshot: [`kavach-clean-checkout-report.png`](kavach-clean-checkout-report.png). A three-minute video recording remains to be captured with a recorder available in the environment.
