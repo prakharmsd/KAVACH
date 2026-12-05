@@ -3,8 +3,8 @@
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest feature commit: `2d3511c` (`Add exact-pin PyPI scanning`)
-- Hosted CI for the PyPI feature commit has not been checked yet.
+- Latest product feature commit: `4fbd538` (`Add Cargo scanning and maker profile preview`)
+- Hosted CI for `4fbd538` has not been checked yet.
 - Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
@@ -13,8 +13,11 @@
 - Controlled lodash upgrade trial for the bundled fixture only.
 - Fix recommendations prefer the smallest applicable fixed version in the installed major line.
 - Animated footer credit links to `https://github.com/prakharmsd`, with keyboard focus styling and reduced-motion support.
+- Footer hover/focus/tap preview links to GitHub and LinkedIn.
+- Read-only Cargo.lock v3/v4 crates.io scanning in CLI and dashboard; unsupported Git/alternate sources report incomplete.
 - Local validation: 27 tests across 8 files; strict typecheck; production build; 1 bundled fixture test.
 - Clean-clone validation: dependency install, 27 root tests, typecheck, fixture dependency install with lifecycle scripts disabled, fixture test, and production build all passed. GitHub Actions subsequently passed on the pushed commits.
+- Latest local validation: 49 tests across 14 files, strict typecheck, and production build passed. No live crates.io OSV scan was run.
 
 ## Remaining submission work
 1. Capture a dashboard screenshot and record the three-minute walkthrough. The script is in [`09-demo.md`](09-demo.md); use a clean checkout and avoid showing private project labels or paths.
