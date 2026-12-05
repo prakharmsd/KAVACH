@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { fixedVersionsFor } from "@/core/report";
+import { buildRemediationDraft } from "@/core/remediation-draft";
 import type { AuditReport, OsvVulnerability } from "@/core/types";
 
 function severity(vulnerability: OsvVulnerability): string {
@@ -11,6 +12,19 @@ function utcLabel(value: string): string { return `${value.slice(0, 19).replace(
 
 export function ReportViewToggle({ report }: { report: AuditReport | null }) {
   const [view, setView] = useState<"simple" | "detailed" | "technical">("simple");
+  const draft = report ? buildRemediationDraft(report) : null;
+  function exportDraft() {
+    if (!draft) return;
+    const blob = new Blob([draft.markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = draft.fileName;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   if (!report) return <div className="empty-state"><div className="empty-icon">⌕</div><h3>No audit report yet</h3><p>Run a dependency scan. OSV is supported for npm, PyPI, and crates.io; npm also uses the npm Registry fallback if OSV is unavailable.</p><code>npm run scan -- fixtures/vulnerable-demo-app</code></div>;
   return <>
     <div className="report-view-switch" role="group" aria-label="Report detail level">
@@ -18,6 +32,7 @@ export function ReportViewToggle({ report }: { report: AuditReport | null }) {
       <button type="button" aria-pressed={view === "simple"} className={view === "simple" ? "view-selected" : ""} onClick={() => setView("simple")}>Simple</button>
       <button type="button" aria-pressed={view === "detailed"} className={view === "detailed" ? "view-selected" : ""} onClick={() => setView("detailed")}>Detailed</button>
       <button type="button" aria-pressed={view === "technical"} className={view === "technical" ? "view-selected" : ""} onClick={() => setView("technical")}>Technical</button>
+      <button type="button" className="draft-export-button" onClick={exportDraft} disabled={!draft} title="Downloads advisory-backed recommendations as a local Markdown draft. No project files or GitHub branches are changed.">Export PR draft</button>
     </div>
     {view === "technical" ? <div className="simple-report" aria-live="polite"><h3>Raw technical record</h3><p>Full report payload, including scanner output and advisory metadata.</p><pre className="technical-report-json">{JSON.stringify(report, null, 2)}</pre></div>
       : view === "detailed" ? <div className="detailed-report" aria-live="polite">

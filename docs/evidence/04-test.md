@@ -42,3 +42,9 @@ Add route-level tests for oversized streamed requests and malformed request bodi
 - `npm run trial` in the fresh clone passed for the controlled fixture: lodash `4.17.20` → `4.18.1`, with named checks and before/after scan evidence.
 - Hosted GitHub Actions for `a2683e2` passed: [run 47521768271](https://github.com/prakharmsd/KAVACH/actions/runs/47521768271).
 - Reviewed dashboard screenshot: [`kavach-clean-checkout-report.png`](kavach-clean-checkout-report.png). A three-minute video recording remains to be captured with a recorder available in the environment.
+
+## 2026-12-05 local remediation-draft export
+- Added three tests before implementation for an advisory-backed Markdown draft, clean/incomplete scan rejection, and Markdown table escaping.
+- Initial focused run failed because the draft builder did not exist; after implementation `npm test -- --run tests/remediation-draft.test.ts` passed (3 tests).
+- Full `npm test -- --maxWorkers=1 --isolate=false` passed (57 tests across 15 files); `npm run typecheck` passed; `npm run build` passed.
+- The dashboard export is a local file download only. No arbitrary project data is edited, no project command is run, and no GitHub PR is created.

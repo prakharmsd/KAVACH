@@ -5,6 +5,7 @@
 - Active branch: `codex/kavach-mvp`
 - Latest pushed product feature commit: `a2683e2` (`Add cinematic maker HUD and upload guards`)
 - Hosted CI passed for `a2683e2`: [run 47521768271](https://github.com/prakharmsd/KAVACH/actions/runs/47521768271).
+- Uncommitted local feature work adds a findings-only Markdown PR draft export; validation is 57 tests, typecheck, and build all passing. This work has not been pushed.
 - Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated

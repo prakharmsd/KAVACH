@@ -58,6 +58,8 @@ KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it
 ## Current boundaries and future scope
 Upgrade trials and characterization-test proposals are limited to KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Broad automatic refactoring, arbitrary-project repair, ecosystems beyond npm/PyPI/crates.io, and automatic pull requests remain future work.
 
+For a completed scan with findings, **Export PR draft** downloads a local Markdown description with affected package versions, advisory IDs, supplied fix versions, and a review checklist. It is a human-review starting point only: exporting it does not update dependencies, run project checks, create a branch, or publish a pull request. Clean and incomplete scans cannot produce this draft.
+
 The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](docs/evidence/09-demo.md). Lifecycle and validation evidence is in [`docs/evidence/`](docs/evidence/).
 
 ## Evidence
