@@ -9,11 +9,13 @@
 - Tests, setup guide, public repo commit history, AGENTS.md, Evidence Pack, and runnable release.
 
 ## Future scope
-Characterization-test generation, broad automatic refactoring, ecosystems beyond npm and exact-pin PyPI, arbitrary-repository repair, and PR creation.
+Draft-only characterization-test proposals for the controlled fixture, broad automatic refactoring, ecosystems beyond npm and exact-pin PyPI, arbitrary-repository repair, and PR creation.
 
 Read-only AST import impact analysis is implemented as a bounded, report-only feature. It finds direct JS/TS source references to packages already identified by the lockfile scan; it does not establish runtime reachability or change project files. `npm run impact -- fixtures/vulnerable-demo-app` reported one lodash reference in `index.js` and a complete source analysis.
 
 Exact-pin PyPI `requirements.txt` scanning is now available through CLI and dashboard uploads. It uses OSV.dev and the ecosystem-aware local cache, keeps the npm Registry fallback npm-only, and never runs project code. It does not resolve or claim coverage of transitive Python dependencies.
+
+Draft-only characterization-test proposals are available for the controlled vulnerable demo fixture through `npm run test-proposals`. The CLI statically parses `index.js` and writes review prompts to `reports/test-proposals.json`; it does not execute source or proposed tests and does not edit the fixture. These proposals are syntax-derived suggestions, not verified requirements or runnable tests.
 
 ### User-project GUI scanning — implemented
 - Keep the CLI as the direct path for automation and experienced users.

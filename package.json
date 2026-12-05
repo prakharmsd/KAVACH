@@ -11,6 +11,7 @@
     "scan": "node --experimental-strip-types src/cli.ts",
     "scan:pypi": "node --experimental-strip-types src/python-cli.ts",
     "impact": "node --experimental-strip-types src/impact-cli.ts",
+    "test-proposals": "node --experimental-strip-types src/test-proposals-cli.ts",
     "trial": "node --experimental-strip-types src/trial-cli.ts",
     "test": "vitest run",
     "test:watch": "vitest",

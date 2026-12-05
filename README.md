@@ -26,6 +26,7 @@ npm run build
 npm run scan -- fixtures/vulnerable-demo-app
 npm run scan:pypi -- fixtures/python-demo-app
 npm run impact -- fixtures/vulnerable-demo-app
+npm run test-proposals
 npm run trial
 npm run dev
 ```
@@ -33,6 +34,8 @@ npm run dev
 The scanner sends npm package names and versions from the selected lockfile to OSV.dev. If OSV.dev is unavailable, it sends the same package coordinates to the npm Registry bulk advisory service. Successful scans refresh a local exact package/version advisory cache. The dashboard checks the cache on load and automatically refreshes known entries if the last update is at least 24 hours old. When both internet sources fail, the cache is used only if it has records for every package/version in the lockfile; partial coverage remains incomplete. Use **Update local database** on the dashboard to explicitly refresh cache entries for the selected lockfile. The full lockfile stays local. Reports, advisory cache, and scan history stay local and are ignored by Git.
 
 `npm run impact -- <project-directory>` runs the read-only lockfile scan and then parses bounded JS/TS source files for direct static `import`, `export ... from`, `require("...")`, and literal `import("...")` references to packages with advisory findings. It writes `reports/impact-report.json`. Source is parsed locally, never executed or sent to advisory providers. The report lists matching files and advisory IDs, but a match does not prove runtime reachability and no match does not prove the package is unused. Computed loading, aliases, generated code, and unsupported formats may be missed; parse/read/size-limit skips produce a partial analysis instead of implying no impact.
+
+`npm run test-proposals` statically parses only the bundled `fixtures/vulnerable-demo-app/index.js` and writes draft characterization-test ideas to `reports/test-proposals.json`. These are review prompts inferred from source syntax, not generated runnable tests. KAVACH does not execute source or proposed tests and does not modify fixture files. Review the expected behaviors before turning a proposal into a test.
 
 `npm run scan:pypi -- <project-directory>` reads only that directory's `requirements.txt`. It accepts exact `name==version` pins, optional extras, and SHA-256 hashes. Names are normalized per PyPI rules. Ranges, markers, URLs, included files, and pip directives are rejected because KAVACH does not resolve Python environments. This scans only the exact pins present in the supplied file; it does not resolve or claim coverage of transitive dependencies. PyPI uses OSV.dev and the local cache; the npm Registry fallback applies only to npm. Scans are read-only and never run project setup scripts.
 
@@ -50,7 +53,7 @@ Dashboard uploads are limited to npm `package-lock.json` v2/v3 or exact-pin PyPI
 KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it can send those same coordinates to the npm Registry advisory service. It never sends the uploaded lockfile or project source. When both services are unavailable, a complete exact-coordinate local cache can support an offline report; the report names the cache source and age.
 
 ## Current boundaries and future scope
-Upgrade trials run only on KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Generated characterization tests, broad automatic refactoring, arbitrary-project repair, ecosystems beyond npm and exact-pin PyPI, and automatic pull requests remain future work.
+Upgrade trials and characterization-test proposals are limited to KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Broad automatic refactoring, arbitrary-project repair, ecosystems beyond npm and exact-pin PyPI, and automatic pull requests remain future work.
 
 The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](docs/evidence/09-demo.md). Lifecycle and validation evidence is in [`docs/evidence/`](docs/evidence/).
 
