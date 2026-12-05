@@ -1,5 +1,6 @@
 import type { PackageVulnerabilities } from "./osv.ts";
 import type { AuditReport } from "./types.ts";
+import type { PackageEcosystem } from "./npm-lock.ts";
 import semver from "semver";
 
 export function buildAuditReport(
@@ -31,7 +32,7 @@ export function buildIncompleteReport(
   generatedAt = new Date().toISOString(),
   dataSource?: string,
   providerErrors?: string[],
-  ecosystem: "npm" | "PyPI" | "crates.io" = "npm",
+  ecosystem: PackageEcosystem = "npm",
 ): AuditReport {
   return {
     schemaVersion: 1,

@@ -50,7 +50,7 @@ export async function scanWithAdvisoryFallback(
       return buildIncompleteReport(targetName, packages.length, osvMessage, undefined, `OSV.dev (${nonNpmEcosystems.join(", ")})`, [
         `OSV.dev failed: ${osvMessage}`,
         fallbackNote,
-      ]);
+      ], packages.find((pkg) => pkg.ecosystem && pkg.ecosystem !== "npm")?.ecosystem ?? "npm");
     }
     try {
       const findings = await scanNpmRegistryPackages(packages, {

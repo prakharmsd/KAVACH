@@ -5,6 +5,7 @@ import { parsePythonRequirements } from "./python-requirements.ts";
 import { scanPythonRequirementsText } from "./python-scan.ts";
 import { parseCargoLock, CargoLockInputError } from "./cargo-lock.ts";
 import { scanCargoLockText } from "./cargo-scan.ts";
+import { scanGoSumText } from "./go-scan.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -95,5 +96,11 @@ export async function scanDependencyFileText(
       return scanCargoLockText(text, targetName, options);
     }
   }
-  throw new LockfileInputError("Choose package-lock.json, exactly pinned requirements.txt, or Cargo.lock");
+  if (fileName === "go.sum") {
+    const maxBytes = options.maxBytes ?? MAX_LOCKFILE_BYTES;
+    const maxPackages = options.maxPackages ?? MAX_LOCKED_PACKAGES;
+    if (Buffer.byteLength(text, "utf8") > maxBytes) throw new LockfileInputError(`go.sum exceeds the maximum size of ${maxBytes} bytes`);
+    return scanGoSumText(text, targetName, { ...options, maxBytes, maxPackages });
+  }
+  throw new LockfileInputError("Choose package-lock.json, exactly pinned requirements.txt, Cargo.lock, or go.sum");
 }

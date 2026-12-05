@@ -74,9 +74,9 @@ export async function POST(request: Request): Promise<Response> {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
   const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
   if ((fileName === "package-lock.json" && contentType !== "application/json")
-    || (["requirements.txt", "Cargo.lock"].includes(fileName) && contentType !== "text/plain")
-    || !["package-lock.json", "requirements.txt", "Cargo.lock"].includes(fileName)) {
-    return Response.json({ error: "Send package-lock.json as JSON, or requirements.txt/Cargo.lock as plain text" }, { status: 415 });
+    || (["requirements.txt", "Cargo.lock", "go.sum"].includes(fileName) && contentType !== "text/plain")
+    || !["package-lock.json", "requirements.txt", "Cargo.lock", "go.sum"].includes(fileName)) {
+    return Response.json({ error: "Send package-lock.json as JSON, or requirements.txt, Cargo.lock, or go.sum as plain text" }, { status: 415 });
   }
 
   try {

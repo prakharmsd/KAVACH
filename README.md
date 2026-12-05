@@ -1,12 +1,12 @@
 # KAVACH
 
-KAVACH helps developers inspect dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI for automation or the local dashboard to scan npm `package-lock.json` v2/v3, exact-pin PyPI `requirements.txt`, and crates.io entries in Cargo.lock v3/v4.
+KAVACH helps developers inspect dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI or local dashboard to scan npm `package-lock.json` v2/v3, exact-pin PyPI `requirements.txt`, crates.io entries in Cargo.lock v3/v4, and Go module versions in `go.sum`.
 
 ## Status
-Competition MVP in active development. KAVACH supports read-only npm, exact-pin PyPI, and crates.io lockfile scans, advisory-backed reports, a local dashboard and cache, and a controlled upgrade trial on the bundled fixture. It is not a guarantee of security or an automatic repair tool.
+Competition MVP in active development. KAVACH supports read-only npm, exact-pin PyPI, crates.io, and Go dependency scans, advisory-backed reports, a local dashboard and cache, and a controlled upgrade trial on the bundled fixture. It is not a guarantee of security or an automatic repair tool.
 
 ## MVP scope
-- npm lockfile v2/v3, exact-pin PyPI `requirements.txt`, and Cargo.lock v3/v4 crates.io scanning with OSV.dev; npm also uses the npm Registry advisory fallback. Each ecosystem uses an isolated exact-version cache.
+- npm lockfile v2/v3, exact-pin PyPI `requirements.txt`, Cargo.lock v3/v4 crates.io, and Go `go.sum` scanning with OSV.dev; npm also uses the npm Registry advisory fallback. Each ecosystem uses an isolated exact-version cache.
 - Local scan history for selected lockfiles; only package names and versions are sent to advisory providers.
 - Read-only scanning by default; report network failures as incomplete.
 - Controlled fixture for upgrade verification.
@@ -26,6 +26,7 @@ npm run build
 npm run scan -- fixtures/vulnerable-demo-app
 npm run scan:pypi -- fixtures/python-demo-app
 npm run scan:cargo -- <project-directory>
+npm run scan:go -- <project-directory>
 npm run impact -- fixtures/vulnerable-demo-app
 npm run test-proposals
 npm run trial
@@ -42,11 +43,13 @@ The scanner sends npm package names and versions from the selected lockfile to O
 
 `npm run scan:cargo -- <project-directory>` reads only `Cargo.lock` v3/v4. It scans exact package versions sourced from the default crates.io registries. Path/workspace packages are omitted because they are not registry coordinates; Git and alternate-registry packages make the scan incomplete. KAVACH does not run Cargo, resolve dependencies, or execute project code. The dashboard supports the same lockfile upload.
 
-To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, enter a project label, and choose a supported dependency file. The local server validates the npm lockfile version, exact PyPI pins, or supported Cargo.lock sources, plus file size and package count, before querying advisory providers. The dependency file is not sent to providers; only package names and versions are. Scans are stored locally in `reports/scans/`, with the current report also available as `reports/audit-report.json`.
+`npm run scan:go -- <project-directory>` reads only `go.sum` and queries OSV.dev with the module paths and versions listed there. It never invokes Go or executes project code. Go's `go.sum` can retain versions that are no longer selected by the active module graph, so findings for those entries should be checked against the project's current Go dependency graph. The checksum values are parsed locally and are not sent to OSV. The dashboard supports the same file.
+
+To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, enter a project label, and choose a supported dependency file. The local server validates npm lockfile versions, exact PyPI pins, Cargo.lock sources, or Go `go.sum` records, plus file size and package count, before querying advisory providers. The dependency file is not sent to providers; only package names and versions are. Scans are stored locally in `reports/scans/`, with the current report also available as `reports/audit-report.json`.
 
 `npm run trial` runs an upgrade against a fresh copy of the bundled demo fixture. By default it tests lodash 4.18.1; you can select another direct fixture dependency and exact target with `npm run trial -- --package <name> --version <exact-version>`. KAVACH validates that the package is declared in the fixture, creates a temporary Git worktree, installs dependencies with lifecycle scripts disabled, checks the baseline, applies the selected version, runs the fixture's named test, and compares OSV findings. Upgrade trials remain limited to the bundled fixture. The trial record (`reports/trial-report.json`) includes command results, a dependency diff, and a review summary. Network failures are shown as incomplete; passing tests are not a guarantee of correctness or security.
 
-Dashboard uploads are limited to npm `package-lock.json` v2/v3, exact-pin PyPI `requirements.txt`, or Cargo.lock v3/v4 files up to 8 MiB and 20,000 packages. KAVACH processes the file locally and never runs project scripts during a scan. The dashboard keeps the latest 25 scan summaries visible; full reports remain stored locally. History entries show elapsed time and can be deleted individually or cleared together.
+Dashboard uploads are limited to npm `package-lock.json` v2/v3, exact-pin PyPI `requirements.txt`, Cargo.lock v3/v4, or Go `go.sum` files up to 8 MiB and 20,000 packages. KAVACH processes the file locally and never runs project scripts during a scan. The dashboard keeps the latest 25 scan summaries visible; full reports remain stored locally. History entries show elapsed time and can be deleted individually or cleared together.
 
 ## Scan status and data sent
 - `findings`: an advisory matched one or more locked package versions.
@@ -56,7 +59,7 @@ Dashboard uploads are limited to npm `package-lock.json` v2/v3, exact-pin PyPI `
 KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it can send those same coordinates to the npm Registry advisory service. It never sends the uploaded lockfile or project source. When both services are unavailable, a complete exact-coordinate local cache can support an offline report; the report names the cache source and age.
 
 ## Current boundaries and future scope
-Upgrade trials and characterization-test proposals are limited to KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Broad automatic refactoring, arbitrary-project repair, ecosystems beyond npm/PyPI/crates.io, and automatic pull requests remain future work.
+Upgrade trials and characterization-test proposals are limited to KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Broad automatic refactoring, arbitrary-project repair, ecosystems beyond npm/PyPI/crates.io/Go, and automatic pull requests remain future work.
 
 For a completed scan with findings, **Export PR draft** downloads a local Markdown description with affected package versions, advisory IDs, supplied fix versions, and a review checklist. It is a human-review starting point only: exporting it does not update dependencies, run project checks, create a branch, or publish a pull request. Clean and incomplete scans cannot produce this draft.
 

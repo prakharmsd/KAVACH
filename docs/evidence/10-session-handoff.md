@@ -3,9 +3,9 @@
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest pushed product feature commit: `77bcc75` (`Add local remediation PR draft export`)
-- Hosted CI passed for `77bcc75`: [run 47534116502](https://github.com/prakharmsd/KAVACH/actions/runs/47534116502).
-- Uncommitted local feature work generalizes controlled fixture trial selection; final deterministic validation is 62 tests across 16 files, typecheck, and build passing. Registry timeouts affected the follow-up end-to-end trial. This work has not been pushed.
+- Latest pushed feature commit: `b810da0` (`Reject downgrade targets in fixture trials`)
+- Hosted CI passed for `b810da0`: [run 47541984248](https://github.com/prakharmsd/KAVACH/actions/runs/47541984248).
+- Uncommitted local future-scope work adds read-only Go `go.sum` scanning in the CLI and dashboard. Local validation is 68 tests across 17 files, typecheck, build, and CLI help passing. No live Go advisory scan was run; this work has not been pushed.
 - Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
@@ -17,6 +17,7 @@
 - Animated footer credit links to `https://github.com/prakharmsd`, with keyboard focus styling and reduced-motion support.
 - Footer hover/focus/tap preview links to GitHub and LinkedIn.
 - Read-only Cargo.lock v3/v4 crates.io scanning in CLI and dashboard; unsupported Git/alternate sources report incomplete.
+- Read-only Go `go.sum` scanning in CLI and dashboard; only module coordinates are sent to OSV and retained versions may be included.
 - Latest local validation: 54 tests across 14 files; strict typecheck; production build.
 - Clean-clone validation: dependency install, 27 root tests, typecheck, fixture dependency install with lifecycle scripts disabled, fixture test, and production build all passed. GitHub Actions subsequently passed on the pushed commits.
 - Latest local validation: 49 tests across 14 files, strict typecheck, and production build passed. No live crates.io OSV scan was run.
@@ -37,4 +38,4 @@ Draft-only characterization-test proposals are implemented for the controlled de
 - Keep local scan reports, cache contents, target repository paths, and credentials out of Git and demo recordings.
 
 ## Current local work — 2026-12-05
-The controlled fixture upgrade trial now accepts a direct fixture dependency and exact target version, verifies that the selected version covers the baseline advisory fixes, and runs only in its isolated fixture worktree. Final local validation: 62 tests across 16 files, typecheck, and production build pass. The network-dependent npm trial retries timed out and are recorded in docs/evidence/04-test.md; no user project code was run. Changes are local and unpushed; ask the user before pushing.
+Go ecosystem scanning is the active future-scope addition. It parses `go.sum` locally and reads no Go source, invokes no Go toolchain, and sends module names and versions only to OSV.dev. Reports disclose that retained versions may be present. Validation: 68 tests across 17 files, typecheck, production build, and Go CLI help pass; no live Go advisory scan was run. The work is local and unpushed; ask the user before pushing.

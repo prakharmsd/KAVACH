@@ -42,3 +42,4 @@
 Record actual model and effort for meaningful work sessions when available in the Codex UI. Do not infer or fabricate unavailable metadata.
 
 - Final local state includes the advisory-fix eligibility guard for selected trial versions. The full suite (62 tests across 16 files), typecheck, and production build pass. Trial selection remains scoped to direct dependencies in the bundled controlled fixture.
+- Added read-only Go `go.sum` scanning to the CLI and dashboard. The parser locally decodes Go module path escapes, deduplicates `/go.mod` records, enforces the 8 MiB/20,000-package limits, and sends only Go module coordinates to OSV. The UI/report warn that retained versions may appear; no Go command or project code runs.
