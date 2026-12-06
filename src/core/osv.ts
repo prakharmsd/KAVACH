@@ -31,7 +31,7 @@ const BATCH_SIZE = 1000;
 const DETAIL_CONCURRENCY = 8;
 
 function packageKey(pkg: NpmLockedPackage): string {
-  return `${pkg.name}\u0000${pkg.version}`;
+  return `${pkg.ecosystem ?? "npm"}\u0000${pkg.name}\u0000${pkg.version}`;
 }
 
 async function readJson<T>(response: Response, description: string): Promise<T> {

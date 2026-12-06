@@ -70,3 +70,6 @@ Local verification on 2026-12-06: 76 tests across 18 files passed, along with ty
 
 ## Hosted verification and expanded coverage
 Commit 1781aab passed [hosted CI including the Docker trial](https://github.com/prakharmsd/KAVACH/actions/runs/47648455832). The Linux runner installed the fixture baseline, upgraded lodash to 4.17.21, ran npm ls, and checked the resolved version. This verifies the dependency trial on the bundled fixture. Application test execution inside user-project trials remains future work.
+
+## Additional migration rules and formats (local validation)
+The Lodash 3→4 preview rewrites named contains and compose imports and preserves local bindings. Dashboard upload and scan:file accept npm shrinkwrap, NuGet locks and tagged Composer releases. All 79 tests passed across 19 files, as did typecheck and the production build. Live CLI samples returned findings for Newtonsoft.Json 12.0.1 and lodash 4.17.20, and zero matching advisories for monolog/monolog 2.9.1. Each sample contained one package version.

@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import semver from "semver";
 import { trialInput } from "./core/project-trial.ts";
+import { migrateLodash } from "./core/lodash-migration.ts";
 import { migrateUuid } from "./core/uuid-migration.ts";
 
 const [command, project, name, to, optIn, ...extra] = process.argv.slice(2);
@@ -40,7 +41,10 @@ try {
   const selection = trialInput(manifest, lock, name, to);
   manifest[selection.section][name] = to;
   await propose("package.json", original, JSON.stringify(manifest, null, 2) + "\n");
-  if (name === "uuid" && semver.major(selection.from) < 7 && [7, 8].includes(semver.major(to))) {
+  const uuidUpgrade = name === "uuid" && semver.major(selection.from) < 7 && [7, 8].includes(semver.major(to));
+  const lodashUpgrade = name === "lodash" && semver.major(selection.from) === 3 && semver.major(to) === 4;
+  if (uuidUpgrade || lodashUpgrade) {
+    const migrate = uuidUpgrade ? migrateUuid : migrateLodash;
     let bytes = 0;
     let entries = 0;
     async function walk(dir: string) {
@@ -53,7 +57,7 @@ try {
           const src = await bounded(file, 1024 * 1024);
           bytes += Buffer.byteLength(src);
           if (bytes > 24 * 1024 * 1024) throw new Error("Source limit exceeded");
-          await propose(path.relative(root, file), src, migrateUuid(src));
+          await propose(path.relative(root, file), src, migrate(src));
         }
       }
     }

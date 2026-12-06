@@ -1,4 +1,4 @@
-export type PackageEcosystem = "npm" | "PyPI" | "crates.io" | "Go";
+export type PackageEcosystem = "npm" | "PyPI" | "crates.io" | "Go" | "NuGet" | "Packagist";
 
 export interface NpmLockedPackage {
   name: string;

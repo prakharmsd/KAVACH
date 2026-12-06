@@ -1,3 +1,6 @@
+import { parseComposer } from "./composer-lock.ts";
+import { parseNuget } from "./nuget-lock.ts";
+import { buildIncompleteReport } from "./report.ts";
 import { parseNpmLock } from "./npm-lock.ts";
 import { scanWithAdvisoryFallback, type AdvisoryScanOptions } from "./advisory-scan.ts";
 import type { AuditReport } from "./types.ts";
@@ -81,7 +84,17 @@ export async function scanDependencyFileText(
   targetName: string,
   options: UploadedLockScanOptions = {},
 ): Promise<AuditReport> {
-  if (fileName === "package-lock.json") return scanNpmLockText(text, targetName, options);
+  if (fileName === "packages.lock.json" || fileName === "composer.lock") {
+    const composer = fileName === "composer.lock";
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("Dependency file exceeds maximum size");
+    try {
+      const packages = (composer ? parseComposer : parseNuget)(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
+      return await scanWithAdvisoryFallback(packages, targetName, options);
+    } catch (error) {
+      return buildIncompleteReport(targetName, 0, readableError(error), undefined, fileName, undefined, composer ? "Packagist" : "NuGet");
+    }
+  }
+  if (fileName === "package-lock.json" || fileName === "npm-shrinkwrap.json") return scanNpmLockText(text, targetName, options);
   if (fileName === "requirements.txt") return scanRequirementsText(text, targetName, options);
   if (fileName === "Cargo.lock") {
     const maxBytes = options.maxBytes ?? MAX_LOCKFILE_BYTES;

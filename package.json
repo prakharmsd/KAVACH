@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "trial:project": "node --experimental-strip-types src/project-trial-cli.ts",
-    "db:go": "python scripts/update-go-db.py"
+    "db:go": "python scripts/update-go-db.py",
+    "scan:file": "node --experimental-strip-types src/file-cli.ts"
   },
   "dependencies": {
     "next": "16.5.0",

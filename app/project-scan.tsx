@@ -34,11 +34,11 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = form.get("lockfile");
     const projectName = String(form.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) {
-      setError("Choose package-lock.json, requirements.txt, Cargo.lock, or go.sum to scan.");
+      setError("Choose package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, requirements.txt, Cargo.lock, or go.sum to scan.");
       return;
     }
-    if (!["package-lock.json", "requirements.txt", "Cargo.lock", "go.sum"].includes(file.name)) {
-      setError("KAVACH currently supports package-lock.json, requirements.txt, Cargo.lock, and go.sum files.");
+    if (!["package-lock.json", "packages.lock.json", "composer.lock", "npm-shrinkwrap.json", "requirements.txt", "Cargo.lock", "go.sum"].includes(file.name)) {
+      setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, requirements.txt, Cargo.lock, and go.sum files.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -55,7 +55,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
       const response = await fetch("/api/scans", {
         method: "POST",
         headers: {
-          "content-type": file.name === "package-lock.json" ? "application/json" : "text/plain",
+          "content-type": (file.name.endsWith(".json") || file.name === "composer.lock") ? "application/json" : "text/plain",
           "x-project-name": projectName,
           "x-input-file": file.name,
           "x-go-offline": String(file.name === "go.sum" && form.has("offlineGo")),
@@ -83,13 +83,13 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = form?.get("lockfile");
     const projectName = String(form?.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) { setError("Choose a dependency file before updating the local database."); return; }
-    if (!["package-lock.json", "requirements.txt", "Cargo.lock", "go.sum"].includes(file.name)) { setError("KAVACH currently supports package-lock.json, requirements.txt, Cargo.lock, and go.sum files."); return; }
+    if (!["package-lock.json", "packages.lock.json", "composer.lock", "npm-shrinkwrap.json", "requirements.txt", "Cargo.lock", "go.sum"].includes(file.name)) { setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, requirements.txt, Cargo.lock, and go.sum files."); return; }
     if (file.size > MAX_FILE_BYTES) { setError("This dependency file is larger than the 8 MiB limit."); return; }
     if (!projectName) { setError("Add a project label before updating the local database."); return; }
     setBusy(true);
     try {
       const response = await fetch("/api/advisories/refresh", {
-        method: "POST", headers: { "content-type": file.name === "package-lock.json" ? "application/json" : "text/plain", "x-project-name": projectName, "x-input-file": file.name }, body: file,
+        method: "POST", headers: { "content-type": (file.name.endsWith(".json") || file.name === "composer.lock") ? "application/json" : "text/plain", "x-project-name": projectName, "x-input-file": file.name }, body: file,
       });
       const result = await response.json() as CacheResponse;
       if (!response.ok) {
@@ -123,7 +123,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
         </label>
         <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
-          <span><strong>Select a dependency file</strong><small>npm lockfile v2/v3, exact PyPI pins, Cargo.lock v3/v4, or Go go.sum · up to 8 MiB</small></span>
+          <span><strong>Select a dependency file</strong><small>npm lockfile/shrinkwrap v2/v3, NuGet packages.lock.json, PHP composer.lock, exact PyPI pins, Cargo.lock v3/v4, or Go go.sum · up to 8 MiB</small></span>
           <input name="lockfile" type="file" accept=".json,.txt,.lock,.sum,application/json,text/plain" required />
         </label>
         <label><input type="checkbox" name="offlineGo" /> Scan Go files offline using the OSV archive (install with npm run db:go)</label>

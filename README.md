@@ -80,3 +80,10 @@ For a single-package public-registry npm project, use the following commands fro
 Preview writes a proposed manifest and a unified diff under the printed reports/project-trials directory. For upgrades from uuid versions below 7 to majors 7 or 8, it also converts supported default imports such as `import makeId from "uuid/v4"` into named imports. Other migrations need manual review. Inspect proposal.diff and report.json before applying any changes.
 
 Run mode requires Docker with Linux containers, public registry access and the official Node 24 image. It passes the manifest and lockfile into an ephemeral non-root container, installs the baseline, installs the target with lifecycle scripts disabled, and checks the resulting dependency tree. The report includes command outcomes and a proposed lockfile on success. The trial checks dependency installation and resolution. Application behavior and the generated source changes still require the maintainer's own verification. Source files stay on the host.
+
+## NuGet, npm shrinkwrap and Lodash migration support
+
+Upload `packages.lock.json` (NuGet v1/v2) or `npm-shrinkwrap.json` (npm v2/v3) in the dashboard, or run `npm run scan:file -- <dependency-file>`. NuGet scans check exact resolved Direct, Transitive and CentralTransitive package versions across target frameworks against OSV's NuGet catalog. Local project references and unsupported records produce an incomplete scan. The lockfile does not establish the origin of private packages. For npm shrinkwrap the existing npm advisory and fallback behavior applies.
+
+For a Lodash 3 to 4 project trial, preview also proposes named import replacements for `contains` and `compose`, preserving local names and explicit aliases. Review the diff and test application behavior. See the [Lodash changelog](https://github.com/lodash/lodash/wiki/Changelog).
+PHP composer.lock uploads and scan:file also check runtime and development packages with numeric tagged releases against OSV Packagist. Branch pins, local path packages and unsupported release strings produce incomplete scans. Public catalog matching assumes the locked name identifies the public package.
