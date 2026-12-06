@@ -1,7 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile, lstat, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, lstat, readdir } from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { historicalEstimate, estimateCompatibility } from "./core/compatibility.ts";
+import { testPhase, collectTestFiles } from "./core/container-tests.ts";
+import { migrateDefaultImport } from "./core/default-import-migration.ts";
+import { createHash, randomUUID } from "node:crypto";
 import semver from "semver";
 import { trialInput } from "./core/project-trial.ts";
 import { migrateLodash } from "./core/lodash-migration.ts";
@@ -9,8 +12,9 @@ import { migrateUuid } from "./core/uuid-migration.ts";
 
 const [command, project, name, to, optIn, ...extra] = process.argv.slice(2);
 const run = command === "run";
-if (!["run", "preview"].includes(command) || !project || !name || !to || extra.length || (run ? optIn !== "--allow-container" : optIn !== undefined)) {
-  console.error("Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container");
+const withTests = run && extra.length === 1 && extra[0] === "--run-project-tests";
+if (!["run", "preview"].includes(command) || !project || !name || !to || (extra.length && !withTests) || (run ? optIn !== "--allow-container" : optIn !== undefined)) {
+  console.error("Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container [--run-project-tests]");
   process.exit(2);
 }
 const root = path.resolve(project);
@@ -23,7 +27,7 @@ async function bounded(file: string, limit: number) {
 }
 const checks: { name: string; exit: number | null; diagnostic: string }[] = [];
 const changes: string[] = [];
-const evidence = { project: path.basename(root), name, to, mode: command, status: "incomplete", checks, changes, error: "" };
+const evidence = { project: path.basename(root), name, to, mode: command, status: "incomplete", checks, changes, error: "", cohort:"", target:"", compatibility:estimateCompatibility([]), testChecks:{passed:0, planned:withTests ? 2 : 0, percent:null as number | null} };
 async function propose(relative: string, before: string, after: string) {
   if (before === after) return;
   for (const [side, body] of [["before", before], ["after", after]]) {
@@ -39,12 +43,17 @@ try {
   const manifest = JSON.parse(original);
   const lock = JSON.parse(locked);
   const selection = trialInput(manifest, lock, name, to);
+  if (withTests && typeof manifest.scripts?.test !== "string") throw new Error("A package.json test script is required");
+  evidence.cohort = createHash("sha256").update(JSON.stringify([root,name,semver.major(selection.from),semver.major(to),manifest.scripts?.test])).digest("hex");
+  evidence.target = selection.from + "->" + to;
   manifest[selection.section][name] = to;
   await propose("package.json", original, JSON.stringify(manifest, null, 2) + "\n");
   const uuidUpgrade = name === "uuid" && semver.major(selection.from) < 7 && [7, 8].includes(semver.major(to));
   const lodashUpgrade = name === "lodash" && semver.major(selection.from) === 3 && semver.major(to) === 4;
-  if (uuidUpgrade || lodashUpgrade) {
-    const migrate = uuidUpgrade ? migrateUuid : migrateLodash;
+  const namedExport = name === "minimatch" && semver.major(selection.from) <= 5 && semver.major(to) === 9 ? "minimatch"
+    : name === "lru-cache" && semver.major(selection.from) === 6 && semver.major(to) === 10 ? "LRUCache" : undefined;
+  if (uuidUpgrade || lodashUpgrade || namedExport) {
+    const migrate = uuidUpgrade ? migrateUuid : lodashUpgrade ? migrateLodash : (src: string) => migrateDefaultImport(src,name,namedExport!);
     let bytes = 0;
     let entries = 0;
     async function walk(dir: string) {
@@ -94,7 +103,23 @@ try {
       await propose("package-lock.json", locked, result.stdout.trimEnd() + "\n");
     } finally { spawnSync("docker", ["rm", "-f", id], { timeout: 15000 }); }
   }
-  evidence.status = run ? "dependency-checks-passed" : "preview";
+  if (withTests) {
+    const source = await collectTestFiles(root);
+    const docker = (args: string[], input?: string, label?: string) => {
+      const result = spawnSync("docker",args,{input,encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
+      if (label) checks.push({name:label,exit:result.status,diagnostic:((result.stdout ?? "") + (result.stderr ?? "")).slice(-16000)});
+      if (result.status !== 0) throw new Error((label ?? args[0]) + " failed: " + (result.error?.message ?? result.stderr?.slice(-2000)));
+      if (label?.endsWith("npm test")) evidence.testChecks.passed++;
+      return result.stdout;
+    };
+    testPhase(docker,"baseline","kavach-"+randomUUID(),original,locked,source);
+    for (const file of changes) {
+      if (file !== "package.json" && file !== "package-lock.json") source[file.split(path.sep).join("/")] = await readFile(path.join(out,"after",file),"utf8");
+    }
+    testPhase(docker,"upgrade","kavach-"+randomUUID(),JSON.stringify(manifest),await readFile(path.join(out,"after/package-lock.json"),"utf8"),source);
+    evidence.compatibility = await historicalEstimate(path.dirname(out),evidence.cohort,evidence.target);
+  }
+  evidence.status = withTests ? "project-tests-passed" : run ? "dependency-checks-passed" : "preview";
 } catch (err) {
   evidence.error = String(err);
   process.exitCode = 1;
@@ -104,6 +129,15 @@ try {
     if (diff.status === 1) await writeFile(path.join(out, "proposal.diff"), diff.stdout);
     else { evidence.error += " Could not generate proposal.diff"; evidence.status = "incomplete"; process.exitCode = 1; }
   }
+  if (withTests) evidence.testChecks.percent = 50 * evidence.testChecks.passed;
   await writeFile(path.join(out, "report.json"), JSON.stringify(evidence, null, 2));
+  if (withTests) {
+    const latest = path.resolve("reports/latest-project-test.json");
+    const temporary = latest + "." + randomUUID() + ".tmp";
+    const {project,name,to,status,testChecks,compatibility} = evidence;
+    await writeFile(temporary,JSON.stringify({project,name,to,status,testChecks,compatibility}));
+    await rename(temporary,latest);
+  }
+  if (withTests) console.log("Planned npm tests passed:", evidence.testChecks.percent + "%", "Observed intact rate:", evidence.compatibility.percent === null ? "insufficient comparable outcomes" : evidence.compatibility.percent + "%", "(" + evidence.compatibility.count + " prior distinct upgrades)");
   console.log(evidence.status, evidence.error, out);
 }

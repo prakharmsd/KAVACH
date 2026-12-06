@@ -20,7 +20,9 @@
     "typecheck": "tsc --noEmit",
     "trial:project": "node --experimental-strip-types src/project-trial-cli.ts",
     "db:go": "python scripts/update-go-db.py",
-    "scan:file": "node --experimental-strip-types src/file-cli.ts"
+    "scan:file": "node --experimental-strip-types src/file-cli.ts",
+    "draft:pr": "node --experimental-strip-types src/draft-pr-cli.ts",
+    "trial:outcome": "node --experimental-strip-types src/outcome-cli.ts"
   },
   "dependencies": {
     "next": "16.5.0",

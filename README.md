@@ -87,3 +87,27 @@ Upload `packages.lock.json` (NuGet v1/v2) or `npm-shrinkwrap.json` (npm v2/v3) i
 
 For a Lodash 3 to 4 project trial, preview also proposes named import replacements for `contains` and `compose`, preserving local names and explicit aliases. Review the diff and test application behavior. See the [Lodash changelog](https://github.com/lodash/lodash/wiki/Changelog).
 PHP composer.lock uploads and scan:file also check runtime and development packages with numeric tagged releases against OSV Packagist. Branch pins, local path packages and unsupported release strings produce incomplete scans. Public catalog matching assumes the locked name identifies the public package.
+
+## Project tests, compatibility estimates and draft PRs
+
+Run baseline and upgrade tests with explicit consent in a Linux Docker environment:
+
+    npm run trial:project -- run <directory> <package> <version> --allow-container --run-project-tests
+
+Each phase installs its lockfile with lifecycle scripts disabled, disconnects networking, copies the bounded JS/TS/JSON source snapshot, and invokes the declared npm test script with pre/post hooks disabled. Include required test assets within the supported snapshot formats. Dotfiles, symlinks, dependency and build directories are excluded. Projects requiring databases, other file types or external services need independent verification. Check named command results in the trial report.
+
+The CLI and dashboard show the fraction of the two planned test runs that passed. After actually using an upgraded project, record the observed outcome once:
+
+    npm run trial:outcome -- <trial-id> intact
+    npm run trial:outcome -- <trial-id> regression
+
+Choose one outcome. A later successful trial estimates compatibility from the share marked intact among at least ten distinct earlier version transitions at the same project path, for the same package, source and target major versions, and test command. Repeat reports for a transition count once, with any regression taking precedence. The current transition is excluded. This historical rate depends on maintainer observations and test coverage. The threshold of ten is a display policy and has no calibration guarantee.
+
+Additional import proposals support minimatch majors up to 5 moving to 9 and lru-cache 6 moving to 10. They rewrite simple default value imports to named imports while preserving local names. Review call signatures and runtime behavior separately.
+
+To publish a completed trial as a draft PR, use a GitHub token in GH_TOKEN with repository contents and pull-request write access. Public repository review also works anonymously. Run from the KAVACH workspace:
+
+    npm run draft:pr -- review <trial-id> <owner/repo> <base-branch>
+    npm run draft:pr -- publish <trial-id> <owner/repo> <base-branch> <review-digest>
+
+Review displays before/after contents for every proposed file and binds the digest to the destination, base commit and proposed content. Publication checks the original files against GitHub, creates a dedicated branch, and opens a draft PR. Reruns recognize a matching branch or existing PR. A changed base or proposal requires a fresh review.

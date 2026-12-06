@@ -73,3 +73,6 @@ Commit 1781aab passed [hosted CI including the Docker trial](https://github.com/
 
 ## Additional migration rules and formats (local validation)
 The Lodash 3→4 preview rewrites named contains and compose imports and preserves local bindings. Dashboard upload and scan:file accept npm shrinkwrap, NuGet locks and tagged Composer releases. All 79 tests passed across 19 files, as did typecheck and the production build. Live CLI samples returned findings for Newtonsoft.Json 12.0.1 and lodash 4.17.20, and zero matching advisories for monolog/monolog 2.9.1. Each sample contained one package version.
+
+## Optional upgrade workflows and compatibility estimates
+Local validation passed with 84 tests across 21 files, TypeScript checking, and the Next.js production build. Tests exercise container command ordering, import rewrites, insufficient history, observed outcome rates, review digest rejection, base-branch drift, and draft creation with a simulated GitHub API. The Linux CI fixture now opts in to baseline and upgrade project tests. This expanded Docker step awaits a hosted run. No live PR was published. Earlier hosted Docker evidence covers the dependency-only trial.

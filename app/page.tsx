@@ -1,3 +1,4 @@
+import { CompatibilityPanel } from "./compatibility-panel";
 import { loadLatestReport, loadLatestTrialReport } from "@/core/report-store";
 import { listScanHistory, loadStoredScan } from "@/core/scan-history";
 import { ProjectScanForm } from "./project-scan";
@@ -75,6 +76,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       </section>
 
       <ProjectScanForm goCacheStatus={cacheStatus.ecosystems.Go ?? { entries: 0, updatedAt: null }} />
+
+      <CompatibilityPanel />
 
       {scanId && !selectedScan && <div className="notice notice-error"><strong>Saved scan not found</strong><span>It may have been deleted from local scan history.</span></div>}
 

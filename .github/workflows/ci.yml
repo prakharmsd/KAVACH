@@ -31,4 +31,4 @@ jobs:
       - name: Test controlled fixture
         run: npm test --prefix fixtures/vulnerable-demo-app
       - name: Check opt-in Docker dependency trial on the bundled fixture
-        run: npm run trial:project -- run fixtures/vulnerable-demo-app lodash 4.17.21 --allow-container
+        run: npm run trial:project -- run fixtures/vulnerable-demo-app lodash 4.17.21 --allow-container --run-project-tests
