@@ -67,3 +67,6 @@ Add route-level tests for oversized streamed requests and malformed request bodi
 - The user ran the live Go CLI sample from PowerShell: OSV returned an empty result for `github.com/google/uuid@v1.6.0`; KAVACH completed with status `clean`, one package scanned, and zero vulnerable packages. This is a one-coordinate sample scan, not a scan of the user's project or a guarantee of security.
 
 Local verification on 2026-12-06: 76 tests across 18 files passed, along with typecheck and the production build. The OSV Go archive indexed 1,685 module names. Offline lookup returned zero matches for the UUID sample and 30 matching advisory IDs for golang.org/x/net v0.7.0. A temporary uuid@3 project produced a manifest and source diff targeting 8.3.2, with the original source left intact. The Linux container smoke check is configured in CI and awaits a push.
+
+## Hosted verification and expanded coverage
+Commit 1781aab passed [hosted CI including the Docker trial](https://github.com/prakharmsd/KAVACH/actions/runs/47648455832). The Linux runner installed the fixture baseline, upgraded lodash to 4.17.21, ran npm ls, and checked the resolved version. This verifies the dependency trial on the bundled fixture. Application test execution inside user-project trials remains future work.
