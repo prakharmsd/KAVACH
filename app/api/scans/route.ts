@@ -1,3 +1,4 @@
+import { offlineGo } from "@/core/go-offline";
 import { clearScanHistory, deleteStoredScan, listScanHistory, saveScanRecord } from "@/core/scan-history";
 import { LockfileInputError, MAX_LOCKFILE_BYTES, scanDependencyFileText } from "@/core/upload-scan";
 
@@ -82,7 +83,9 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const lockText = await readTextWithinLimit(request);
     const targetName = safeProjectName(request.headers.get("x-project-name"));
-    const report = await scanDependencyFileText(fileName, lockText, targetName);
+    const report = fileName === "go.sum" && request.headers.get("x-go-offline") === "true"
+      ? await offlineGo(lockText, targetName)
+      : await scanDependencyFileText(fileName, lockText, targetName);
     const record = await saveScanRecord(report, fileName);
     return Response.json(record, { status: 201 });
   } catch (error) {

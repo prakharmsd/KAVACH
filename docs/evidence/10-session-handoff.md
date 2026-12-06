@@ -45,3 +45,6 @@ Added exact-coordinate Go cache clarity and stale-data safeguards. Cache status 
 Cached-only findings are preserved for Go and npm but are marked incomplete when the live providers fail. Tests cover full and partial Go cache coverage, per-ecosystem cache status, automatic refresh when any cached entry grows stale, and npm cached findings.
 
 Validation: focused cache/Go/npm tests passed (16 tests), `npm run typecheck` passed, full suite passed (73 tests across 17 files) with a 15-second per-test timeout after one existing Git worktree test exceeded the default 5-second timeout, `npm run build` passed, and `git diff --check` passed. Changes are local and unpushed; ask the user before pushing.
+
+## Go archive, user-project trials and source proposals
+Separate CLI and dashboard offline Go mode uses a manually refreshed OSV Go archive. User-project npm previews and Docker dependency trials have their own CLI entry point. The first source recipe handles uuid deep default imports when upgrading to major 7 or 8. Docker was unavailable on the development machine. Container execution requires verification on a Docker host.

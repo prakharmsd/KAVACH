@@ -43,7 +43,7 @@ The scanner sends package names and versions from the selected dependency file t
 
 `npm run scan:cargo -- <project-directory>` reads only `Cargo.lock` v3/v4. It scans exact package versions sourced from the default crates.io registries. Path/workspace packages are omitted because they are not registry coordinates; Git and alternate-registry packages make the scan incomplete. KAVACH does not run Cargo, resolve dependencies, or execute project code. The dashboard supports the same lockfile upload.
 
-`npm run scan:go -- <project-directory>` reads only `go.sum` and queries OSV.dev with the module paths and versions listed there. Successful lookups populate the exact-version local cache; offline cached results require complete coverage and are still marked incomplete because cached data may be stale. KAVACH does not download a full Go advisory dump or match unseen versions offline. It never invokes Go or executes project code. Go's `go.sum` can retain versions that are no longer selected by the active module graph, so findings for those entries should be checked against the project's current Go dependency graph. Checksum values are parsed locally and are not sent to OSV. The dashboard supports the same file and shows the Go cache count and last update.
+`npm run scan:go -- <project-directory>` reads only `go.sum` and queries OSV.dev with the module paths and versions listed there. Successful lookups populate the exact-version local cache; offline cached results require complete coverage and are still marked incomplete because cached data may be stale. For previously unseen versions, use the separate offline archive mode documented below. It never invokes Go or executes project code. Go's `go.sum` can retain versions that are no longer selected by the active module graph, so findings for those entries should be checked against the project's current Go dependency graph. Checksum values are parsed locally and are not sent to OSV. The dashboard supports the same file and shows the Go cache count and last update.
 
 To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, enter a project label, and choose a supported dependency file. The local server validates npm lockfile versions, exact PyPI pins, Cargo.lock sources, or Go `go.sum` records, plus file size and package count, before querying advisory providers. The dependency file is not sent to providers; only package names and versions are. Scans are stored locally in `reports/scans/`, with the current report also available as `reports/audit-report.json`.
 
@@ -59,7 +59,7 @@ Dashboard uploads are limited to npm `package-lock.json` v2/v3, exact-pin PyPI `
 KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it can send those same coordinates to the npm Registry advisory service. It never sends the uploaded lockfile or project source. When both services are unavailable, a complete exact-coordinate local cache can support an offline report; the report names the cache source and age.
 
 ## Current boundaries and future scope
-Upgrade trials and characterization-test proposals are limited to KAVACH's bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. Broad automatic refactoring, arbitrary-project repair, ecosystems beyond npm/PyPI/crates.io/Go, and automatic pull requests remain future work.
+The dashboard upgrade trial and characterization-test proposals use the bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. The separate project trial CLI supports dependency installation checks and the UUID migration below. Additional migration rules, ecosystems and automatic pull requests remain future work.
 
 For a completed scan with findings, **Export PR draft** downloads a local Markdown description with affected package versions, advisory IDs, supplied fix versions, and a review checklist. It is a human-review starting point only: exporting it does not update dependencies, run project checks, create a branch, or publish a pull request. Clean and incomplete scans cannot produce this draft.
 
@@ -67,3 +67,16 @@ The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](
 
 ## Evidence
 The eight lifecycle artifacts are being built under `docs/evidence/`. Current validation and scope notes are in `01-understand.md` and `02-plan.md`.
+
+## Offline Go and local upgrade proposals
+
+Run `npm run db:go` with Python 3.9+ and internet access to download the [OSV Go ecosystem archive](https://google.github.io/osv.dev/data/). The updater builds a separate local module index and replaces it after the archive has been read successfully. Scan with `npm run scan:go -- --offline <directory>` or select the offline Go checkbox when uploading a go.sum. This mode checks previously unseen versions against explicit versions and semantic version ranges without sending package coordinates. Reports identify the archive timestamp. Missing, unsupported, or over-seven-day-old data yields an incomplete scan. Refresh the archive manually.
+
+For a single-package public-registry npm project, use the following commands from KAVACH:
+
+    npm run trial:project -- preview <project-directory> uuid 8.3.2
+    npm run trial:project -- run <project-directory> uuid 8.3.2 --allow-container
+
+Preview writes a proposed manifest and a unified diff under the printed reports/project-trials directory. For upgrades from uuid versions below 7 to majors 7 or 8, it also converts supported default imports such as `import makeId from "uuid/v4"` into named imports. Other migrations need manual review. Inspect proposal.diff and report.json before applying any changes.
+
+Run mode requires Docker with Linux containers, public registry access and the official Node 24 image. It passes the manifest and lockfile into an ephemeral non-root container, installs the baseline, installs the target with lifecycle scripts disabled, and checks the resulting dependency tree. The report includes command outcomes and a proposed lockfile on success. The trial checks dependency installation and resolution. Application behavior and the generated source changes still require the maintainer's own verification. Source files stay on the host.

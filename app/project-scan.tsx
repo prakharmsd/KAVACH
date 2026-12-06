@@ -58,6 +58,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
           "content-type": file.name === "package-lock.json" ? "application/json" : "text/plain",
           "x-project-name": projectName,
           "x-input-file": file.name,
+          "x-go-offline": String(file.name === "go.sum" && form.has("offlineGo")),
         },
         body: file,
       });
@@ -125,6 +126,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
           <span><strong>Select a dependency file</strong><small>npm lockfile v2/v3, exact PyPI pins, Cargo.lock v3/v4, or Go go.sum · up to 8 MiB</small></span>
           <input name="lockfile" type="file" accept=".json,.txt,.lock,.sum,application/json,text/plain" required />
         </label>
+        <label><input type="checkbox" name="offlineGo" /> Scan Go files offline using the OSV archive (install with npm run db:go)</label>
         <div className="project-scan-actions">
           <p>Your dependency file stays local. Only package names and versions go to OSV; npm also has a Registry fallback. Go go.sum may retain older versions that are no longer selected. Successful scans refresh the local cache automatically.</p>
           <div className="scan-button-group"><button className="secondary-button" type="button" onClick={refreshCache} disabled={busy}>{busy ? "Updating…" : "Update local database"}</button>
