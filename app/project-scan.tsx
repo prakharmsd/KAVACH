@@ -9,9 +9,16 @@ interface ScanResponse {
   id?: string;
   error?: string;
 }
-interface CacheResponse extends ScanResponse { entries?: number; updatedAt?: string | null; diagnostics?: string[]; report?: { status: string; dataSource?: string; providerErrors?: string[] } }
+interface CacheResponse extends ScanResponse {
+  entries?: number;
+  updatedAt?: string | null;
+  ecosystems?: Record<string, { entries: number; updatedAt: string | null }>;
+  diagnostics?: string[];
+  report?: { status: string; dataSource?: string; providerErrors?: string[] };
+}
+interface ProjectScanFormProps { goCacheStatus: { entries: number; updatedAt: string | null } }
 
-export function ProjectScanForm() {
+export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
@@ -89,7 +96,11 @@ export function ProjectScanForm() {
         setError([result.error ?? "Could not update the local advisory database.", detail].filter(Boolean).join(" "));
         return;
       }
-      setNotice(`Local database updated from ${result.report?.dataSource ?? "online advisory sources"}. ${result.entries ?? 0} package/version records available${result.updatedAt ? ` · ${new Date(result.updatedAt).toLocaleString()}` : ""}.`);
+      const refreshedStatus = file.name === "go.sum" ? result.ecosystems?.Go : undefined;
+      const recordSummary = refreshedStatus
+        ? `${refreshedStatus.entries} exact Go package/version records available${refreshedStatus.updatedAt ? ` · ${new Date(refreshedStatus.updatedAt).toLocaleString()}` : ""}`
+        : `${result.entries ?? 0} package/version records available${result.updatedAt ? ` · ${new Date(result.updatedAt).toLocaleString()}` : ""}`;
+      setNotice(`Local database updated from ${result.report?.dataSource ?? "online advisory sources"}. ${recordSummary}.`);
       router.refresh();
     } catch { setError("Could not reach the local KAVACH server."); }
     finally { setBusy(false); }
@@ -120,6 +131,12 @@ export function ProjectScanForm() {
             <button className="primary-button scan-submit" type="submit" disabled={busy}>{busy ? "Scanning…" : "Scan project"}<span aria-hidden="true">↗</span></button></div>
         </div>
       </form>
+      <div className="offline-cache-status" aria-label="Go offline cache status">
+        <div><strong>GO OFFLINE CACHE</strong><span>{goCacheStatus.entries} exact module/version results</span></div>
+        <p>{goCacheStatus.updatedAt
+          ? `Last Go cache update: ${new Date(goCacheStatus.updatedAt).toLocaleString()}. Dashboard visits check for refreshes at most once per day.`
+          : "No Go versions are cached yet. Upload a go.sum and use Update local database while online."} Cached results cover only exact module versions previously checked. If OSV is unreachable, KAVACH can show complete cached findings, but marks the scan incomplete because cached data may be stale.</p>
+      </div>
       {error && <p className="scan-feedback scan-error" role="alert">{error}</p>}
       {notice && <p className="scan-feedback scan-notice" role="status">{notice}</p>}
     </section>

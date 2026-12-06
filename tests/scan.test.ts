@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanNpmProject } from "../src/core/scan";
+import { cacheAdvisories } from "../src/core/advisory-cache";
 
 const temporaryDirectories: string[] = [];
 
@@ -51,6 +52,30 @@ describe("scanNpmProject", () => {
     expect(report.status).toBe("incomplete");
     expect(report.error).toBe("network timeout");
     expect(report.packagesScanned).toBe(1);
+  });
+
+  it("preserves exact cached npm findings but marks stale offline data incomplete", async () => {
+    const directory = await projectWithLock({
+      lockfileVersion: 3,
+      packages: { "": {}, "node_modules/demo": { version: "1.0.0" } },
+    });
+    const cacheFilePath = path.join(directory, ".kavach-test-cache", "advisory-cache.json");
+    await cacheAdvisories([{
+      package: { name: "demo", version: "1.0.0", path: "node_modules/demo" },
+      vulnerabilities: [{ id: "GHSA-cached", summary: "Cached finding" }],
+    }], "OSV.dev", cacheFilePath);
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+    const npmAuditFetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+
+    const report = await scan(directory, { fetcher, npmAuditFetcher });
+
+    expect(report).toMatchObject({
+      status: "incomplete",
+      packagesScanned: 1,
+      vulnerablePackages: 1,
+      findings: [{ vulnerabilities: [{ id: "GHSA-cached" }] }],
+    });
+    expect(report.providerErrors?.join(" ")).toContain("Cached results may be stale");
   });
 
   it("reports an explicit clean result only after a successful empty OSV response", async () => {

@@ -63,9 +63,11 @@ export async function POST(request: Request): Promise<Response> {
     if (report.status === "incomplete" || report.dataSource?.startsWith("Local advisory cache")) {
       const cache = await advisoryCacheStatus();
       const diagnostics = [...(report.providerErrors ?? [report.error ?? "Online advisory lookup failed."])];
-      diagnostics.push(cache.entries === 0
-        ? "The local advisory cache is empty. It needs one successful online refresh before it can support offline scans."
-        : `The local advisory cache has ${cache.entries} package/version records, but it does not cover every exact version in this lockfile.`);
+      const ecosystem = report.ecosystem ?? "npm";
+      const ecosystemCache = cache.ecosystems[ecosystem] ?? { entries: 0, updatedAt: null };
+      diagnostics.push(ecosystemCache.entries === 0
+        ? `The local ${ecosystem} exact-version cache is empty. It needs one successful online refresh before it can support offline scans.`
+        : `The local ${ecosystem} exact-version cache has ${ecosystemCache.entries} package/version records; it may not cover every coordinate in this file.`);
       return Response.json({ error: "Online refresh failed; the local database was not updated.", diagnostics, report, ...cache }, { status: 503 });
     }
     if (!report.cacheUpdatedAt) return Response.json({ error: "Online advisories were reachable, but KAVACH could not save the updated local cache." }, { status: 500 });

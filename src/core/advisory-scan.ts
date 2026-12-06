@@ -40,8 +40,9 @@ export async function scanWithAdvisoryFallback(
         const sources = cached.sources.join(", ") || "previous provider scan";
         const report = buildAuditReport(targetName, cached.packages, undefined,
           `Local advisory cache (from ${sources})`, cached.updatedAt);
+        report.status = "incomplete";
         report.providerErrors = [
-          `Online refresh failed; showing locally cached advisory data from ${cached.updatedAt}.`,
+          `Online refresh failed; showing exact-version cached advisory data from ${cached.updatedAt}. Cached results may be stale, so this scan remains incomplete.`,
           `OSV.dev failed: ${osvMessage}`,
           fallbackNote,
         ];
@@ -69,7 +70,8 @@ export async function scanWithAdvisoryFallback(
         const report = buildAuditReport(
           targetName, cached.packages, undefined, `Local advisory cache (from ${sources})`, cached.updatedAt,
         );
-        report.providerErrors = [`Online refresh failed; showing locally cached advisory data from ${cached.updatedAt}.`,
+        report.status = "incomplete";
+        report.providerErrors = [`Online refresh failed; showing exact-version cached advisory data from ${cached.updatedAt}. Cached results may be stale, so this scan remains incomplete.`,
           `OSV.dev failed: ${osvMessage}`, `npm Registry fallback failed: ${npmMessage}`];
         return report;
       }

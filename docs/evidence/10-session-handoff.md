@@ -1,11 +1,11 @@
-# KAVACH session handoff — 2026-12-05
+# KAVACH session handoff — 2026-12-06
 
 ## Saved project state
 - Public repository: https://github.com/prakharmsd/KAVACH
 - Active branch: `codex/kavach-mvp`
-- Latest pushed feature commit: `b810da0` (`Reject downgrade targets in fixture trials`)
-- Hosted CI passed for `b810da0`: [run 47541984248](https://github.com/prakharmsd/KAVACH/actions/runs/47541984248).
-- Uncommitted local future-scope work adds read-only Go `go.sum` scanning in the CLI and dashboard. Local validation is 68 tests across 17 files, typecheck, build, and CLI help passing. No live Go advisory scan was run; this work has not been pushed.
+- Latest pushed feature commit: `1f3b8dd` (`Add read-only Go module scanning`)
+- Hosted CI passed for `1f3b8dd`: [run 47544081656](https://github.com/prakharmsd/KAVACH/actions/runs/47544081656).
+- Current uncommitted local work clarifies exact-version offline Go cache behavior, reports cache counts/timestamps by ecosystem, and ensures cached-only reports remain incomplete. It has not been pushed; the user must approve any push.
 - Personal reports and advisory cache are ignored by Git.
 
 ## Implemented and validated
@@ -37,5 +37,11 @@ Draft-only characterization-test proposals are implemented for the controlled de
 - The Git worktree used for the fixture trial is not an OS sandbox.
 - Keep local scan reports, cache contents, target repository paths, and credentials out of Git and demo recordings.
 
-## Current local work — 2026-12-05
-Go ecosystem scanning is the active future-scope addition. It parses `go.sum` locally and reads no Go source, invokes no Go toolchain, and sends module names and versions only to OSV.dev. Reports disclose that retained versions may be present. Validation: 68 tests across 17 files, typecheck, production build, and Go CLI help pass; no live Go advisory scan was run. The work is local and unpushed; ask the user before pushing.
+## Current local work — 2026-12-06
+The live Go scanner was checked from the user's PowerShell session using a sample `go.sum`: OSV.dev returned an empty advisory result for `github.com/google/uuid@v1.6.0`; KAVACH reported `clean`, one package scanned, and zero vulnerable packages. This verifies one exact sample coordinate only, not a real user project.
+
+Added exact-coordinate Go cache clarity and stale-data safeguards. Cache status is grouped by ecosystem; the dashboard shows Go exact module/version coverage and last update; manual Go refresh confirmation reports Go-only counts. The exact cache is populated by successful queries, not a full Go advisory database. If online lookup fails, complete cached findings remain visible but scan status is `incomplete`; partial cache coverage is also incomplete. Automatic refresh checks stale coordinates when any entry is over 24 hours old, throttled to one attempt daily, and the dashboard refreshes its visible cache status afterward.
+
+Cached-only findings are preserved for Go and npm but are marked incomplete when the live providers fail. Tests cover full and partial Go cache coverage, per-ecosystem cache status, automatic refresh when any cached entry grows stale, and npm cached findings.
+
+Validation: focused cache/Go/npm tests passed (16 tests), `npm run typecheck` passed, full suite passed (73 tests across 17 files) with a 15-second per-test timeout after one existing Git worktree test exceeded the default 5-second timeout, `npm run build` passed, and `git diff --check` passed. Changes are local and unpushed; ask the user before pushing.

@@ -5,6 +5,7 @@ import { ScanHistoryControls } from "./scan-history-controls";
 import { ReportViewToggle } from "./report-view-toggle";
 import { CacheAutoRefresh } from "./cache-auto-refresh";
 import { MakerProfile } from "./maker-profile";
+import { advisoryCacheStatus } from "@/core/advisory-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,11 @@ interface DashboardPageProps {
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const params = await searchParams;
   const scanId = typeof params.scan === "string" ? params.scan : undefined;
-  const [latestReport, trial, history] = await Promise.all([
+  const [latestReport, trial, history, cacheStatus] = await Promise.all([
     loadLatestReport(),
     loadLatestTrialReport(),
     listScanHistory(),
+    advisoryCacheStatus(),
   ]);
   const selectedScan = scanId ? await loadStoredScan(scanId) : null;
   const report = scanId ? selectedScan?.report ?? null : latestReport;
@@ -51,7 +53,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <div className="hero-copy">
           <p className="eyebrow"><span className="eyebrow-line" /> SECURITY UPGRADE WORKSPACE</p>
           <h1>Know what changes<br /><span>before you upgrade.</span></h1>
-          <p className="hero-subtitle">A project-specific view of npm, PyPI, and Rust crate vulnerabilities, proposed fixes, and the evidence behind each decision.</p>
+          <p className="hero-subtitle">A project-specific view of npm, PyPI, Rust crate, and Go module vulnerabilities, proposed fixes, and the evidence behind each decision.</p>
           <div className="hero-actions">
             <a className="primary-button" href="#findings">Review findings <span aria-hidden="true">↗</span></a>
             <span className="hero-note">Read-only scan · Human-reviewed changes</span>
@@ -72,7 +74,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <div className={`status-chip status-${status}`}><span className="status-dot" />{report ? statusLabel(report.status) : "Waiting for first scan"}</div>
       </section>
 
-      <ProjectScanForm />
+      <ProjectScanForm goCacheStatus={cacheStatus.ecosystems.Go ?? { entries: 0, updatedAt: null }} />
 
       {scanId && !selectedScan && <div className="notice notice-error"><strong>Saved scan not found</strong><span>It may have been deleted from local scan history.</span></div>}
 

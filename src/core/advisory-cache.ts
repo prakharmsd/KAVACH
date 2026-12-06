@@ -13,6 +13,12 @@ interface CacheEntry {
 }
 interface CacheFile { schemaVersion: 1; entries: Record<string, CacheEntry>; lastAutoAttemptAt?: string; lastAutoError?: string }
 export interface CacheLookup { packages: PackageVulnerabilities[]; updatedAt: string; sources: string[] }
+export interface EcosystemCacheStatus { entries: number; updatedAt: string | null }
+export interface AdvisoryCacheStatus {
+  entries: number;
+  updatedAt: string | null;
+  ecosystems: Record<string, EcosystemCacheStatus>;
+}
 
 function defaultCachePath(): string { return path.join(process.cwd(), "reports", "advisory-cache.json"); }
 let cacheWriteQueue: Promise<void> = Promise.resolve();
@@ -74,10 +80,22 @@ export async function lookupCachedAdvisories(
   };
 }
 
-export async function advisoryCacheStatus(filePath = defaultCachePath()): Promise<{ entries: number; updatedAt: string | null }> {
+export async function advisoryCacheStatus(filePath = defaultCachePath()): Promise<AdvisoryCacheStatus> {
   const cache = await readCache(filePath);
   const entries = Object.values(cache.entries);
-  return { entries: entries.length, updatedAt: entries.map((entry) => entry.updatedAt).sort().at(-1) ?? null };
+  const ecosystems: Record<string, EcosystemCacheStatus> = {};
+  for (const entry of entries) {
+    const ecosystem = entry.package.ecosystem ?? "npm";
+    const status = ecosystems[ecosystem] ?? { entries: 0, updatedAt: null };
+    status.entries += 1;
+    if (!status.updatedAt || entry.updatedAt > status.updatedAt) status.updatedAt = entry.updatedAt;
+    ecosystems[ecosystem] = status;
+  }
+  return {
+    entries: entries.length,
+    updatedAt: entries.map((entry) => entry.updatedAt).sort().at(-1) ?? null,
+    ecosystems,
+  };
 }
 
 export async function cachedPackageCoordinates(filePath = defaultCachePath()): Promise<NpmLockedPackage[]> {
@@ -89,10 +107,10 @@ export async function shouldAutoRefreshCache(filePath = defaultCachePath(), now 
   const cache = await readCache(filePath);
   const entries = Object.values(cache.entries);
   if (entries.length === 0) return false;
-  const lastUpdate = Math.max(...entries.map((entry) => Date.parse(entry.updatedAt) || 0));
+  const oldestUpdate = Math.min(...entries.map((entry) => Date.parse(entry.updatedAt) || 0));
   const lastAttempt = Date.parse(cache.lastAutoAttemptAt ?? "") || 0;
   const interval = 24 * 60 * 60 * 1000;
-  return now - lastUpdate >= interval && now - lastAttempt >= interval;
+  return now - oldestUpdate >= interval && now - lastAttempt >= interval;
 }
 
 export async function recordAutoRefreshAttempt(error?: string, filePath = defaultCachePath()): Promise<void> {

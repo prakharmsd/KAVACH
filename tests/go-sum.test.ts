@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GoSumInputError, parseGoSum } from "../src/core/go-sum";
 import { scanDependencyFileText } from "../src/core/upload-scan";
 import { scanGoSumProject, scanGoSumText } from "../src/core/go-scan";
+import { cacheAdvisories } from "../src/core/advisory-cache";
 
 const HASH = "h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 const temporaryDirectories: string[] = [];
@@ -74,6 +75,44 @@ describe("read-only Go go.sum scanning", () => {
     expect(report).toMatchObject({ status: "incomplete", ecosystem: "Go", packagesScanned: 1 });
     expect(report.providerErrors?.join(" ").toLowerCase()).toContain("no non-osv advisory fallback");
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses exact cached Go results offline but keeps the scan explicitly incomplete", async () => {
+    const cacheFilePath = await tempPath();
+    const text = `github.com/google/uuid v1.6.0 ${HASH}`;
+    const [pkg] = parseGoSum(text);
+    const updatedAt = await cacheAdvisories([{ package: pkg, vulnerabilities: [{ id: "GO-2025-0001" }] }], "OSV.dev", cacheFilePath);
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+
+    const report = await scanGoSumText(text, "go-service", { fetcher, cacheFilePath });
+
+    expect(report).toMatchObject({
+      status: "incomplete",
+      packagesScanned: 1,
+      vulnerablePackages: 1,
+      dataSource: expect.stringContaining("Local advisory cache"),
+      cacheUpdatedAt: updatedAt,
+      findings: [{ vulnerabilities: [{ id: "GO-2025-0001" }] }],
+    });
+    expect(report.providerErrors?.join(" ")).toContain("Online refresh failed");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not use a partial Go cache to produce a clean result", async () => {
+    const cacheFilePath = await tempPath();
+    const text = [
+      `github.com/google/uuid v1.6.0 ${HASH}`,
+      `github.com/stretchr/testify v1.9.0 ${HASH}`,
+    ].join("\n");
+    const [pkg] = parseGoSum(text);
+    await cacheAdvisories([{ package: pkg, vulnerabilities: [] }], "OSV.dev", cacheFilePath);
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error("offline"));
+
+    const report = await scanGoSumText(text, "go-service", { fetcher, cacheFilePath });
+
+    expect(report).toMatchObject({ status: "incomplete", packagesScanned: 2, vulnerablePackages: 0 });
+    expect(report.dataSource).not.toContain("Local advisory cache");
+    expect(report.providerErrors?.join(" ")).toContain("No non-OSV advisory fallback is configured for Go");
   });
 
   it("reads a project go.sum without running Go commands or source files", async () => {
