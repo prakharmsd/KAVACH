@@ -21,6 +21,7 @@ it("detects and runs a typecheck-only project script after disconnecting network
   const docker = vi.fn<(args: string[], input?: string, label?: string) => string>(() => "");
   testPhase(docker, "upgrade", "sample", "{}", "{}", { "index.ts": "export {}" }, "typecheck");
   const calls = docker.mock.calls;
+  expect(calls[0][0]).toContain("/tmp:rw,exec,nosuid,nodev,size=768m");
   const check = calls.findIndex(([, ,label]) => label === "upgrade npm run typecheck");
   expect(check).toBeGreaterThan(calls.findIndex(([args]) => args[0] === "network"));
   expect(calls[check][0]).toEqual(["exec", "-i", "sample", "npm", "--ignore-scripts", "run", "typecheck"]);
