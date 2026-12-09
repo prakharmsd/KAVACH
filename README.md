@@ -65,6 +65,8 @@ For a completed scan with findings, **Export PR draft** downloads a local Markdo
 
 The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](docs/evidence/09-demo.md). Lifecycle and validation evidence is in [`docs/evidence/`](docs/evidence/).
 
+Run `npm run demo:regression` to reproduce a caught regression. The bundled test lists project labels on Lodash 3.10.1 and fails after the same fixture upgrades to 4.17.21 because the new version removed `_.pluck`. KAVACH installs both versions in a disposable copy with lifecycle hooks disabled. Refresh the dashboard and open **Regression demo** to see the commands and recorded result. The demo command succeeds when it reproduces the expected failure.
+
 ## Evidence
 The eight lifecycle artifacts are being built under `docs/evidence/`. Current validation and scope notes are in `01-understand.md` and `02-plan.md`.
 

@@ -6,6 +6,7 @@ import { ScanHistoryControls } from "./scan-history-controls";
 import { ReportViewToggle } from "./report-view-toggle";
 import { CacheAutoRefresh } from "./cache-auto-refresh";
 import { MakerProfile } from "./maker-profile";
+import { RegressionDemo } from "./regression-demo";
 import { advisoryCacheStatus } from "@/core/advisory-cache";
 
 export const dynamic = "force-dynamic";
@@ -149,6 +150,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </div>}
             <div className="trial-footer"><span className="shield-mini">✓</span><span>Proposed worktree only · human review required</span></div>
           </article>
+
+          <RegressionDemo />
 
           <article className="panel proof-panel">
             <p className="section-kicker">THE KAVACH STANDARD</p>

@@ -30,5 +30,7 @@ jobs:
         run: npm ci --prefix fixtures/vulnerable-demo-app --ignore-scripts
       - name: Test controlled fixture
         run: npm test --prefix fixtures/vulnerable-demo-app
+      - name: Verify the bundled regression demo
+        run: npm run demo:regression
       - name: Check opt-in Docker dependency trial on the bundled fixture
         run: npm run trial:project -- run fixtures/vulnerable-demo-app lodash 4.17.21 --allow-container --run-project-tests

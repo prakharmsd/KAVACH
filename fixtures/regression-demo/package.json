@@ -1,0 +1,12 @@
+{
+  "name": "kavach-regression-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A controlled fixture for a dependency compatibility regression.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "lodash": "3.10.1"
+  }
+}
