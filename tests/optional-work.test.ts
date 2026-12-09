@@ -15,6 +15,14 @@ it("disconnects networking before delivering source or running tests", () => {
   expect(calls.findIndex(([,input]) => input?.includes("sample source"))).toBeGreaterThan(disconnect);
   expect(calls.at(-1)?.[0]).toEqual(["rm","-f","sample"]);
 });
+it("runs the opted-in build with lifecycle hooks disabled after disconnecting networking", () => {
+  const docker = vi.fn<(args: string[], input?: string, label?: string) => string>(() => "");
+  testPhase(docker, "baseline", "sample", "{}", "{}", {"index.html":"<!doctype html>"}, "build");
+  const calls = docker.mock.calls;
+  const build = calls.findIndex(([, ,label]) => label === "baseline npm run build");
+  expect(build).toBeGreaterThan(calls.findIndex(([args]) => args[0] === "network"));
+  expect(calls[build][0]).toEqual(["exec","-i","sample","npm","--ignore-scripts","run","build"]);
+});
 it("requires the exact reviewed digest before publishing", async () => {
   const api = vi.fn();
   await expect(publishReviewed(api, {repo:"a/b",base:"main",commit:"abc",tree:"def",files:[],summary:"x"}, "wrong")).rejects.toThrow(/review/i);

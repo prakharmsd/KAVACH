@@ -45,7 +45,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <nav className="top-nav" aria-label="Main navigation">
           <a className="nav-active" href="#overview">Overview</a>
           <a href="#findings">Findings</a>
-          <a href="#upgrade-trial">Upgrade trial</a>
+          <a href={selectedScan ? "#project-upgrade" : "#upgrade-trial"}>Upgrade trial</a>
         </nav>
         <div className="local-pill"><span className="live-dot" /> LOCAL AUDIT</div>
       </header>
@@ -77,7 +77,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
       <ProjectScanForm goCacheStatus={cacheStatus.ecosystems.Go ?? { entries: 0, updatedAt: null }} />
 
-      <CompatibilityPanel />
+      {(!scanId || selectedScan) && <CompatibilityPanel fixture={trial} scan={selectedScan ? {
+        id: selectedScan.id, verifiedInput: Boolean(selectedScan.lockDigest), fileName: selectedScan.fileName, project: selectedScan.report.target.name, ecosystem: selectedScan.report.ecosystem,
+        digest: selectedScan.lockDigest, direct: selectedScan.directPackages, findings: selectedScan.report.findings,
+      } : undefined} />}
 
       {scanId && !selectedScan && <div className="notice notice-error"><strong>Saved scan not found</strong><span>It may have been deleted from local scan history.</span></div>}
 
@@ -108,7 +111,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <div className="metric-rail rail-amber"><span style={{ width: report ? `${Math.min(100, report.vulnerablePackages * 16)}%` : "8%" }} /></div>
         </article>
         <article className="metric-card">
-          <div className="metric-label">UPGRADE TRIAL <span>03</span></div>
+          <div className="metric-label">DEMO FIXTURE TRIAL <span>03</span></div>
           <div className="metric-value metric-text">{trial?.status ?? "Not run"}</div>
           <div className="metric-foot">{trial ? `${trial.package.from} → ${trial.package.to}` : "No trial has been run"}</div>
           <div className="metric-rail rail-blue"><span style={{ width: trial ? "100%" : "8%" }} /></div>

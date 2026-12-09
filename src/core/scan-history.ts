@@ -10,6 +10,8 @@ export interface StoredScanRecord {
   id: string;
   fileName: string;
   report: AuditReport;
+  lockDigest?: string;
+  directPackages?: string[];
 }
 
 export interface ScanHistoryEntry {
@@ -45,11 +47,15 @@ export async function saveScanRecord(
   report: AuditReport,
   fileName: string,
   reportsDirectory = defaultReportsDirectory(),
+  lockDigest?: string,
+  directPackages?: string[],
 ): Promise<StoredScanRecord> {
   const record: StoredScanRecord = {
     id: randomUUID(),
     fileName: path.basename(fileName) || "package-lock.json",
     report,
+    lockDigest,
+    directPackages,
   };
   const historyDirectory = path.join(reportsDirectory, "scans");
   await mkdir(historyDirectory, { recursive: true });
@@ -116,6 +122,13 @@ export async function deleteStoredScan(id: string, reportsDirectory = defaultRep
   const stored = await loadStoredScan(id, reportsDirectory);
   try {
     await unlink(scanPath);
+    await unlink(path.join(reportsDirectory, "scans", id + ".local.json")).catch(() => undefined);
+    await unlink(path.join(reportsDirectory, "scans", id + ".ci.json")).catch(() => undefined);
+    await unlink(path.join(reportsDirectory, "scans", id + ".trial")).catch(() => undefined);
+    const scanDirectory = path.dirname(scanPath);
+    const files = await readdir(scanDirectory).catch(() => []);
+    await Promise.all(files.filter(file => file.startsWith(id + ".") && file.endsWith(".advisories.json"))
+      .map(file => unlink(path.join(scanDirectory, file)).catch(() => undefined)));
     if (stored) {
       const latestPath = path.join(reportsDirectory, "audit-report.json");
       try {

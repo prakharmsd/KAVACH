@@ -1,4 +1,5 @@
 import { offlineGo } from "@/core/go-offline";
+import { createHash } from "node:crypto";
 import { clearScanHistory, deleteStoredScan, listScanHistory, saveScanRecord } from "@/core/scan-history";
 import { LockfileInputError, MAX_LOCKFILE_BYTES, scanDependencyFileText } from "@/core/upload-scan";
 
@@ -86,7 +87,10 @@ export async function POST(request: Request): Promise<Response> {
     const report = fileName === "go.sum" && request.headers.get("x-go-offline") === "true"
       ? await offlineGo(lockText, targetName)
       : await scanDependencyFileText(fileName, lockText, targetName);
-    const record = await saveScanRecord(report, fileName);
+    const digest = fileName === "package-lock.json" ? createHash("sha256").update(lockText).digest("hex") : undefined;
+    const root = digest ? JSON.parse(lockText)?.packages?.[""] : undefined;
+    const direct = root ? [...new Set([...Object.keys(root.dependencies ?? {}), ...Object.keys(root.devDependencies ?? {})])] : undefined;
+    const record = await saveScanRecord(report, fileName, undefined, digest, direct);
     return Response.json(record, { status: 201 });
   } catch (error) {
     const status = error instanceof LockfileInputError

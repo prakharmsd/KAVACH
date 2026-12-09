@@ -1,9 +1,13 @@
 import { readdir, readFile, lstat } from "node:fs/promises";
 import path from "node:path";
+import type { CheckScript } from "./project-check.ts";
 
 type Docker = (args: string[], input?: string, label?: string) => string;
-export async function collectTestFiles(root: string) {
-  const files: Record<string,string> = Object.create(null);
+type Snapshot = Record<string, string | { base64: string }>;
+const buildAssets = /\.(?:html|css|scss|sass|less|svg|png|jpe?g|gif|webp|ico|avif|woff2?|ttf|otf)$/i;
+
+export async function collectTestFiles(root: string, script: CheckScript = "test") {
+  const files: Snapshot = Object.create(null);
   let entries = 0, bytes = 0;
   async function walk(dir: string) {
     for (const item of await readdir(dir, { withFileTypes:true })) {
@@ -11,13 +15,14 @@ export async function collectTestFiles(root: string) {
       if (item.name.startsWith(".") || ["node_modules","reports","dist","coverage","build"].includes(item.name)) continue;
       const file = path.join(dir,item.name);
       if (item.isDirectory()) await walk(file);
-      if (!item.isFile() || !/\.(?:[cm]?[jt]sx?|json)$/.test(item.name)) continue;
+      const asset = script === "build" && buildAssets.test(item.name);
+      if (!item.isFile() || (!asset && !/\.(?:[cm]?[jt]sx?|json)$/.test(item.name))) continue;
       const rel = path.relative(root,file).split(path.sep).join("/");
       if (["package-lock.json","package.json"].includes(rel)) continue;
       const { size } = await lstat(file);
       bytes += size;
       if (size > 1024*1024 || bytes > 24*1024*1024) throw new Error("Test snapshot size limit exceeded");
-      files[rel] = await readFile(file,"utf8");
+      files[rel] = asset ? { base64: await readFile(file, "base64") } : await readFile(file, "utf8");
     }
   }
   await walk(root);
@@ -26,11 +31,11 @@ export async function collectTestFiles(root: string) {
 
 const unpack = `const fs=require("node:fs"),path=require("node:path");
 for(const [file,body] of Object.entries(JSON.parse(fs.readFileSync(0,"utf8")))){
- fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);
+ fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof body==="string"?body:Buffer.from(body.base64,"base64"));
 }`;
 
 // Each phase has a fresh filesystem. Project sources enter only after disconnection.
-export function testPhase(docker: Docker, phase: string, id: string, manifest: string, lock: string, files: Record<string,string>) {
+export function testPhase(docker: Docker, phase: string, id: string, manifest: string, lock: string, files: Snapshot, script: CheckScript = "test") {
   try {
     docker(["run","--detach","--name",id,"--network","bridge","--read-only","--user","1000:1000","--cap-drop=ALL","--security-opt=no-new-privileges","--pids-limit=128","--memory=1g","--cpus=1","--tmpfs","/tmp:rw,nosuid,nodev,size=768m","-w","/tmp","-e","HOME=/tmp","node:24-bookworm-slim","sleep","600"]);
     const exec = ["exec","-i",id];
@@ -38,6 +43,7 @@ export function testPhase(docker: Docker, phase: string, id: string, manifest: s
     docker([...exec,"npm","ci","--ignore-scripts","--no-audit","--no-fund"], undefined, phase + " dependency install");
     docker(["network","disconnect","bridge",id]);
     docker([...exec,"node","-e",unpack], JSON.stringify(files));
-    docker([...exec,"npm","--ignore-scripts","test"], undefined, phase + " npm test");
+    const command = script === "build" ? ["run", "build"] : ["test"];
+    docker([...exec,"npm","--ignore-scripts", ...command], undefined, phase + " npm " + command.join(" "));
   } finally { docker(["rm","-f",id]); }
 }

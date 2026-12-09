@@ -1,0 +1,81 @@
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import type { CiRun } from "./ci-upgrade.ts";
+import { readCiStatus } from "./ci-upgrade-store.ts";
+import { readProjectFile } from "./project-check.ts";
+import { MAX_LOCKFILE_BYTES, scanNpmLockText } from "./upload-scan.ts";
+import { compareUpgradeAdvisories, verifiedLockfile, type AdvisoryComparison, type LockfileEvidence } from "./upgrade-advisories.ts";
+
+const exec = promisify(execFile);
+const checking = new Map<string, Promise<CiAdvisoryEvidence>>();
+
+export type CiAdvisoryEvidence = AdvisoryComparison & {
+  runId: number;
+  attempt: number;
+  commit: string;
+  from?: string;
+  to?: string;
+};
+
+async function installedLockfile(run: CiRun, expected: LockfileEvidence) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-ci-lock-"));
+  try {
+    try {
+      await exec("gh", ["run", "download", String(run.id), "--repo", run.repo,
+        "--name", `kavach-lockfile-${expected.phase}-${expected.attempt}`, "--dir", directory],
+      { timeout: 25_000, maxBuffer: 1024 * 1024, windowsHide: true });
+    } catch {
+      throw new Error("This run's lockfile artifact is unavailable. Use a fresh run of the updated KAVACH workflow, or check artifact access.");
+    }
+    const metadata = JSON.parse(await readProjectFile(path.join(directory, "evidence.json"), 4096)) as Record<string, unknown>;
+    const text = await readProjectFile(path.join(directory, "package-lock.json"), MAX_LOCKFILE_BYTES);
+    return { text, version: verifiedLockfile(metadata, text, expected) };
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+export async function checkCiAdvisories(scanId: string, target: string, digest: string, run: CiRun, attempt: number, refresh: boolean) {
+  const key = scanId + ":" + run.id + ":" + attempt;
+  const active = checking.get(key);
+  if (active) return active;
+  const operation = (async (): Promise<CiAdvisoryEvidence> => {
+    if (!/^[a-f0-9-]{36}$/.test(scanId) || !Number.isSafeInteger(attempt) || attempt < 1) throw new Error("Invalid trial reference.");
+    const status = await readCiStatus(run);
+    if (status.status !== "completed" || status.runAttempt !== attempt || !/^[a-f\d]{40}$/.test(status.commit ?? "")) {
+      throw new Error("Wait for the selected GitHub Actions attempt to finish or refresh the trial.");
+    }
+    const commit = status.commit!;
+    const file = path.resolve("reports", "scans", `${scanId}.${run.id}.${attempt}.advisories.json`);
+    if (!refresh) {
+      const saved: CiAdvisoryEvidence | null = await readFile(file, "utf8").then(contents => JSON.parse(contents)).catch(() => null);
+      if (saved?.status === "complete" && saved.runId === run.id && saved.attempt === attempt && saved.commit === commit) return saved;
+    }
+    const binding = { runId: String(run.id), attempt: String(attempt), commit, baselineDigest: digest, name: run.name };
+    const locks = await Promise.allSettled([
+      installedLockfile(run, { ...binding, phase: "baseline" }),
+      installedLockfile(run, { ...binding, phase: "upgrade", version: run.to }),
+    ]);
+    const [before, after] = locks;
+    if (before.status === "rejected") throw before.reason;
+    if (after.status === "rejected") throw after.reason;
+    const baseline = await scanNpmLockText(before.value.text.replace(/^\uFEFF/, ""), target);
+    const upgraded = await scanNpmLockText(after.value.text.replace(/^\uFEFF/, ""), target);
+    const evidence = { ...compareUpgradeAdvisories(baseline, upgraded), runId: run.id, attempt, commit,
+      from: before.value.version, to: after.value.version };
+    const temporary = file + "." + randomUUID();
+    try {
+      await writeFile(temporary, JSON.stringify(evidence), { flag: "wx" });
+      await rename(temporary, file);
+    } finally {
+      await unlink(temporary).catch(() => undefined);
+    }
+    return evidence;
+  })();
+  checking.set(key, operation);
+  try { return await operation; } finally { checking.delete(key); }
+}

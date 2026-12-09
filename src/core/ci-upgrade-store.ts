@@ -1,0 +1,89 @@
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { promisify } from "node:util";
+import { ciChecks, ciProgress, githubCliError, type CiProjectSettings, type CiRun, type CiRunRecord, type CiStatus } from "./ci-upgrade.ts";
+import { loadStoredScan } from "./scan-history.ts";
+
+const exec = promisify(execFile);
+const running = new Set<string>();
+
+async function gh<T>(endpoint: string, args: string[] = []): Promise<T> {
+  try {
+    const { stdout } = await exec("gh", ["api", "--hostname", "github.com", "-H", "X-GitHub-Api-Version: 2026-03-10", endpoint, ...args],
+      { timeout: 20_000, maxBuffer: 1024 * 1024, windowsHide: true });
+    return JSON.parse(stdout) as T;
+  } catch (error) {
+    throw new Error(githubCliError(error, args.includes("POST")));
+  }
+}
+
+function recordPath(scanId: string) {
+  if (!/^[a-f0-9-]{36}$/.test(scanId)) throw new Error("Invalid scan ID");
+  return path.resolve("reports", "scans", scanId + ".ci.json");
+}
+
+export async function loadCiRun(scanId: string): Promise<CiRunRecord | null> {
+  try {
+    const file = recordPath(scanId);
+    const [contents, metadata] = await Promise.all([readFile(file, "utf8"), stat(file)]);
+    const stored = JSON.parse(contents) as CiRun & Partial<CiRunRecord>;
+    return { ...stored, recordedAt: stored.recordedAt ?? metadata.mtimeMs, previous: stored.previous ?? [] };
+  }
+  catch { return null; }
+}
+
+export async function loadCiProjectSettings(digest: string, excluding: string): Promise<CiProjectSettings | null> {
+  const directory = path.resolve("reports", "scans");
+  const files = await readdir(directory).catch(() => []);
+  const records = await Promise.all(files.filter(file => /^[a-f0-9-]{36}\.ci\.json$/.test(file)).map(async file => {
+    const id = file.slice(0, -8);
+    if (id === excluding) return null;
+    const scan = await loadStoredScan(id);
+    return scan?.lockDigest === digest ? loadCiRun(id) : null;
+  }));
+  const latest = records.filter(record => record !== null).sort((left, right) => right.recordedAt - left.recordedAt)[0];
+  if (!latest) return null;
+  const { repo, ref, project, page, ready, click, expected } = latest;
+  return { repo, ref, project, page, ready, click, expected };
+}
+
+export async function dispatchCiRun(scanId: string, digest: string, input: Omit<CiRun, "id">): Promise<CiRunRecord> {
+  if (running.has(scanId)) throw new Error("A workflow dispatch is already in progress for this scan.");
+  running.add(scanId);
+  const target = recordPath(scanId);
+  const temporary = target + "." + randomUUID();
+  try {
+    const { repo, ref, ...fields } = input;
+    const response = await gh<{ workflow_run_id: number }>(`repos/${repo}/actions/workflows/kavach-frontend.yml/dispatches`, [
+      "--method", "POST", "-f", `ref=${ref}`, "-F", "return_run_details=true",
+      ...Object.entries({ ...fields, digest }).flatMap(([key, value]) => ["-f", `inputs[${key}]=${value}`]),
+    ]);
+    if (!Number.isSafeInteger(response.workflow_run_id) || response.workflow_run_id < 1) throw new Error("GitHub did not return a workflow run ID. Check Actions before retrying.");
+    const prior = await loadCiRun(scanId);
+    const previous: CiRunRecord["previous"] = [];
+    if (prior) {
+      const { previous: earlier, ...recent } = prior;
+      previous.push(recent, ...earlier);
+    }
+    const record = { ...input, id: response.workflow_run_id, recordedAt: Date.now(), previous };
+    await writeFile(temporary, JSON.stringify(record), { flag: "wx" });
+    await rename(temporary, target);
+    return record;
+  } finally {
+    running.delete(scanId);
+    await unlink(temporary).catch(() => undefined);
+  }
+}
+
+export async function readCiStatus(run: CiRun): Promise<CiStatus> {
+  const endpoint = `repos/${run.repo}/actions/runs/${run.id}`;
+  const [workflow, result] = await Promise.all([
+    gh<Pick<CiStatus, "status" | "conclusion"> & { run_attempt: number; head_sha: string; created_at: string; updated_at: string }>(endpoint),
+    gh<{ jobs: Parameters<typeof ciProgress>[0] }>(endpoint + "/jobs"),
+  ]);
+  return { status: workflow.status, conclusion: workflow.conclusion, runAttempt: workflow.run_attempt,
+    commit: workflow.head_sha, createdAt: workflow.created_at, completedAt: workflow.status === "completed" ? workflow.updated_at : undefined,
+    checks: ciChecks(result.jobs), jobs: ciProgress(result.jobs) };
+}

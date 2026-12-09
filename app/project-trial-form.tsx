@@ -1,0 +1,84 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import type { UpgradeChoice } from "@/core/upgrade-suggestions";
+import type { CheckScript } from "@/core/project-check";
+import { useRouter } from "next/navigation";
+
+export function ProjectTrialForm({ scanId, digest, choices, confirmed }: { scanId: string; digest?: string; choices: UpgradeChoice[]; confirmed: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [name, setName] = useState(choices[0]?.name ?? "");
+  const [version, setVersion] = useState(choices[0]?.to ?? "");
+  const [folder, setFolder] = useState("");
+  const [approved, setApproved] = useState(false);
+  const [script, setScript] = useState<CheckScript>("test");
+  const [inspection, setInspection] = useState<{ folder: string; checks: CheckScript[]; error?: string }>();
+  const pathKey = "kavach:trial-folder:" + (digest ?? scanId);
+  useEffect(() => {
+    try { setFolder(sessionStorage.getItem(pathKey) ?? ""); } catch { /* Storage is optional. */ }
+  }, [pathKey]);
+  const folderPath = folder.trim().replace(/^"([^"]+)"$/, "$1");
+  useEffect(() => {
+    if (!folderPath) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/project-trials", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "inspect", scanId, folder: folderPath }), signal: controller.signal,
+        });
+        const result = await response.json() as { checks?: CheckScript[]; error?: string };
+        if (controller.signal.aborted) return;
+        const checks = response.ok ? result.checks ?? [] : [];
+        setInspection({ folder: folderPath, checks, error: result.error });
+        setScript(current => checks.includes(current) ? current : checks[0] ?? "test");
+      } catch {
+        if (!controller.signal.aborted) setInspection({ folder: folderPath, checks: [], error: "Could not inspect the project folder." });
+      }
+    }, 350);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [folderPath, scanId]);
+  const verified = inspection?.folder === folderPath ? inspection : undefined;
+  const canRun = verified?.checks.includes(script) ?? false;
+  const selected = choices.find(choice => choice.name === name);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    if (!canRun || !approved) return;
+    try { sessionStorage.setItem(pathKey, folderPath); } catch { /* Manual entry still works. */ }
+    setBusy(true); setMessage("Running the Docker trial. This may take several minutes.");
+    try {
+      const response = await fetch("/api/project-trials", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scanId, folder: folderPath, name: fields.get("name"), to: fields.get("to"), approved: fields.has("approved"), script }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setMessage("Trial finished. Its results appear in this panel.");
+      router.refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not reach the local dashboard.");
+    } finally { setBusy(false); setApproved(false); }
+  }
+  return <form className="trial-form" onSubmit={submit}><fieldset disabled={busy}>
+    <label className="project-name-field">Dependency<input list="trial-packages" name="name" value={name} onChange={e => {
+      const next = e.target.value; setName(next); setVersion(choices.find(c => c.name === next)?.to ?? ""); setApproved(false);
+    }} required placeholder="Enter a direct npm dependency" /></label>
+    <datalist id="trial-packages">{choices.map(c => <option key={c.name} value={c.name} />)}</datalist>
+    <label className="project-name-field">Target version<input name="to" value={version} onChange={e => { setVersion(e.target.value); setApproved(false); }} required placeholder="Enter an exact version" /></label>
+    <p className="trial-hint">{selected?.to && version === selected.to ? "Target suggested from this scan’s advisories." : "Choose a newer exact version to test."} {!confirmed && "This older scan cannot confirm direct dependencies. Rescan to filter suggestions."}</p>
+    <label className="project-name-field trial-folder">Local project folder<input name="folder" required value={folder} onChange={e => { setFolder(e.target.value); setApproved(false); }} placeholder="Paste the folder’s full path" />
+      <small>In File Explorer, open the folder containing the scanned package-lock.json. Press <kbd>Alt+D</kbd>, then <kbd>Ctrl+C</kbd>, and paste the address here.</small></label>
+    {folderPath && <p className="trial-hint" role="status">{verified?.error ?? (verified
+      ? verified.checks.length ? "Choose which project script to run before and after the upgrade." : "No test or build script found in package.json."
+      : "Checking package.json for available scripts…")}</p>}
+    {verified && verified.checks.length > 0 && <label className="scan-file-choice"><span>Verification</span>
+      <select value={script} onChange={e => { setScript(e.target.value === "build" ? "build" : "test"); setApproved(false); }}>
+        {verified.checks.map(check => <option key={check} value={check}>{check === "build" ? "Build check (npm run build)" : "Project tests (npm test)"}</option>)}
+      </select></label>}
+    {script === "build" && canRun && <p className="trial-hint">Build checks show whether the app compiles and bundles. A compatibility percentage requires project tests and recorded outcomes.</p>}
+    <label className="trial-consent"><input type="checkbox" name="approved" required checked={approved} disabled={!canRun} onChange={e => setApproved(e.target.checked)} /> Allow Linux Docker to install dependencies and run {script === "build" ? "this project's build" : "this project's tests"} for this trial.</label>
+    <button type="submit" className="primary-button" disabled={busy || !canRun}>{busy ? "Trial running…" : script === "build" && canRun ? "Run build check" : "Run Docker trial"}</button>
+    </fieldset>{message && <p role="status">{message}</p>}
+  </form>;
+}

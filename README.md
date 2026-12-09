@@ -90,6 +90,21 @@ PHP composer.lock uploads and scan:file also check runtime and development packa
 
 ## Project tests, compatibility estimates and draft PRs
 
+In the local dashboard, scan a project's `package-lock.json`, then open **Test an upgrade** in the resulting report. Enter the absolute path to the folder containing that lockfile, a direct dependency, and a newer exact version. Approve the tests and select **Run Docker trial**. The dashboard compares the lockfile fingerprint before running the CLI and saves the trial result with the scan. Rescan older reports once to capture their fingerprint. Linux Docker must be running on the dashboard host.
+
+The dashboard detects the `test` and `build` scripts in the matching project. For a project with only a build script, select **Run build check**. The trial runs `npm run build` before and after the upgrade, with npm pre/post hooks disabled and networking disconnected during the build. The snapshot supports HTML, stylesheets, and common image and font formats alongside the project source. The build result only measures compilation and bundling. The compatibility percentage requires project tests and recorded outcomes.
+
+The equivalent CLI flag is `--run-project-build`.
+
+Vulnerability scanning works without Docker. Local automated trials use Linux Docker. For Vite projects, **Run on GitHub Actions without local Docker** runs the build and browser checks on a hosted runner:
+
+1. Copy [kavach-frontend.yml](.github/workflows/kavach-frontend.yml) to `.github/workflows/` on your project's default branch. The ref you choose for the trial must also contain the workflow and the scanned npm lockfile.
+2. Sign in with `gh auth login` on the machine running KAVACH and use an account with Actions write access to the target repository.
+3. Open the saved npm scan, choose the GitHub Actions option, and enter the repository, ref, project path, dependency and target version. Set the page route and a CSS selector that is visible once it loads. To check an interaction, provide a click selector and a selector that should be visible afterward.
+4. Approve the run. KAVACH polls GitHub and shows separate baseline and upgrade build and Chromium smoke results, with a link to the logs.
+
+The runner starts from the committed lockfile and modifies dependency files in its checkout. Browser requests stay on the Vite preview's loopback origin, so choose a page or interaction that works without external services. These checks provide build and browser evidence. The compatibility percentage still uses project test trials and recorded outcomes.
+
 Run baseline and upgrade tests with explicit consent in a Linux Docker environment:
 
     npm run trial:project -- run <directory> <package> <version> --allow-container --run-project-tests
@@ -101,7 +116,7 @@ The CLI and dashboard show the fraction of the two planned test runs that passed
     npm run trial:outcome -- <trial-id> intact
     npm run trial:outcome -- <trial-id> regression
 
-Choose one outcome. A later successful trial estimates compatibility from the share marked intact among at least ten distinct earlier version transitions at the same project path, for the same package, source and target major versions, and test command. Repeat reports for a transition count once, with any regression taking precedence. The current transition is excluded. This historical rate depends on maintainer observations and test coverage. The threshold of ten is a display policy and has no calibration guarantee.
+Choose one outcome. A later successful trial estimates compatibility from the share marked intact among at least three distinct earlier version transitions at the same project path, for the same package, source and target major versions, and test command. Repeat reports for a transition count once, with any regression taking precedence. The current transition is excluded. This historical rate depends on maintainer observations and test coverage. Counts appear from the first recorded outcome. Three through nine outcomes display an early success rate.
 
 Additional import proposals support minimatch majors up to 5 moving to 9 and lru-cache 6 moving to 10. They rewrite simple default value imports to named imports while preserving local names. Review call signatures and runtime behavior separately.
 

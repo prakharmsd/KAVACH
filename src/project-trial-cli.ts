@@ -1,5 +1,6 @@
+import { compatibilityCopy } from "./core/compatibility-copy.ts";
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile, rename, lstat, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, readdir } from "node:fs/promises";
 import path from "node:path";
 import { historicalEstimate, estimateCompatibility } from "./core/compatibility.ts";
 import { testPhase, collectTestFiles } from "./core/container-tests.ts";
@@ -9,25 +10,25 @@ import semver from "semver";
 import { trialInput } from "./core/project-trial.ts";
 import { migrateLodash } from "./core/lodash-migration.ts";
 import { migrateUuid } from "./core/uuid-migration.ts";
+import { availableProjectChecks, matchingLockfile, readProjectFile, type CheckScript } from "./core/project-check.ts";
 
 const [command, project, name, to, optIn, ...extra] = process.argv.slice(2);
 const run = command === "run";
 const withTests = run && extra.length === 1 && extra[0] === "--run-project-tests";
-if (!["run", "preview"].includes(command) || !project || !name || !to || (extra.length && !withTests) || (run ? optIn !== "--allow-container" : optIn !== undefined)) {
-  console.error("Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container [--run-project-tests]");
+const withBuild = run && extra.length === 1 && extra[0] === "--run-project-build";
+const checkScript: CheckScript | undefined = withTests ? "test" : withBuild ? "build" : undefined;
+if (!["run", "preview"].includes(command) || !project || !name || !to || (extra.length && !checkScript) || (run ? optIn !== "--allow-container" : optIn !== undefined)) {
+  console.error("Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container [--run-project-tests|--run-project-build]");
   process.exit(2);
 }
 const root = path.resolve(project);
-const out = path.resolve("reports", "project-trials", randomUUID());
+const dashboardTrial = process.env.KAVACH_DASHBOARD_TRIAL_ID;
+if (dashboardTrial && !/^[a-f0-9-]{36}$/.test(dashboardTrial)) throw new Error("Invalid dashboard trial ID");
+const out = path.resolve("reports", "project-trials", dashboardTrial || randomUUID());
 await mkdir(out, { recursive: true });
-async function bounded(file: string, limit: number) {
-  const stat = await lstat(file);
-  if (!stat.isFile() || stat.size > limit) throw new Error("Unsupported file: " + file);
-  return readFile(file, "utf8");
-}
 const checks: { name: string; exit: number | null; diagnostic: string }[] = [];
 const changes: string[] = [];
-const evidence = { project: path.basename(root), name, to, mode: command, status: "incomplete", checks, changes, error: "", cohort:"", target:"", compatibility:estimateCompatibility([]), testChecks:{passed:0, planned:withTests ? 2 : 0, percent:null as number | null} };
+const evidence = { project: path.basename(root), name, from:"", to, mode: command, checkScript, status: "incomplete", checks, changes, error: "", cohort:"", target:"", compatibility:estimateCompatibility([]), testChecks:{passed:0, planned:checkScript ? 2 : 0, percent:null as number | null} };
 async function propose(relative: string, before: string, after: string) {
   if (before === after) return;
   for (const [side, body] of [["before", before], ["after", after]]) {
@@ -38,13 +39,14 @@ async function propose(relative: string, before: string, after: string) {
   changes.push(relative);
 }
 try {
-  const original = await bounded(path.join(root, "package.json"), 1024 * 1024);
-  const locked = await bounded(path.join(root, "package-lock.json"), 8 * 1024 * 1024);
+  const original = await readProjectFile(path.join(root, "package.json"), 1024 * 1024);
+  const locked = await matchingLockfile(root, dashboardTrial ? process.env.KAVACH_SCAN_LOCK_DIGEST ?? "" : undefined);
   const manifest = JSON.parse(original);
   const lock = JSON.parse(locked);
   const selection = trialInput(manifest, lock, name, to);
-  if (withTests && typeof manifest.scripts?.test !== "string") throw new Error("A package.json test script is required");
+  if (checkScript && !availableProjectChecks(manifest).includes(checkScript)) throw new Error(`A package.json ${checkScript} script is required`);
   evidence.cohort = createHash("sha256").update(JSON.stringify([root,name,semver.major(selection.from),semver.major(to),manifest.scripts?.test])).digest("hex");
+  evidence.from = selection.from;
   evidence.target = selection.from + "->" + to;
   manifest[selection.section][name] = to;
   await propose("package.json", original, JSON.stringify(manifest, null, 2) + "\n");
@@ -63,7 +65,7 @@ try {
         const file = path.join(dir, entry.name);
         if (entry.isDirectory()) await walk(file);
         if (entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name)) {
-          const src = await bounded(file, 1024 * 1024);
+          const src = await readProjectFile(file, 1024 * 1024);
           bytes += Buffer.byteLength(src);
           if (bytes > 24 * 1024 * 1024) throw new Error("Source limit exceeded");
           await propose(path.relative(root, file), src, migrate(src));
@@ -103,23 +105,24 @@ try {
       await propose("package-lock.json", locked, result.stdout.trimEnd() + "\n");
     } finally { spawnSync("docker", ["rm", "-f", id], { timeout: 15000 }); }
   }
-  if (withTests) {
-    const source = await collectTestFiles(root);
+  if (checkScript) {
+    const source = await collectTestFiles(root, checkScript);
+    const checkCommand = withBuild ? "npm run build" : "npm test";
     const docker = (args: string[], input?: string, label?: string) => {
       const result = spawnSync("docker",args,{input,encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
       if (label) checks.push({name:label,exit:result.status,diagnostic:((result.stdout ?? "") + (result.stderr ?? "")).slice(-16000)});
       if (result.status !== 0) throw new Error((label ?? args[0]) + " failed: " + (result.error?.message ?? result.stderr?.slice(-2000)));
-      if (label?.endsWith("npm test")) evidence.testChecks.passed++;
+      if (label?.endsWith(checkCommand)) evidence.testChecks.passed++;
       return result.stdout;
     };
-    testPhase(docker,"baseline","kavach-"+randomUUID(),original,locked,source);
+    testPhase(docker,"baseline","kavach-"+randomUUID(),original,locked,source,checkScript);
     for (const file of changes) {
       if (file !== "package.json" && file !== "package-lock.json") source[file.split(path.sep).join("/")] = await readFile(path.join(out,"after",file),"utf8");
     }
-    testPhase(docker,"upgrade","kavach-"+randomUUID(),JSON.stringify(manifest),await readFile(path.join(out,"after/package-lock.json"),"utf8"),source);
-    evidence.compatibility = await historicalEstimate(path.dirname(out),evidence.cohort,evidence.target);
+    testPhase(docker,"upgrade","kavach-"+randomUUID(),JSON.stringify(manifest),await readFile(path.join(out,"after/package-lock.json"),"utf8"),source,checkScript);
+    if (withTests) evidence.compatibility = await historicalEstimate(path.dirname(out),evidence.cohort,evidence.target);
   }
-  evidence.status = withTests ? "project-tests-passed" : run ? "dependency-checks-passed" : "preview";
+  evidence.status = withTests ? "project-tests-passed" : withBuild ? "project-builds-passed" : run ? "dependency-checks-passed" : "preview";
 } catch (err) {
   evidence.error = String(err);
   process.exitCode = 1;
@@ -129,15 +132,18 @@ try {
     if (diff.status === 1) await writeFile(path.join(out, "proposal.diff"), diff.stdout);
     else { evidence.error += " Could not generate proposal.diff"; evidence.status = "incomplete"; process.exitCode = 1; }
   }
-  if (withTests) evidence.testChecks.percent = 50 * evidence.testChecks.passed;
+  if (checkScript) evidence.testChecks.percent = withTests ? 50 * evidence.testChecks.passed : null;
   await writeFile(path.join(out, "report.json"), JSON.stringify(evidence, null, 2));
   if (withTests) {
     const latest = path.resolve("reports/latest-project-test.json");
     const temporary = latest + "." + randomUUID() + ".tmp";
-    const {project,name,to,status,testChecks,compatibility} = evidence;
-    await writeFile(temporary,JSON.stringify({project,name,to,status,testChecks,compatibility}));
+    const {project,name,from,to,status,testChecks,compatibility} = evidence;
+    await writeFile(temporary,JSON.stringify({project,name,from,to,status,testChecks,compatibility}));
     await rename(temporary,latest);
   }
-  if (withTests) console.log("Planned npm tests passed:", evidence.testChecks.percent + "%", "Observed intact rate:", evidence.compatibility.percent === null ? "insufficient comparable outcomes" : evidence.compatibility.percent + "%", "(" + evidence.compatibility.count + " prior distinct upgrades)");
+  if (checkScript) {
+    const copy = compatibilityCopy(evidence);
+    console.log(copy.tests, copy.headline, copy.basis);
+  }
   console.log(evidence.status, evidence.error, out);
 }

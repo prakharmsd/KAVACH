@@ -1,0 +1,187 @@
+name: KAVACH frontend upgrade
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Repository-relative Vite project directory
+        required: true
+        default: .
+      name:
+        description: Direct npm dependency
+        required: true
+      to:
+        description: Exact proposed version
+        required: true
+      digest:
+        description: SHA-256 fingerprint of the scanned lockfile
+        required: true
+      page:
+        description: Preview route
+        default: /
+      ready:
+        description: CSS selector for the ready state
+        default: main
+      click:
+        description: Optional CSS selector to click
+        default: ""
+      expected:
+        description: Optional CSS selector to find after clicking
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: ${{ matrix.phase }}
+    # This runner image includes Google Chrome.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [baseline, upgrade]
+    env:
+      PROJECT: ${{ inputs.project }}
+      PACKAGE: ${{ inputs.name }}
+      TARGET: ${{ inputs.to }}
+      LOCK_DIGEST: ${{ inputs.digest }}
+      PHASE: ${{ matrix.phase }}
+      SMOKE_PAGE: ${{ inputs.page }}
+      SMOKE_READY: ${{ inputs.ready }}
+      SMOKE_CLICK: ${{ inputs.click }}
+      SMOKE_EXPECTED: ${{ inputs.expected }}
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify scanned lockfile
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { createHash } = require('node:crypto');
+          const { PROJECT, LOCK_DIGEST, PACKAGE, TARGET, SMOKE_PAGE, SMOKE_READY, SMOKE_CLICK, SMOKE_EXPECTED } = process.env;
+          if (PROJECT !== '.' && !PROJECT.split('/').every(segment => /^[a-z\d_-][a-z\d_.-]*$/i.test(segment))) {
+            throw new Error('Choose a project directory within this repository');
+          }
+          const project = fs.realpathSync(PROJECT);
+          const root = fs.realpathSync('.');
+          if (project !== root && !project.startsWith(root + path.sep)) throw new Error('Project directory points outside the checkout');
+          for (const name of ['package-lock.json', 'package.json']) {
+            if (!fs.lstatSync(path.join(project, name)).isFile()) throw new Error(name + ' must be a regular file');
+          }
+          process.chdir(project);
+          const source = fs.readFileSync('package-lock.json', 'utf8').replace(/^\uFEFF/, '');
+          const lines = source.replace(/\r\n/g, '\n');
+          if (![source, lines, lines.replace(/\n/g, '\r\n')].some(text => createHash('sha256').update(text).digest('hex') === LOCK_DIGEST)) {
+            throw new Error('The committed lockfile differs from the scanned lockfile');
+          }
+          const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(source);
+          if (manifest.workspaces || ![2, 3].includes(lock.lockfileVersion) || !manifest.scripts?.build?.trim()) {
+            throw new Error('Use a single-package npm project with a build script and a v2/v3 lockfile');
+          }
+          if (!/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(PACKAGE) ||
+            !/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(TARGET) ||
+            !(Object.hasOwn(manifest.dependencies ?? {}, PACKAGE) || Object.hasOwn(manifest.devDependencies ?? {}, PACKAGE)) ||
+            !lock.packages?.['node_modules/' + PACKAGE]?.version) {
+            throw new Error('Choose an exact version for a locked direct dependency');
+          }
+          if (!/^\/(?!\/)[^\\\u0000-\u001f]*$/.test(SMOKE_PAGE) || !SMOKE_READY.trim() ||
+            Boolean(SMOKE_CLICK.trim()) !== Boolean(SMOKE_EXPECTED.trim())) throw new Error('Invalid smoke check configuration');
+          NODE
+      - name: Install dependencies
+        working-directory: ${{ inputs.project }}
+        run: |
+          if [ "$PHASE" = upgrade ]; then
+            node <<'NODE'
+          const fs = require('node:fs');
+          const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const section = Object.hasOwn(manifest.dependencies ?? {}, process.env.PACKAGE) ? 'dependencies' : 'devDependencies';
+          manifest[section][process.env.PACKAGE] = process.env.TARGET;
+          fs.writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+            npm install --ignore-scripts --no-audit --no-fund
+            node -e 'const v=require("./package-lock.json").packages["node_modules/"+process.env.PACKAGE]?.version; if(v!==process.env.TARGET) throw Error("Dependency resolved to "+v)'
+          else
+            npm ci --ignore-scripts --no-audit --no-fund
+          fi
+      - name: Capture installed lockfile
+        working-directory: ${{ inputs.project }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { createHash } = require('node:crypto');
+          const env = process.env;
+          const text = fs.readFileSync('package-lock.json', 'utf8');
+          if (Buffer.byteLength(text) > 8 * 1024 * 1024) throw new Error('Resolved lockfile exceeds the KAVACH size limit');
+          const version = JSON.parse(text.replace(/^\uFEFF/, '')).packages['node_modules/' + env.PACKAGE]?.version;
+          if (!version || (env.PHASE === 'upgrade' && version !== env.TARGET)) throw new Error('Resolved version does not match the trial');
+          const evidence = path.join(env.RUNNER_TEMP, 'kavach-lockfile');
+          fs.mkdirSync(evidence, { recursive: true });
+          fs.writeFileSync(path.join(evidence, 'package-lock.json'), text);
+          fs.writeFileSync(path.join(evidence, 'evidence.json'), JSON.stringify({
+            runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, commit: env.GITHUB_SHA,
+            phase: env.PHASE, baselineDigest: env.LOCK_DIGEST, name: env.PACKAGE, version,
+            digest: createHash('sha256').update(text).digest('hex'),
+          }));
+          NODE
+      - name: Upload installed lockfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: kavach-lockfile-${{ matrix.phase }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kavach-lockfile/
+          if-no-files-found: error
+      - name: Build frontend
+        working-directory: ${{ inputs.project }}
+        run: npm --ignore-scripts run build
+      - name: Browser smoke check
+        working-directory: ${{ inputs.project }}
+        timeout-minutes: 3
+        run: |
+          google-chrome --version
+          npm install --prefix "$RUNNER_TEMP/kavach-browser" --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 playwright@1.65.0
+          test -x ./node_modules/.bin/vite
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          node <<'NODE'
+          const path = require('node:path');
+          const { chromium } = require(path.join(process.env.RUNNER_TEMP, 'kavach-browser/node_modules/playwright'));
+          const origin = 'http://127.0.0.1:4173';
+          const { SMOKE_PAGE, SMOKE_READY, SMOKE_CLICK, SMOKE_EXPECTED } = process.env;
+          async function check() {
+            const deadline = Date.now() + 20000;
+            while (true) {
+              try { await fetch(origin, { signal: AbortSignal.timeout(1000) }); break; }
+              catch (error) { if (Date.now() > deadline) throw error; }
+              await new Promise(resolve => setTimeout(resolve, 250));
+            }
+            const browser = await chromium.launch({ channel: 'chrome' });
+            try {
+              const context = await browser.newContext({ serviceWorkers: 'block' });
+              await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+              const page = await context.newPage();
+              const errors = [];
+              page.on('pageerror', error => errors.push(error.message));
+              const response = await page.goto(new URL(SMOKE_PAGE, origin).href, { timeout: 15000 });
+              if (!response?.ok()) throw new Error('Preview returned HTTP ' + response?.status());
+              await page.locator(SMOKE_READY).first().waitFor({ timeout: 10000 });
+              if (SMOKE_CLICK) {
+                await page.locator(SMOKE_CLICK).click({ timeout: 10000 });
+                await page.locator(SMOKE_EXPECTED).first().waitFor({ timeout: 10000 });
+              }
+              if (errors.length) throw new Error(errors.join('\n'));
+              console.log('Browser smoke check passed for ' + SMOKE_PAGE);
+            } finally { await browser.close(); }
+          }
+          check().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE

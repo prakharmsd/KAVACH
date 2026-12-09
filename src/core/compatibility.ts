@@ -1,10 +1,16 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
+export const minimumOutcomes = 3;
+
+export function observedPercent(intact: number, count: number) {
+  return count >= minimumOutcomes ? Math.round(100 * intact / count) : null;
+}
+
 export function estimateCompatibility(outcomes: boolean[]) {
   const count = outcomes.length;
   const intact = outcomes.filter(Boolean).length;
-  return { count, intact, percent: count >= 10 ? Math.round(100*intact/count) : null };
+  return { count, intact, percent: observedPercent(intact, count) };
 }
 export async function historicalEstimate(root: string, cohort: string, target: string) {
   const outcomes = new Map<string,boolean>();

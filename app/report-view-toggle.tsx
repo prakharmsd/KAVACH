@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fixedVersionsFor } from "@/core/report";
 import { buildRemediationDraft } from "@/core/remediation-draft";
 import type { AuditReport, OsvVulnerability } from "@/core/types";
+import { downloadMarkdown } from "./download-markdown";
 
 function severity(vulnerability: OsvVulnerability): string {
   return vulnerability.database_specific?.severity ?? vulnerability.severity?.[0]?.score ?? "Severity not provided";
@@ -15,15 +16,7 @@ export function ReportViewToggle({ report }: { report: AuditReport | null }) {
   const draft = report ? buildRemediationDraft(report) : null;
   function exportDraft() {
     if (!draft) return;
-    const blob = new Blob([draft.markdown], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = draft.fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadMarkdown(draft.markdown, draft.fileName);
   }
   if (!report) return <div className="empty-state"><div className="empty-icon">⌕</div><h3>No audit report yet</h3><p>Run a dependency scan. OSV is supported for npm, PyPI, crates.io, and Go; npm also uses the npm Registry fallback if OSV is unavailable.</p><code>npm run scan -- fixtures/vulnerable-demo-app</code></div>;
   return <>

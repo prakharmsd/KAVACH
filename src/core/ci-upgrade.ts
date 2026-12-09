@@ -1,0 +1,73 @@
+import semver from "semver";
+
+export function ciInputs(input: Record<string, unknown>) {
+  const { repo, ref, project, name, to, page, ready, click, expected } = input;
+  if (input.approved !== true || typeof repo !== "string" || !/^[a-z\d-]+\/[a-z\d_.-]+$/i.test(repo)
+    || typeof ref !== "string" || !/^[a-z\d][a-z\d._/-]{0,199}$/i.test(ref)
+    || typeof project !== "string" || (project !== "." && !project.split("/").every(segment => /^[a-z\d_-][a-z\d_.-]*$/i.test(segment)))
+    || typeof name !== "string" || !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name)
+    || typeof to !== "string" || semver.valid(to) !== to
+    || typeof page !== "string" || !/^\/(?!\/)[^\\\u0000-\u001f]*$/.test(page)
+    || typeof ready !== "string" || !ready.trim() || typeof click !== "string" || typeof expected !== "string"
+    || Boolean(click.trim()) !== Boolean(expected.trim())) return null;
+  return { repo, ref, project, name, to, page, ready, click: click.trim(), expected: expected.trim() };
+}
+
+export function ciChecks(jobs: { name: string; steps?: { name: string; conclusion: string | null }[] }[]) {
+  return jobs.flatMap(job => ["baseline", "upgrade"].includes(job.name) ? (job.steps ?? [])
+    .filter(step => ["Verify scanned lockfile", "Install dependencies", "Upload installed lockfile", "Build frontend", "Browser smoke check"].includes(step.name))
+    .map(step => ({ phase: job.name, check: step.name, result: step.conclusion ?? "pending" })) : []);
+}
+
+export type CiRun = NonNullable<ReturnType<typeof ciInputs>> & { id: number };
+export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected">;
+export type CiRunRecord = CiRun & {
+  recordedAt: number;
+  previous: (CiRun & { recordedAt: number })[];
+};
+export interface CiStatus {
+  status: string;
+  conclusion: string | null;
+  runAttempt?: number;
+  commit?: string;
+  createdAt?: string;
+  completedAt?: string;
+  jobs?: ReturnType<typeof ciProgress>;
+  checks: ReturnType<typeof ciChecks>;
+}
+
+export function ciProgress(jobs: {
+  name: string;
+  status: string;
+  steps?: { name: string; status?: string; conclusion: string | null }[];
+}[]) {
+  return jobs.filter(job => job.name === "baseline" || job.name === "upgrade").map(job => ({
+    phase: job.name,
+    status: job.status,
+    activeStep: job.steps?.find(step => step.status === "in_progress")?.name,
+  }));
+}
+
+export function ciDuration(start: string | undefined, finish: string | undefined, now: number) {
+  if (!start) return null;
+  const elapsed = (finish ? Date.parse(finish) : now) - Date.parse(start);
+  if (!Number.isFinite(elapsed)) return null;
+  const seconds = Math.max(0, Math.floor(elapsed / 1000));
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
+export function githubCliError(error: unknown, dispatch = false) {
+  const failure = error as { code?: string; stderr?: string; message?: string; killed?: boolean } | null;
+  if (failure?.code === "ENOENT") return "GitHub CLI is required to start and read CI trials. Install gh and restart KAVACH.";
+  const details = [failure?.stderr, failure?.message].join(" ");
+  if (/(?:gh auth login|HTTP 401|not logged|bad credentials|authentication required)/i.test(details)) {
+    return "GitHub CLI needs you to sign in. Run gh auth login, then start KAVACH from that terminal.";
+  }
+  if (/HTTP 403|resource not accessible/i.test(details)) return "GitHub denied access. Check that your GitHub CLI account can access this repository and run its Actions workflows.";
+  if (/HTTP 404/i.test(details)) return dispatch
+    ? "GitHub could not find the repository or KAVACH workflow. Check repository access and that .github/workflows/kavach-frontend.yml exists on the default branch and selected ref."
+    : "GitHub could not find this trial. Check that the run still exists and your account can access it.";
+  if (/no ref found|HTTP 422/i.test(details)) return "GitHub rejected the trial request. Check the branch or tag and use the workflow file that matches this KAVACH version.";
+  if (failure?.killed || /timed out|ECONN|network is unreachable/i.test(details)) return "KAVACH could not reach GitHub in time. Check your connection and retry.";
+  return "Could not contact GitHub Actions. Check gh auth status and the repository settings, then retry.";
+}

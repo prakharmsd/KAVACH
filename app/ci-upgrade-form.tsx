@@ -1,0 +1,219 @@
+"use client";
+
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
+import type { UpgradeChoice } from "@/core/upgrade-suggestions";
+import { ciVerdict, preferredTrial, type UpgradeVerdict } from "@/core/upgrade-verdict";
+import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
+import { formatUpgradeReport, type UpgradeReport } from "@/core/upgrade-report";
+import { downloadMarkdown } from "./download-markdown";
+
+async function ciRequest<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  const response = await fetch("/api/project-trials", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal,
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error ?? "Could not access the CI trial.");
+  return result;
+}
+
+const labels: Record<string, string> = { success: "Passed", failure: "Failed", skipped: "Skipped", cancelled: "Cancelled", pending: "Pending" };
+
+export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, dockerExport, dockerHistory }: {
+  scanId: string;
+  saved: CiRunRecord | null;
+  settings?: CiProjectSettings | null;
+  suggestion?: UpgradeChoice;
+  docker?: { verdict: UpgradeVerdict; upgrade: string; recordedAt: number; evidence: ReactNode };
+  dockerExport?: UpgradeReport;
+  dockerHistory?: ReactNode;
+}) {
+  const [run, setRun] = useState(saved);
+  const [status, setStatus] = useState<CiStatus>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [pollError, setPollError] = useState("");
+  const [now, setNow] = useState<number>();
+  const [advisory, setAdvisory] = useState<{ key: string; result?: CiAdvisoryEvidence; error?: string }>();
+  const [retryAdvisories, setRetryAdvisories] = useState(0);
+  const inProgress = Boolean(run && status?.status !== "completed");
+  useEffect(() => {
+    if (!inProgress) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [inProgress]);
+  useEffect(() => {
+    if (!run) return;
+    const runId = run.id;
+    const controller = new AbortController();
+    let timer: number;
+    async function poll() {
+      try {
+        const current = await ciRequest<CiStatus>({ action: "ci-status", scanId, runId }, controller.signal);
+        if (controller.signal.aborted) return;
+        setStatus(current);
+        setPollError("");
+        if (current.status === "completed") return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setPollError(error instanceof Error ? error.message : "Could not refresh the workflow status.");
+      }
+      timer = window.setTimeout(poll, 8000);
+    }
+    void poll();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [run, scanId]);
+
+  const runId = run?.id;
+  const attempt = status?.status === "completed" ? status.runAttempt : undefined;
+  const artifactsReady = ["baseline", "upgrade"].every(phase => status?.checks.some(check =>
+    check.phase === phase && check.check === "Upload installed lockfile" && check.result === "success"));
+  const evidenceKey = `${runId}:${attempt}:${retryAdvisories}`;
+  useEffect(() => {
+    if (!runId || !attempt || !artifactsReady) return;
+    const controller = new AbortController();
+    void ciRequest<CiAdvisoryEvidence>({
+      action: "ci-advisories", scanId, runId, attempt, refresh: retryAdvisories > 0,
+    }, controller.signal).then(result => {
+      if (!controller.signal.aborted) setAdvisory({ key: evidenceKey, result });
+    }).catch(error => {
+      if (!controller.signal.aborted) setAdvisory({ key: evidenceKey, error: error instanceof Error ? error.message : "Could not verify the advisories." });
+    });
+    return () => controller.abort();
+  }, [scanId, runId, attempt, artifactsReady, evidenceKey, retryAdvisories]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    setError("");
+    setBusy(true);
+    try {
+      const next = await ciRequest<CiRunRecord>({ ...Object.fromEntries(fields), action: "ci-start", scanId, approved: fields.has("approved") });
+      setStatus(undefined);
+      setPollError("");
+      setRetryAdvisories(0);
+      setRun(next);
+      const consent = form.elements.namedItem("approved");
+      if (consent instanceof HTMLInputElement) consent.checked = false;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not start the CI trial.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const current = preferredTrial(run?.recordedAt, docker?.recordedAt);
+  const defaults = saved ?? settings;
+  const duration = status?.completedAt || now !== undefined
+    ? ciDuration(status?.createdAt ?? (run ? new Date(run.recordedAt).toISOString() : undefined), status?.completedAt, now ?? 0)
+    : null;
+  const visibleAdvisory = advisory?.key === evidenceKey ? advisory : undefined;
+  const comparison = visibleAdvisory?.result;
+  const compared = comparison?.status === "complete" ? comparison : undefined;
+  const targetCleared = compared?.cleared.filter(item => item.name === run?.name).length ?? 0;
+  const targetRemains = compared?.remaining.some(item => item.name === run?.name);
+  const securityNeedsReview = targetRemains || Boolean(compared?.introduced.length);
+  let verdict = current === "ci" && run ? ciVerdict(status, run.page, Boolean(run.click), Boolean(pollError)) : docker?.verdict;
+  if (current === "ci" && verdict?.tone === "ready" && securityNeedsReview) {
+    verdict = { ...verdict, tone: "inconclusive", title: "Inconclusive",
+      reason: "The compatibility checks passed, but the advisory comparison found security issues that need review." };
+  }
+  const runUrl = run ? `https://github.com/${run.repo}/actions/runs/${run.id}` : undefined;
+  const checkingAdvisories = Boolean(attempt && artifactsReady && !visibleAdvisory);
+  const exportable = current === "docker" ? dockerExport : run && verdict && status?.status === "completed" ? {
+    project: run.repo + " · " + run.project, dependency: run.name, from: comparison?.from,
+    to: comparison?.to ?? run.to,
+    targetVerified: Boolean(comparison?.to || status.checks.some(check =>
+      check.phase === "upgrade" && check.check === "Install dependencies" && check.result === "success")),
+    verdict, commit: status.commit, attempt: status.runAttempt, runUrl, duration,
+    checks: status.checks.map(check => ({
+      phase: check.phase === "baseline" ? "Before upgrade" : "After upgrade", name: check.check,
+      result: check.result === "pending" ? "No result recorded" : labels[check.result] ?? check.result,
+    })),
+    advisories: comparison,
+    advisoryNote: "No verified advisory comparison was available when this report was exported.",
+  } satisfies UpgradeReport : undefined;
+  return <>
+    <div className="upgrade-verdict" data-tone={verdict?.tone ?? "pending"} aria-live="polite">
+      <h3>{verdict?.title ?? "Awaiting trial"}</h3>
+      {verdict ? <>
+        <p className="verdict-source">{current === "ci" && run ? `${run.name}${comparison?.from ? " " + comparison.from : ""} → ${run.to} · GitHub Actions` : `${docker?.upgrade} · Docker`}</p>
+        <p>{verdict.reason}</p>
+        {verdict.coverage && <p>{verdict.coverage}</p>}
+        {verdict.tone === "ready" && !compared && <p>Advisory clearance is still unverified.</p>}
+        {verdict.tone === "ready" && targetCleared > 0 && <p>{targetCleared} known {run?.name} {targetCleared === 1 ? "advisory cleared" : "advisories cleared"} in the installed lockfile.</p>}
+      </> : <p>No upgrade was tested in this scan. Choose GitHub Actions or Docker to run a trial.</p>}
+    </div>
+    {exportable && <button type="button" className="secondary-button" disabled={current === "ci" && checkingAdvisories}
+      onClick={() => downloadMarkdown(formatUpgradeReport(exportable), `kavach-upgrade-${current === "ci" ? run?.id : scanId}.md`)}>
+      {current === "ci" && checkingAdvisories ? "Comparing advisories…" : "Download upgrade report"}
+    </button>}
+    {current === "ci" && status && <div className="ci-progress">
+      <p>{status.status === "completed" ? "CI duration" : "CI elapsed time"}{duration ? ` · ${duration}` : ""}</p>
+      {status.status !== "completed" && (status.jobs?.length ? <ul>{status.jobs.map(job =>
+        <li key={job.phase}><strong>{job.phase === "baseline" ? "Before upgrade" : "After upgrade"}</strong> · {job.activeStep ??
+          (job.status === "queued" ? "Waiting for a runner" : job.status === "completed" ? "Job finished" : job.status.replaceAll("_", " "))}</li>)}</ul>
+        : <p>{status.status === "queued" ? "Waiting for a GitHub runner." : "Waiting for the first job update."}</p>)}
+    </div>}
+    {current === "ci" && status?.status === "completed" && <section className="local-results" aria-live="polite">
+      <h3>Advisory comparison</h3>
+      {compared ? <>
+        <p>{compared.source} · Installed dependency versions, before and after</p>
+        {([["Cleared", compared.cleared], ["Still present", compared.remaining], ["Newly introduced", compared.introduced]] as const).map(([label, items]) =>
+          <details key={label}><summary>{label} ({items.length})</summary>
+            {items.length ? <ul>{items.map(item => <li key={item.name + ":" + item.id}>
+              {item.name} · {item.id} · {item.before.join(", ") || "None"} → {item.after.join(", ") || "None"}
+            </li>)}</ul> : <p>No matching advisories in this group.</p>}
+          </details>)}
+      </> : <p>{visibleAdvisory?.error ?? (comparison?.status === "incomplete" ? comparison.reason :
+        artifactsReady ? "Checking both installed lockfiles against the advisory source…" :
+        "This run has no verified lockfile artifacts for both phases. Start a fresh run with the updated workflow after both installs can complete.")}</p>}
+      {artifactsReady && visibleAdvisory && <button type="button" className="secondary-button" onClick={() => setRetryAdvisories(count => count + 1)}>Recheck advisories</button>}
+    </section>}
+    {run && <details className="trial-evidence">
+      <summary>{current === "ci" ? "View GitHub Actions check results" : "Earlier GitHub Actions trial"}</summary>
+      <div className="local-results" aria-live="polite">
+      <h3>GitHub Actions trial</h3>
+      <p>{run.name} → {run.to} · {status?.conclusion ? labels[status.conclusion] ?? status.conclusion : status?.status.replaceAll("_", " ") ?? "Waiting for runner"}</p>
+      {status?.checks.length ? <dl>{status.checks.map(check =>
+        <div key={check.phase + check.check}><dt>{check.phase === "baseline" ? "Before upgrade" : "After upgrade"} · {check.check}</dt>
+          <dd data-outcome={check.result === "success" ? "passed" : check.result === "failure" ? "failed" : undefined}>{labels[check.result] ?? check.result}</dd></div>)}</dl> : null}
+      {pollError && <p role="alert">{pollError}</p>}
+      <a className="history-label" href={runUrl} target="_blank" rel="noreferrer">View workflow and logs ↗</a>
+      </div>
+    </details>}
+    {docker && <details className="trial-evidence">
+      <summary>{current === "docker" ? "View Docker check results" : "Earlier Docker trial"}</summary>
+      {docker.evidence}
+    </details>}
+    {(Boolean(run?.previous.length) || dockerHistory) && <details className="trial-evidence">
+      <summary>Previous trial attempts</summary>
+      {run?.previous.map(attempt => <p key={attempt.id}>
+        {attempt.name} → {attempt.to} · <a href={`https://github.com/${attempt.repo}/actions/runs/${attempt.id}`} target="_blank" rel="noreferrer">GitHub Actions run #{attempt.id}</a>
+      </p>)}
+      {dockerHistory}
+    </details>}
+    <details open={current !== "docker" && !run}>
+      <summary>Run on GitHub Actions without local Docker</summary>
+      <p>Add <code>.github/workflows/kavach-frontend.yml</code> to the target repository’s default branch and sign in with <code>gh auth login</code>. The selected ref must contain the workflow and scanned lockfile.</p>
+      {!saved && settings && <p>Project settings restored from a previous scan with the same lockfile. Review them before starting.</p>}
+    <form className="trial-form" onSubmit={submit}>
+      <fieldset disabled={busy || Boolean(run && !pollError && status?.status !== "completed")}>
+        <label className="project-name-field">GitHub repository<input name="repo" required placeholder="owner/repository" defaultValue={defaults?.repo} /></label>
+        <label className="project-name-field">Branch or tag<input name="ref" required defaultValue={defaults?.ref ?? "main"} /></label>
+        <label className="project-name-field trial-folder">Vite project path in repository<input name="project" required defaultValue={defaults?.project ?? "."} /><small>Use a dot for the repository root or a path such as platform/frontend.</small></label>
+        <label className="project-name-field">Direct npm dependency<input name="name" required defaultValue={saved?.name ?? suggestion?.name} /></label>
+        <label className="project-name-field">Target version<input name="to" required defaultValue={saved?.to ?? suggestion?.to} /></label>
+        <label className="project-name-field">Page to open<input name="page" required defaultValue={defaults?.page ?? "/"} /></label>
+        <label className="project-name-field">Visible element (CSS selector)<input name="ready" required defaultValue={defaults?.ready ?? "main"} /></label>
+        <label className="project-name-field">Element to click (optional)<input name="click" defaultValue={defaults?.click} /></label>
+        <label className="project-name-field">Element to show after click (CSS selector)<input name="expected" defaultValue={defaults?.expected} /></label>
+        <label className="trial-consent"><input type="checkbox" name="approved" required /> Run the selected repository’s build and browser checks on GitHub Actions.</label>
+        <button type="submit" className="primary-button">{busy ? "Starting CI trial…" : "Run build and browser checks in CI"}</button>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+    </form>
+    </details>
+  </>;
+}
