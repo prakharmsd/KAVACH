@@ -30,6 +30,36 @@ const lockText = JSON.stringify({
   },
 });
 
+const pipfile = {
+  _meta: { "pipfile-spec": 6, sources: [{ name: "pypi", url: "https://pypi.org/simple", verify_ssl: true }] },
+  default: { "Example_Lib": { version: "==1.2.3", markers: "python_version >= '3.9'" } },
+  develop: { "example-lib": { version: "==1.2.3", index: "pypi" }, pytest: { version: "==8.3.4" } },
+};
+
+it("scans pinned Pipenv dependencies from all groups with coordinate-only OSV queries", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ results: [{}, {}] }));
+  await expect(scanDependencyFileText("Pipfile.lock", JSON.stringify(pipfile), "pipenv-app", {
+    fetcher, cacheFilePath: path.join(directory, "advisory-cache.json"),
+  })).resolves.toMatchObject({ status: "clean", ecosystem: "PyPI", packagesScanned: 2 });
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({ queries: [
+    { package: { name: "example-lib", ecosystem: "PyPI" }, version: "1.2.3" },
+    { package: { name: "pytest", ecosystem: "PyPI" }, version: "8.3.4" },
+  ] });
+});
+
+it("marks unsupported Pipenv sources incomplete without looking up private coordinates", async () => {
+  const fetcher = vi.fn<typeof fetch>();
+  const privateIndex = { ...pipfile, _meta: { ...pipfile._meta, sources: [{ name: "private", url: "https://packages.example/simple", verify_ssl: true }] } };
+  const gitPackage = { ...pipfile, default: { example: { version: "==1.2.3", git: "https://git.example/private" } } };
+  for (const lock of [privateIndex, gitPackage]) {
+    await expect(scanDependencyFileText("Pipfile.lock", JSON.stringify(lock), "pipenv-app", { fetcher }))
+      .resolves.toMatchObject({ status: "incomplete", ecosystem: "PyPI" });
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
 describe("scanNpmLockText", () => {
   it("scans a user-selected lockfile without requiring a project directory", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ results: [{}] }));

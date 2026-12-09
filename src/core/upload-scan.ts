@@ -9,6 +9,7 @@ import { scanPythonRequirementsText } from "./python-scan.ts";
 import { parseCargoLock, CargoLockInputError } from "./cargo-lock.ts";
 import { scanCargoLockText } from "./cargo-scan.ts";
 import { scanGoSumText } from "./go-scan.ts";
+import { parsePipfileLock } from "./pipfile-lock.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -84,6 +85,17 @@ export async function scanDependencyFileText(
   targetName: string,
   options: UploadedLockScanOptions = {},
 ): Promise<AuditReport> {
+  if (fileName === "Pipfile.lock") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("Pipfile.lock exceeds the maximum size");
+    try {
+      const packages = parsePipfileLock(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
+      const report = await scanWithAdvisoryFallback(packages, targetName, options);
+      if (report.dataSource) report.dataSource += " · Pipfile.lock pins across all groups; markers are not evaluated";
+      return report;
+    } catch (error) {
+      return buildIncompleteReport(targetName, 0, error instanceof SyntaxError ? "Pipfile.lock is not valid JSON" : readableError(error), undefined, fileName, undefined, "PyPI");
+    }
+  }
   if (fileName === "packages.lock.json" || fileName === "composer.lock") {
     const composer = fileName === "composer.lock";
     if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("Dependency file exceeds maximum size");
@@ -115,5 +127,5 @@ export async function scanDependencyFileText(
     if (Buffer.byteLength(text, "utf8") > maxBytes) throw new LockfileInputError(`go.sum exceeds the maximum size of ${maxBytes} bytes`);
     return scanGoSumText(text, targetName, { ...options, maxBytes, maxPackages });
   }
-  throw new LockfileInputError("Choose package-lock.json, exactly pinned requirements.txt, Cargo.lock, or go.sum");
+  throw new LockfileInputError("Choose a supported npm, NuGet, Composer, PyPI, Cargo, or Go dependency file");
 }

@@ -1,6 +1,6 @@
 # KAVACH
 
-KAVACH helps developers inspect dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI or local dashboard to scan npm `package-lock.json` v2/v3, exact-pin PyPI `requirements.txt`, crates.io entries in Cargo.lock v3/v4, and Go module versions in `go.sum`.
+KAVACH helps developers inspect dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI or local dashboard to scan npm v2/v3 lockfiles, NuGet `packages.lock.json`, Composer `composer.lock`, PyPI `requirements.txt` and `Pipfile.lock`, Cargo.lock v3/v4, and Go `go.sum`.
 
 ## Status
 Competition MVP in active development. KAVACH supports read-only npm, exact-pin PyPI, crates.io, and Go dependency scans, advisory-backed reports, a local dashboard and cache, and a controlled upgrade trial on the bundled fixture. It is not a guarantee of security or an automatic repair tool.
@@ -41,6 +41,8 @@ The scanner sends package names and versions from the selected dependency file t
 
 `npm run scan:pypi -- <project-directory>` reads only that directory's `requirements.txt`. It accepts exact `name==version` pins, optional extras, and SHA-256 hashes. Names are normalized per PyPI rules. Ranges, markers, URLs, included files, and pip directives are rejected because KAVACH does not resolve Python environments. This scans only the exact pins present in the supplied file; it does not resolve or claim coverage of transitive dependencies. PyPI uses OSV.dev and the local cache; the npm Registry fallback applies only to npm. Scans are read-only and never run project setup scripts.
 
+For a [Pipenv spec 6 lockfile](https://pipenv.pypa.io/en/stable/pipfile.html), upload `Pipfile.lock`, select it from a project folder, or run `npm run scan:file -- <path-to-Pipfile.lock>`. KAVACH scans exact pins across all dependency groups, including development dependencies, and deduplicates package versions. It checks every recorded pin regardless of environment markers. Files with alternate indexes, Git, URL or path dependencies, or unsupported pins yield an incomplete result. Scanning requires a single HTTPS public PyPI source with TLS verification and sends only package names and versions to OSV.dev.
+
 `npm run scan:cargo -- <project-directory>` reads only `Cargo.lock` v3/v4. It scans exact package versions sourced from the default crates.io registries. Path/workspace packages are omitted because they are not registry coordinates; Git and alternate-registry packages make the scan incomplete. KAVACH does not run Cargo, resolve dependencies, or execute project code. The dashboard supports the same lockfile upload.
 
 `npm run scan:go -- <project-directory>` reads only `go.sum` and queries OSV.dev with the module paths and versions listed there. Successful lookups populate the exact-version local cache; offline cached results require complete coverage and are still marked incomplete because cached data may be stale. For previously unseen versions, use the separate offline archive mode documented below. It never invokes Go or executes project code. Go's `go.sum` can retain versions that are no longer selected by the active module graph, so findings for those entries should be checked against the project's current Go dependency graph. Checksum values are parsed locally and are not sent to OSV. The dashboard supports the same file and shows the Go cache count and last update.
@@ -49,7 +51,7 @@ To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, ent
 
 `npm run trial` runs an upgrade against a fresh copy of the bundled demo fixture. By default it tests lodash 4.18.1; you can select another direct fixture dependency and exact target with `npm run trial -- --package <name> --version <exact-version>`. KAVACH validates that the package is declared in the fixture, creates a temporary Git worktree, installs dependencies with lifecycle scripts disabled, checks the baseline, applies the selected version, runs the fixture's named test, and compares OSV findings. Upgrade trials remain limited to the bundled fixture. The trial record (`reports/trial-report.json`) includes command results, a dependency diff, and a review summary. Network failures are shown as incomplete; passing tests are not a guarantee of correctness or security.
 
-Dashboard uploads are limited to npm `package-lock.json` v2/v3, exact-pin PyPI `requirements.txt`, Cargo.lock v3/v4, or Go `go.sum` files up to 8 MiB and 20,000 packages. KAVACH processes the file locally and never runs project scripts during a scan. The dashboard keeps the latest 25 scan summaries visible; full reports remain stored locally. History entries show elapsed time and can be deleted individually or cleared together.
+Dashboard uploads accept the supported dependency formats above, up to 8 MiB and 20,000 package records. KAVACH processes the file locally and never runs project scripts during a scan. The dashboard keeps the latest 25 scan summaries visible; full reports remain stored locally. History entries show elapsed time and can be deleted individually or cleared together.
 
 ## Scan status and data sent
 - `findings`: an advisory matched one or more locked package versions.
@@ -59,7 +61,7 @@ Dashboard uploads are limited to npm `package-lock.json` v2/v3, exact-pin PyPI `
 KAVACH sends package names and exact versions to OSV.dev. When OSV.dev fails, it can send those same coordinates to the npm Registry advisory service. It never sends the uploaded lockfile or project source. When both services are unavailable, a complete exact-coordinate local cache can support an offline report; the report names the cache source and age.
 
 ## Current boundaries and future scope
-The dashboard upgrade trial and characterization-test proposals use the bundled demo fixture. Scanning another project's dependency file and static import impact analysis are read-only. KAVACH does not execute that project's scripts, change its files, or create a pull request. The separate project trial CLI supports dependency installation checks and the UUID migration below. Additional migration rules, ecosystems and automatic pull requests remain future work.
+The demo upgrade trial and characterization-test proposals use bundled fixtures. Dependency scanning and static import impact analysis are read-only. For a supported npm project, an explicitly approved project trial can compare checks and propose targeted source changes in a disposable environment. Review proposed changes in the generated diff before applying them.
 
 For a completed scan with findings, **Export PR draft** downloads a local Markdown description with affected package versions, advisory IDs, supplied fix versions, and a review checklist. It is a human-review starting point only: exporting it does not update dependencies, run project checks, create a branch, or publish a pull request. Clean and incomplete scans cannot produce this draft.
 
@@ -94,9 +96,9 @@ PHP composer.lock uploads and scan:file also check runtime and development packa
 
 In the local dashboard, scan a project's `package-lock.json`, then open **Test an upgrade** in the resulting report. Enter the absolute path to the folder containing that lockfile, a direct dependency, and a newer exact version. Approve the tests and select **Run Docker trial**. The dashboard compares the lockfile fingerprint before running the CLI and saves the trial result with the scan. Rescan older reports once to capture their fingerprint. Linux Docker must be running on the dashboard host.
 
-The dashboard detects the `test` and `build` scripts in the matching project. For a project with only a build script, select **Run build check**. The trial runs `npm run build` before and after the upgrade, with npm pre/post hooks disabled and networking disconnected during the build. The snapshot supports HTML, stylesheets, and common image and font formats alongside the project source. The build result only measures compilation and bundling. The compatibility percentage requires project tests and recorded outcomes.
+The dashboard detects `test`, `build`, and `typecheck` scripts in the matching project. Select **Run build check** or **Run type check** when the corresponding script is available. KAVACH runs the selected script before and after the upgrade, with npm pre/post hooks disabled and networking disconnected during verification. Build snapshots support HTML, stylesheets, and common image and font formats alongside the project source. Build and type-check results cover compilation and static checks. The compatibility percentage requires project tests and recorded outcomes.
 
-The equivalent CLI flag is `--run-project-build`.
+Use `--run-project-build` or `--run-project-typecheck` with the project trial CLI to select either check.
 
 Vulnerability scanning works without Docker. Local automated trials use Linux Docker. For Vite projects, **Run on GitHub Actions without local Docker** runs the build and browser checks on a hosted runner:
 
@@ -120,7 +122,7 @@ The CLI and dashboard show the fraction of the two planned test runs that passed
 
 Choose one outcome. A later successful trial estimates compatibility from the share marked intact among at least three distinct earlier version transitions at the same project path, for the same package, source and target major versions, and test command. Repeat reports for a transition count once, with any regression taking precedence. The current transition is excluded. This historical rate depends on maintainer observations and test coverage. Counts appear from the first recorded outcome. Three through nine outcomes display an early success rate.
 
-Additional import proposals support minimatch majors up to 5 moving to 9 and lru-cache 6 moving to 10. They rewrite simple default value imports to named imports while preserving local names. Review call signatures and runtime behavior separately.
+Additional import proposals support minimatch majors up to 5 moving to 9, lru-cache 6 moving to 10, and [mkdirp](https://github.com/isaacs/node-mkdirp) 1 moving to 3. They rewrite simple default value imports to named imports while preserving local names. A project trial checks the proposed source in the upgrade container and keeps the source checkout untouched. Review the diff and any call signatures or runtime behavior outside the selected check.
 
 To publish a completed trial as a draft PR, use a GitHub token in GH_TOKEN with repository contents and pull-request write access. Public repository review also works anonymously. Run from the KAVACH workspace:
 

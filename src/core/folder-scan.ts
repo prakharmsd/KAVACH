@@ -1,4 +1,12 @@
-export const dependencyFileNames = new Set(["package-lock.json", "packages.lock.json", "composer.lock", "npm-shrinkwrap.json", "requirements.txt", "Cargo.lock", "go.sum"]);
+const jsonFiles = new Set(["package-lock.json", "packages.lock.json", "composer.lock", "npm-shrinkwrap.json", "Pipfile.lock"]);
+const textFiles = new Set(["requirements.txt", "Cargo.lock", "go.sum"]);
+export const dependencyFileNames = new Set([...jsonFiles, ...textFiles]);
+
+export function dependencyFileContentType(fileName: string) {
+  if (jsonFiles.has(fileName)) return "application/json";
+  if (textFiles.has(fileName)) return "text/plain";
+  return undefined;
+}
 const ignoredDirectories = new Set(["node_modules", "vendor", "target", "dist", "build", "venv", "__pycache__"]);
 
 export function folderCandidates<T extends Pick<File, "name" | "webkitRelativePath">>(files: Iterable<T>): T[] {

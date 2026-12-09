@@ -43,7 +43,7 @@ export function testPhase(docker: Docker, phase: string, id: string, manifest: s
     docker([...exec,"npm","ci","--ignore-scripts","--no-audit","--no-fund"], undefined, phase + " dependency install");
     docker(["network","disconnect","bridge",id]);
     docker([...exec,"node","-e",unpack], JSON.stringify(files));
-    const command = script === "build" ? ["run", "build"] : ["test"];
+    const command = script === "test" ? ["test"] : ["run", script];
     docker([...exec,"npm","--ignore-scripts", ...command], undefined, phase + " npm " + command.join(" "));
   } finally { docker(["rm","-f",id]); }
 }

@@ -1,0 +1,16 @@
+{
+  "name": "mkdirp-typecheck-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "mkdirp": "1.0.4"
+  },
+  "devDependencies": {
+    "@types/mkdirp": "1.0.2",
+    "typescript": "5.9.3"
+  }
+}

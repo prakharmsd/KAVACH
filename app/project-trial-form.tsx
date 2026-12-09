@@ -5,6 +5,12 @@ import type { UpgradeChoice } from "@/core/upgrade-suggestions";
 import type { CheckScript } from "@/core/project-check";
 import { useRouter } from "next/navigation";
 
+const checkOptions = {
+  test: { label: "Project tests (npm test)", action: "Run Docker trial", consent: "this project's tests" },
+  build: { label: "Build check (npm run build)", action: "Run build check", consent: "this project's build" },
+  typecheck: { label: "Type check (npm run typecheck)", action: "Run type check", consent: "this project's type check" },
+} satisfies Record<CheckScript, { label: string; action: string; consent: string }>;
+
 export function ProjectTrialForm({ scanId, digest, choices, confirmed }: { scanId: string; digest?: string; choices: UpgradeChoice[]; confirmed: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -70,15 +76,20 @@ export function ProjectTrialForm({ scanId, digest, choices, confirmed }: { scanI
     <label className="project-name-field trial-folder">Local project folder<input name="folder" required value={folder} onChange={e => { setFolder(e.target.value); setApproved(false); }} placeholder="Paste the folder’s full path" />
       <small>In File Explorer, open the folder containing the scanned package-lock.json. Press <kbd>Alt+D</kbd>, then <kbd>Ctrl+C</kbd>, and paste the address here.</small></label>
     {folderPath && <p className="trial-hint" role="status">{verified?.error ?? (verified
-      ? verified.checks.length ? "Choose which project script to run before and after the upgrade." : "No test or build script found in package.json."
+      ? verified.checks.length ? "Choose which project script to run before and after the upgrade." : "No test, build, or typecheck script found in package.json."
       : "Checking package.json for available scripts…")}</p>}
     {verified && verified.checks.length > 0 && <label className="scan-file-choice"><span>Verification</span>
-      <select value={script} onChange={e => { setScript(e.target.value === "build" ? "build" : "test"); setApproved(false); }}>
-        {verified.checks.map(check => <option key={check} value={check}>{check === "build" ? "Build check (npm run build)" : "Project tests (npm test)"}</option>)}
+      <select value={script} onChange={e => {
+        const check = verified.checks.find(option => option === e.target.value);
+        if (check) setScript(check);
+        setApproved(false);
+      }}>
+        {verified.checks.map(check => <option key={check} value={check}>{checkOptions[check].label}</option>)}
       </select></label>}
     {script === "build" && canRun && <p className="trial-hint">Build checks show whether the app compiles and bundles. A compatibility percentage requires project tests and recorded outcomes.</p>}
-    <label className="trial-consent"><input type="checkbox" name="approved" required checked={approved} disabled={!canRun} onChange={e => setApproved(e.target.checked)} /> Allow Linux Docker to install dependencies and run {script === "build" ? "this project's build" : "this project's tests"} for this trial.</label>
-    <button type="submit" className="primary-button" disabled={busy || !canRun}>{busy ? "Trial running…" : script === "build" && canRun ? "Run build check" : "Run Docker trial"}</button>
+    {script === "typecheck" && canRun && <p className="trial-hint">Type checks can catch type errors before and after the upgrade. They do not exercise runtime behavior or provide a compatibility percentage.</p>}
+    <label className="trial-consent"><input type="checkbox" name="approved" required checked={approved} disabled={!canRun} onChange={e => setApproved(e.target.checked)} /> Allow Linux Docker to install dependencies and run {checkOptions[script].consent} for this trial.</label>
+    <button type="submit" className="primary-button" disabled={busy || !canRun}>{busy ? "Trial running…" : checkOptions[script].action}</button>
     </fieldset>{message && <p role="status">{message}</p>}
   </form>;
 }

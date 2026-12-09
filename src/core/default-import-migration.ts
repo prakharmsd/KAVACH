@@ -7,6 +7,13 @@ interface ImportNode {
   specifiers?: { type: string; local: { start: number; end: number; name: string } }[];
 }
 
+export function namedMigrationExport(name: string, fromMajor: number, toMajor: number): string | undefined {
+  if (name === "minimatch" && fromMajor <= 5 && toMajor === 9) return "minimatch";
+  if (name === "lru-cache" && fromMajor === 6 && toMajor === 10) return "LRUCache";
+  if (name === "mkdirp" && fromMajor === 1 && toMajor === 3) return "mkdirp";
+  return undefined;
+}
+
 export function migrateDefaultImport(source: string, moduleName: string, exportName: string) {
   const ast = parser.parse(source, { sourceType: "unambiguous", plugins: ["typescript", "jsx", "importAttributes"] });
   const { body } = ast.program as { body: ImportNode[] };

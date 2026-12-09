@@ -4,21 +4,20 @@ import { mkdir, readFile, writeFile, rename, readdir } from "node:fs/promises";
 import path from "node:path";
 import { historicalEstimate, estimateCompatibility } from "./core/compatibility.ts";
 import { testPhase, collectTestFiles } from "./core/container-tests.ts";
-import { migrateDefaultImport } from "./core/default-import-migration.ts";
+import { migrateDefaultImport, namedMigrationExport } from "./core/default-import-migration.ts";
 import { createHash, randomUUID } from "node:crypto";
 import semver from "semver";
 import { trialInput } from "./core/project-trial.ts";
 import { migrateLodash } from "./core/lodash-migration.ts";
 import { migrateUuid } from "./core/uuid-migration.ts";
-import { availableProjectChecks, matchingLockfile, readProjectFile, type CheckScript } from "./core/project-check.ts";
+import { availableProjectChecks, matchingLockfile, projectCheckFlags, projectCheckScripts, readProjectFile } from "./core/project-check.ts";
 
 const [command, project, name, to, optIn, ...extra] = process.argv.slice(2);
 const run = command === "run";
-const withTests = run && extra.length === 1 && extra[0] === "--run-project-tests";
-const withBuild = run && extra.length === 1 && extra[0] === "--run-project-build";
-const checkScript: CheckScript | undefined = withTests ? "test" : withBuild ? "build" : undefined;
+const checkScript = run && extra.length === 1 ? projectCheckScripts.find(script => projectCheckFlags[script] === extra[0]) : undefined;
+const withTests = checkScript === "test";
 if (!["run", "preview"].includes(command) || !project || !name || !to || (extra.length && !checkScript) || (run ? optIn !== "--allow-container" : optIn !== undefined)) {
-  console.error("Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container [--run-project-tests|--run-project-build]");
+  console.error(`Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container [${Object.values(projectCheckFlags).join("|")}]`);
   process.exit(2);
 }
 const root = path.resolve(project);
@@ -52,8 +51,7 @@ try {
   await propose("package.json", original, JSON.stringify(manifest, null, 2) + "\n");
   const uuidUpgrade = name === "uuid" && semver.major(selection.from) < 7 && [7, 8].includes(semver.major(to));
   const lodashUpgrade = name === "lodash" && semver.major(selection.from) === 3 && semver.major(to) === 4;
-  const namedExport = name === "minimatch" && semver.major(selection.from) <= 5 && semver.major(to) === 9 ? "minimatch"
-    : name === "lru-cache" && semver.major(selection.from) === 6 && semver.major(to) === 10 ? "LRUCache" : undefined;
+  const namedExport = namedMigrationExport(name, semver.major(selection.from), semver.major(to));
   if (uuidUpgrade || lodashUpgrade || namedExport) {
     const migrate = uuidUpgrade ? migrateUuid : lodashUpgrade ? migrateLodash : (src: string) => migrateDefaultImport(src,name,namedExport!);
     let bytes = 0;
@@ -107,7 +105,7 @@ try {
   }
   if (checkScript) {
     const source = await collectTestFiles(root, checkScript);
-    const checkCommand = withBuild ? "npm run build" : "npm test";
+    const checkCommand = withTests ? "npm test" : `npm run ${checkScript}`;
     const docker = (args: string[], input?: string, label?: string) => {
       const result = spawnSync("docker",args,{input,encoding:"utf8",timeout:180000,maxBuffer:8*1024*1024});
       if (label) checks.push({name:label,exit:result.status,diagnostic:((result.stdout ?? "") + (result.stderr ?? "")).slice(-16000)});
@@ -122,7 +120,7 @@ try {
     testPhase(docker,"upgrade","kavach-"+randomUUID(),JSON.stringify(manifest),await readFile(path.join(out,"after/package-lock.json"),"utf8"),source,checkScript);
     if (withTests) evidence.compatibility = await historicalEstimate(path.dirname(out),evidence.cohort,evidence.target);
   }
-  evidence.status = withTests ? "project-tests-passed" : withBuild ? "project-builds-passed" : run ? "dependency-checks-passed" : "preview";
+  evidence.status = checkScript ? `project-${checkScript}s-passed` : run ? "dependency-checks-passed" : "preview";
 } catch (err) {
   evidence.error = String(err);
   process.exitCode = 1;

@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { dependencyFileNames, folderCandidates } from "@/core/folder-scan";
+import { dependencyFileContentType, dependencyFileNames, folderCandidates } from "@/core/folder-scan";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
@@ -42,11 +42,11 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form.get("lockfile");
     const projectName = String(form.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) {
-      setError("Choose package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, requirements.txt, Cargo.lock, or go.sum to scan.");
+      setError("Choose package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, or go.sum to scan.");
       return;
     }
     if (!dependencyFileNames.has(file.name)) {
-      setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, requirements.txt, Cargo.lock, and go.sum files.");
+      setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, and go.sum files.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -63,7 +63,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
       const response = await fetch("/api/scans", {
         method: "POST",
         headers: {
-          "content-type": (file.name.endsWith(".json") || file.name === "composer.lock") ? "application/json" : "text/plain",
+          "content-type": dependencyFileContentType(file.name) ?? "text/plain",
           "x-project-name": projectName,
           "x-input-file": file.name,
           "x-go-offline": String(file.name === "go.sum" && form.has("offlineGo")),
@@ -92,13 +92,13 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form?.get("lockfile");
     const projectName = String(form?.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) { setError("Choose a dependency file before updating the local database."); return; }
-    if (!dependencyFileNames.has(file.name)) { setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, requirements.txt, Cargo.lock, and go.sum files."); return; }
+    if (!dependencyFileNames.has(file.name)) { setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, and go.sum files."); return; }
     if (file.size > MAX_FILE_BYTES) { setError("This dependency file is larger than the 8 MiB limit."); return; }
     if (!projectName) { setError("Add a project label before updating the local database."); return; }
     setBusy(true);
     try {
       const response = await fetch("/api/advisories/refresh", {
-        method: "POST", headers: { "content-type": (file.name.endsWith(".json") || file.name === "composer.lock") ? "application/json" : "text/plain", "x-project-name": projectName, "x-input-file": file.name }, body: file,
+        method: "POST", headers: { "content-type": dependencyFileContentType(file.name) ?? "text/plain", "x-project-name": projectName, "x-input-file": file.name }, body: file,
       });
       const result = await response.json() as CacheResponse;
       if (!response.ok) {
@@ -137,7 +137,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
         </label>
         {mode === "file" ? <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
-          <span><strong>Select a dependency file</strong><small>npm lockfile/shrinkwrap v2/v3, NuGet packages.lock.json, PHP composer.lock, exact PyPI pins, Cargo.lock v3/v4, or Go go.sum · up to 8 MiB</small></span>
+          <span><strong>Select a dependency file</strong><small>npm lockfile/shrinkwrap v2/v3, NuGet packages.lock.json, PHP composer.lock, Pipenv Pipfile.lock, exact PyPI pins, Cargo.lock v3/v4, or Go go.sum · up to 8 MiB</small></span>
           <input name="lockfile" type="file" accept=".json,.txt,.lock,.sum,application/json,text/plain" required />
         </label> : <>
           <label className="lockfile-picker"><span><strong>Select a project folder</strong>

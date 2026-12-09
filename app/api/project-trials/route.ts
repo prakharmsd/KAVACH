@@ -4,7 +4,7 @@ import { access } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { loadStoredScan } from "@/core/scan-history";
-import { availableProjectChecks, matchingLockfile, readProjectFile } from "@/core/project-check";
+import { availableProjectChecks, matchingLockfile, projectCheckFlags, projectCheckScripts, readProjectFile } from "@/core/project-check";
 import { ciInputs } from "@/core/ci-upgrade";
 import { dispatchCiRun, loadCiRun, readCiStatus } from "@/core/ci-upgrade-store";
 import { recordDockerTrial } from "@/core/dashboard-trial";
@@ -64,8 +64,8 @@ export async function POST(request: Request) {
       return fail(message, 400);
     }
   }
-  const script = data.script ?? "test";
-  if (data.approved !== true || ![data.name, data.to].every(v => typeof v === "string" && v.trim()) || !["test", "build"].includes(script))
+  const script = projectCheckScripts.find(check => check === (data.script ?? "test"));
+  if (data.approved !== true || ![data.name, data.to].every(v => typeof v === "string" && v.trim()) || !script)
     return fail("Choose a package, version and check, then approve the Docker trial.", 400);
   if (running) return fail("A dashboard trial is already running.", 409);
   running = true;
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
   try {
     try {
       await run(process.execPath, ["--experimental-strip-types", trialCli,
-        "run", data.folder, data.name, data.to, "--allow-container", script === "build" ? "--run-project-build" : "--run-project-tests"], {
+        "run", data.folder, data.name, data.to, "--allow-container", projectCheckFlags[script]], {
         env: { ...process.env, KAVACH_DASHBOARD_TRIAL_ID: id, KAVACH_SCAN_LOCK_DIGEST: scan.lockDigest },
         cwd: process.cwd(),
         windowsHide: true,

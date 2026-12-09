@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 
-export type CheckScript = "test" | "build";
+export const projectCheckScripts = ["test", "build", "typecheck"] as const;
+export type CheckScript = (typeof projectCheckScripts)[number];
+
+export const projectCheckFlags = {
+  test: "--run-project-tests",
+  build: "--run-project-build",
+  typecheck: "--run-project-typecheck",
+} satisfies Record<CheckScript, string>;
 
 export async function readProjectFile(file: string, limit: number) {
   const stat = await lstat(file);
@@ -19,8 +26,7 @@ export async function matchingLockfile(root: string, expectedDigest?: string) {
 }
 
 export function availableProjectChecks(manifest: { scripts?: Record<string, unknown> }): CheckScript[] {
-  const checks: CheckScript[] = ["test", "build"];
-  return checks.filter(check => {
+  return projectCheckScripts.filter(check => {
     const command = manifest.scripts?.[check];
     return typeof command === "string" && command.trim().length > 0;
   });

@@ -1,10 +1,35 @@
 import { it, expect, vi } from "vitest";
-import { migrateDefaultImport } from "../src/core/default-import-migration";
+import { migrateDefaultImport, namedMigrationExport } from "../src/core/default-import-migration";
 import { testPhase } from "../src/core/container-tests";
 import { publishReviewed } from "../src/core/draft-publication";
+import { availableProjectChecks } from "../src/core/project-check";
+import { dockerVerdict } from "../src/core/upgrade-verdict";
 it("rewrites only the matching runtime default import", () => {
   expect(migrateDefaultImport("import match from 'minimatch';", "minimatch", "minimatch")).toBe("import { minimatch as match } from 'minimatch';");
   expect(migrateDefaultImport("import type Cache from 'lru-cache';", "lru-cache", "LRUCache")).toContain("import type Cache");
+});
+it("proposes a mkdirp 1 → 3 runtime import migration while preserving the local name", () => {
+  const exportName = namedMigrationExport("mkdirp", 1, 3);
+  expect(exportName).toBe("mkdirp");
+  expect(namedMigrationExport("mkdirp", 0, 3)).toBeUndefined();
+  expect(migrateDefaultImport("import makeDir from 'mkdirp';\nawait makeDir('output');", "mkdirp", exportName!))
+    .toBe("import { mkdirp as makeDir } from 'mkdirp';\nawait makeDir('output');");
+});
+
+it("detects and runs a typecheck-only project script after disconnecting networking", () => {
+  expect(availableProjectChecks({ scripts: { typecheck: "tsc --noEmit" } })).toEqual(["typecheck"]);
+  const docker = vi.fn<(args: string[], input?: string, label?: string) => string>(() => "");
+  testPhase(docker, "upgrade", "sample", "{}", "{}", { "index.ts": "export {}" }, "typecheck");
+  const calls = docker.mock.calls;
+  const check = calls.findIndex(([, ,label]) => label === "upgrade npm run typecheck");
+  expect(check).toBeGreaterThan(calls.findIndex(([args]) => args[0] === "network"));
+  expect(calls[check][0]).toEqual(["exec", "-i", "sample", "npm", "--ignore-scripts", "run", "typecheck"]);
+  const checks = ["baseline", "upgrade"].map(phase => ({ name: `${phase} npm run typecheck`, exit: 0, diagnostic: "" }));
+  expect(dockerVerdict({ checkScript: "typecheck", status: "project-typechecks-passed", error: "", checks }))
+    .toMatchObject({ title: "Ready for review", reason: "The type check passed before and after the upgrade." });
+  checks[1].exit = 1;
+  expect(dockerVerdict({ checkScript: "typecheck", status: "incomplete", error: "", checks }))
+    .toMatchObject({ title: "Regression detected" });
 });
 it("disconnects networking before delivering source or running tests", () => {
   const docker = vi.fn(() => "");

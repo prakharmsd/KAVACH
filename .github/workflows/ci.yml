@@ -34,3 +34,5 @@ jobs:
         run: npm run demo:regression
       - name: Check opt-in Docker dependency trial on the bundled fixture
         run: npm run trial:project -- run fixtures/vulnerable-demo-app lodash 4.17.21 --allow-container --run-project-tests
+      - name: Verify the mkdirp migration with before-and-after Docker type checks
+        run: npm run trial:project -- run fixtures/mkdirp-typecheck mkdirp 3.0.1 --allow-container --run-project-typecheck

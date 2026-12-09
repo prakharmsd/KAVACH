@@ -45,16 +45,16 @@ export function ciVerdict(status: CiStatus | undefined, page: string, hasClick =
 }
 
 export function dockerVerdict(report: Pick<DashboardTrial, "status" | "checks" | "error" | "checkScript">): UpgradeVerdict {
-  const build = report.checkScript === "build";
-  const command = build ? "npm run build" : "npm test";
-  const label = build ? "project build" : "project tests";
+  const script = report.checkScript ?? "test";
+  const command = script === "test" ? "npm test" : `npm run ${script}`;
+  const label = { test: "project tests", build: "project build", typecheck: "type check" }[script];
   const coverage = `Configured checks: dependency installation and ${command} before and after the upgrade.`;
   const before = report.checks.find(check => check.name === "baseline " + command);
   const after = report.checks.find(check => check.name === "upgrade " + command);
   if (before?.exit === 0 && typeof after?.exit === "number" && after.exit !== 0) return {
     tone: "regression", title: "Regression detected", reason: `The ${label} passed before the upgrade and failed afterward.`, coverage,
   };
-  if (before?.exit === 0 && after?.exit === 0 && ["project-tests-passed", "project-builds-passed"].includes(report.status)) return {
+  if (before?.exit === 0 && after?.exit === 0 && report.status === `project-${script}s-passed`) return {
     tone: "ready", title: "Ready for review", reason: `The ${label} passed before and after the upgrade.`, coverage,
   };
   return inconclusive(report.error ? report.error.replace(/^Error: /, "") : "The trial did not record a passing check for both versions.",
