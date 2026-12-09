@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ciInputs, ciChecks, ciProgress, ciDuration, githubCliError } from "../src/core/ci-upgrade";
+import { ciInputs, ciChecks, ciProgress, ciDuration, ciAttemptUrl, githubCliError } from "../src/core/ci-upgrade";
 
 const request = { repo: "owner/repo", ref: "main", project: "apps/frontend", name: "vite", to: "6.4.4",
   page: "/", ready: "main", click: "button", expected: ".success", approved: true };
@@ -10,6 +10,12 @@ it("allows only repository-relative projects and loopback-relative smoke pages",
   expect(ciInputs({ ...request, page: "//other.test" })).toBeNull();
   expect(ciInputs({ ...request, expected: "" })).toBeNull();
   expect(ciInputs({ ...request, approved: false })).toBeNull();
+});
+
+it("links an attempt to its own logs and rejects an invalid reference", () => {
+  expect(ciAttemptUrl("owner/repo", 123, 2)).toBe("https://github.com/owner/repo/actions/runs/123/attempts/2");
+  expect(ciAttemptUrl("../repo", 123, 2)).toBeUndefined();
+  expect(ciAttemptUrl("owner/repo", 123, 0)).toBeUndefined();
 });
 
 it("distinguishes queued jobs from running checks and formats completed duration", () => {

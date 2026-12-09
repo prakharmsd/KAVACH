@@ -1,0 +1,37 @@
+# Include in a GitLab project with a Linux shell runner tagged kavach-docker.
+kavach-upgrade:
+  tags: [kavach-docker]
+  rules:
+    - when: manual
+  allow_failure: true
+  script:
+    - |
+      set -eu
+      printf '%s\n' "${KAVACH_COMMIT:-}" | grep -Eq '^[0-9a-f]{40}$' || { echo 'Set KAVACH_COMMIT to a reviewed KAVACH commit SHA'; exit 2; }
+      work_dir=$(mktemp -d)
+      trap 'rm -rf -- "$work_dir"' EXIT
+      git clone --quiet --no-checkout https://github.com/prakharmsd/KAVACH.git "$work_dir"
+      git -C "$work_dir" checkout --quiet --detach "$KAVACH_COMMIT"
+      npm ci --prefix "$work_dir" --ignore-scripts --no-audit --no-fund
+      case "${KAVACH_CHECK:-test}" in
+        test) check=--run-project-tests ;;
+        build) check=--run-project-build ;;
+        typecheck) check=--run-project-typecheck ;;
+        lint) check=--run-project-lint ;;
+        *) echo 'Set KAVACH_CHECK to test, build, typecheck, or lint'; exit 2 ;;
+      esac
+      set +e
+      (cd "$work_dir" && npm run trial:project -- run "$CI_PROJECT_DIR" "${KAVACH_PACKAGE:?Set KAVACH_PACKAGE}" "${KAVACH_VERSION:?Set KAVACH_VERSION}" --allow-container "$check")
+      result=$?
+      set -e
+      mkdir -p "$CI_PROJECT_DIR/kavach-evidence"
+      if [ -d "$work_dir/reports/project-trials" ]; then
+        find "$work_dir/reports/project-trials" -type f \( -name report.json -o -name proposal.diff \) -exec cp -- '{}' "$CI_PROJECT_DIR/kavach-evidence" \;
+      fi
+      exit "$result"
+  artifacts:
+    when: always
+    access: maintainer
+    expire_in: 7 days
+    paths:
+      - kavach-evidence/

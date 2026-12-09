@@ -47,7 +47,7 @@ export function ciVerdict(status: CiStatus | undefined, page: string, hasClick =
 export function dockerVerdict(report: Pick<DashboardTrial, "status" | "checks" | "error" | "checkScript">): UpgradeVerdict {
   const script = report.checkScript ?? "test";
   const command = script === "test" ? "npm test" : `npm run ${script}`;
-  const label = { test: "project tests", build: "project build", typecheck: "type check" }[script];
+  const label = { test: "project tests", build: "project build", typecheck: "type check", lint: "lint check" }[script];
   const coverage = `Configured checks: dependency installation and ${command} before and after the upgrade.`;
   const before = report.checks.find(check => check.name === "baseline " + command);
   const after = report.checks.find(check => check.name === "upgrade " + command);

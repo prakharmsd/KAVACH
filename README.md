@@ -1,6 +1,6 @@
 # KAVACH
 
-KAVACH helps developers inspect dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI or local dashboard to scan npm v2/v3 lockfiles, NuGet `packages.lock.json`, Composer `composer.lock`, PyPI `requirements.txt` and `Pipfile.lock`, Cargo.lock v3/v4, and Go `go.sum`.
+KAVACH helps developers inspect dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI or local dashboard to scan npm v2/v3 lockfiles, NuGet `packages.lock.json`, Composer `composer.lock`, PyPI `requirements.txt` and `Pipfile.lock`, Cargo.lock v3/v4, Go `go.sum`, and Ruby Bundler `Gemfile.lock`.
 
 ## Status
 Competition MVP in active development. KAVACH supports read-only npm, exact-pin PyPI, crates.io, and Go dependency scans, advisory-backed reports, a local dashboard and cache, and a controlled upgrade trial on the bundled fixture. It is not a guarantee of security or an automatic repair tool.
@@ -130,3 +130,27 @@ To publish a completed trial as a draft PR, use a GitHub token in GH_TOKEN with 
     npm run draft:pr -- publish <trial-id> <owner/repo> <base-branch> <review-digest>
 
 Review displays before/after contents for every proposed file and binds the digest to the destination, base commit and proposed content. Publication checks the original files against GitHub, creates a dedicated branch, and opens a draft PR. Reruns recognize a matching branch or existing PR. A changed base or proposal requires a fresh review.
+
+## Dependency guidance and trial evidence
+
+In **Detailed** npm findings, KAVACH labels direct and transitive dependencies. Use **Find parent upgrades** to query the public npm Registry by parent package name for stable candidates. Trial the parent version and rescan the result to verify advisory clearance. When an advisory names multiple fix versions for a direct dependency, KAVACH shows the advisory IDs attached to each candidate.
+
+Refresh the trial result after rerunning it on GitHub. **GitHub Actions attempt history** shows earlier results and attempt-specific logs. When both installed lockfile artifacts are verified, the report links to their dependency diff on the same local KAVACH dashboard.
+
+Upload [Ruby Bundler](https://guides.rubygems.org/gemfile-lock/) `Gemfile.lock` or run `npm run scan:file -- <path-to-Gemfile.lock>` to check exact versions from the public RubyGems source via OSV. Git, path and alternate registry sources produce an incomplete report. Scanning reads the lockfile without invoking Bundler or Ruby.
+
+Use `--run-project-lint` or **Run lint check** to compare a declared lint script in the Docker trial. Use a configuration supported by the project snapshot, such as `eslint.config.mjs`. The [rimraf](https://github.com/isaacs/rimraf) 4 → 5 migration proposes a named import for supported default runtime imports.
+
+## Scheduled and optional hosted automation
+
+KAVACH's GitHub CI repeats the bundled trial suite weekly. Use the [GitLab job template](ci/gitlab-upgrade.yml) in a trusted project to run an opt-in trial on a Linux shell runner tagged `kavach-docker` with Node 24, npm, Git and Linux Docker. Set `KAVACH_COMMIT` to the reviewed KAVACH SHA, `KAVACH_PACKAGE` and `KAVACH_VERSION` to the proposed upgrade, and choose `KAVACH_CHECK` as `test`, `build`, `typecheck`, or `lint`. GitLab retains the trial report and diff as maintainer-access artifacts.
+
+For a KAVACH upgrade PR on GitHub, review the PR and commit first. The commands use authenticated GitHub CLI access.
+
+    npm run proposal:action -- review <owner/repo> <pr-number>
+    npm run proposal:action -- auto-merge <owner/repo> <pr-number> <reviewed-head-commit>
+    npm run proposal:action -- rollback <owner/repo> <pr-number> <reviewed-merge-commit>
+
+Auto-merge requires an open, ready-for-review KAVACH PR and the matching head commit. GitHub applies the repository's merge rules and may merge immediately when its requirements are already satisfied. For a merged upgrade, rollback opens a draft revert PR for review and testing.
+
+KAVACH is available under the [MIT License](LICENSE).

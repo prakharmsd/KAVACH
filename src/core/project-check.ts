@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 
-export const projectCheckScripts = ["test", "build", "typecheck"] as const;
+export const projectCheckScripts = ["test", "build", "typecheck", "lint"] as const;
 export type CheckScript = (typeof projectCheckScripts)[number];
 
 export const projectCheckFlags = {
   test: "--run-project-tests",
   build: "--run-project-build",
   typecheck: "--run-project-typecheck",
+  lint: "--run-project-lint",
 } satisfies Record<CheckScript, string>;
 
 export async function readProjectFile(file: string, limit: number) {

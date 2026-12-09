@@ -1,4 +1,5 @@
 import type { NpmLockedPackage, PackageEcosystem } from "./npm-lock.ts";
+import type { FindingGuidance } from "./upgrade-suggestions.ts";
 
 export interface OsvAffectedRange {
   type?: string;
@@ -39,6 +40,7 @@ export interface AuditReport {
   packagesScanned: number;
   vulnerablePackages: number;
   findings: PackageScan[];
+  npmGuidance?: Record<string, FindingGuidance>;
   error?: string;
   providerErrors?: string[];
   cacheUpdatedAt?: string;

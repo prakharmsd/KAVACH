@@ -4,9 +4,22 @@ import { testPhase } from "../src/core/container-tests";
 import { publishReviewed } from "../src/core/draft-publication";
 import { availableProjectChecks } from "../src/core/project-check";
 import { dockerVerdict } from "../src/core/upgrade-verdict";
+import { proposalActionArgs, type ProposalPullRequest } from "../src/core/proposal-actions";
 it("rewrites only the matching runtime default import", () => {
   expect(migrateDefaultImport("import match from 'minimatch';", "minimatch", "minimatch")).toBe("import { minimatch as match } from 'minimatch';");
   expect(migrateDefaultImport("import type Cache from 'lru-cache';", "lru-cache", "LRUCache")).toContain("import type Cache");
+});
+
+it("binds auto-merge and draft rollback to the reviewed KAVACH pull request commits", () => {
+  const head = "a".repeat(40);
+  const merged = "b".repeat(40);
+  const pr: ProposalPullRequest = { headRefName: "kavach/upgrade-0123456789abcdef", headRefOid: head, state: "OPEN",
+    isDraft: false, isCrossRepository: false, mergeCommit: null };
+  expect(proposalActionArgs("auto-merge", "owner/repo", "42", pr, head)).toContain("--match-head-commit");
+  expect(() => proposalActionArgs("auto-merge", "owner/repo", "42", pr, merged)).toThrow(/reviewed/);
+  expect(() => proposalActionArgs("auto-merge", "owner/repo", "42", { ...pr, isDraft: true }, head)).toThrow(/draft/i);
+  expect(proposalActionArgs("rollback", "owner/repo", "42", { ...pr, state: "MERGED", mergeCommit: { oid: merged } }, merged))
+    .toEqual(["pr", "revert", "42", "--repo", "github.com/owner/repo", "--draft"]);
 });
 it("proposes a mkdirp 1 → 3 runtime import migration while preserving the local name", () => {
   const exportName = namedMigrationExport("mkdirp", 1, 3);
@@ -14,6 +27,12 @@ it("proposes a mkdirp 1 → 3 runtime import migration while preserving the loca
   expect(namedMigrationExport("mkdirp", 0, 3)).toBeUndefined();
   expect(migrateDefaultImport("import makeDir from 'mkdirp';\nawait makeDir('output');", "mkdirp", exportName!))
     .toBe("import { mkdirp as makeDir } from 'mkdirp';\nawait makeDir('output');");
+});
+
+it("limits the rimraf named-import migration to a version pair with the promise-based API", () => {
+  expect(namedMigrationExport("rimraf", 4, 5)).toBe("rimraf");
+  expect(namedMigrationExport("rimraf", 3, 5)).toBeUndefined();
+  expect(migrateDefaultImport("import remove from 'rimraf';", "rimraf", "rimraf")).toBe("import { rimraf as remove } from 'rimraf';");
 });
 
 it("detects and runs a typecheck-only project script after disconnecting networking", () => {
@@ -31,6 +50,13 @@ it("detects and runs a typecheck-only project script after disconnecting network
   checks[1].exit = 1;
   expect(dockerVerdict({ checkScript: "typecheck", status: "incomplete", error: "", checks }))
     .toMatchObject({ title: "Regression detected" });
+});
+
+it("verifies a lint-only npm project using the same isolated command on each version", () => {
+  expect(availableProjectChecks({ scripts: { lint: "eslint ." } })).toEqual(["lint"]);
+  const docker = vi.fn<(args: string[], input?: string, label?: string) => string>(() => "");
+  testPhase(docker, "baseline", "sample", "{}", "{}", {}, "lint");
+  expect(docker.mock.calls).toContainEqual([["exec", "-i", "sample", "npm", "--ignore-scripts", "run", "lint"], undefined, "baseline npm run lint"]);
 });
 it("disconnects networking before delivering source or running tests", () => {
   const docker = vi.fn(() => "");

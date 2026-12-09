@@ -3,15 +3,33 @@
 import { useState } from "react";
 import { fixedVersionsFor } from "@/core/report";
 import { buildRemediationDraft } from "@/core/remediation-draft";
-import type { AuditReport, OsvVulnerability } from "@/core/types";
+import type { AuditReport, OsvVulnerability, PackageScan } from "@/core/types";
+import { npmFixCandidates } from "@/core/upgrade-suggestions";
 import { downloadMarkdown } from "./download-markdown";
+import { ParentUpgradeCandidates } from "./parent-upgrade-candidates";
 
 function severity(vulnerability: OsvVulnerability): string {
   return vulnerability.database_specific?.severity ?? vulnerability.severity?.[0]?.score ?? "Severity not provided";
 }
 function utcLabel(value: string): string { return `${value.slice(0, 19).replace("T", " ")} UTC`; }
 
-export function ReportViewToggle({ report }: { report: AuditReport | null }) {
+function relationship(report: AuditReport, item: PackageScan, direct?: string[]) {
+  if ((item.package.ecosystem ?? report.ecosystem ?? "npm") !== "npm") return undefined;
+  const entry = report.npmGuidance && Object.hasOwn(report.npmGuidance, item.package.path) ? report.npmGuidance[item.package.path] : undefined;
+  if (entry) return entry;
+  if (!direct) return undefined;
+  if (item.package.path !== `node_modules/${item.package.name}`) return { relationship: "transitive" as const, parents: [] };
+  if (direct.includes(item.package.name)) return { relationship: "direct" as const, parents: [] };
+  return undefined;
+}
+
+function transitiveAction(item: PackageScan, parents: string[]) {
+  return parents.length
+    ? `Check for a newer release of ${parents.join(", ")} that resolves a patched ${item.package.name}. Run your project checks and rescan the resulting lockfile.`
+    : `Run npm explain ${item.package.name} in your project to find which dependency brings it in. Review an upgrade to that dependency and rescan the resulting lockfile.`;
+}
+
+export function ReportViewToggle({ report, direct, scanId }: { report: AuditReport | null; direct?: string[]; scanId?: string }) {
   const [view, setView] = useState<"simple" | "detailed" | "technical">("simple");
   const draft = report ? buildRemediationDraft(report) : null;
   function exportDraft() {
@@ -33,7 +51,17 @@ export function ReportViewToggle({ report }: { report: AuditReport | null }) {
         {report.providerErrors && <div className="detailed-warning"><strong>Provider/cache notes</strong><ul>{report.providerErrors.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
         <h3>Findings, fixes, and next steps</h3>
         {report.findings.length === 0 ? <p className="detailed-empty">{report.status === "clean" ? "No known advisory matched these exact package versions in this data snapshot. Keep dependencies current and rescan after updates." : "KAVACH could not verify all packages. Do not interpret this result as clean; restore provider access or populate the local cache, then scan again."}</p>
-          : report.findings.map((item) => <section className="detailed-package" key={`${item.package.name}-${item.package.version}`}><h4>{item.package.name} <code>{item.package.version}</code></h4><p className="detailed-path">Lockfile location: <code>{item.package.path}</code></p>
+          : report.findings.map((item) => {
+            const link = relationship(report, item, direct);
+            const candidates = link?.relationship === "direct" ? npmFixCandidates(item) : [];
+            const registryParents = Object.keys(link?.registryParents ?? {});
+            return <section className="detailed-package" key={item.package.path}><h4>{item.package.name} <code>{item.package.version}</code></h4><p className="detailed-path">Lockfile location: <code>{item.package.path}</code>{link && ` · ${link.relationship === "direct" ? "Direct dependency" : "Transitive dependency"}`}</p>
+            {link?.relationship === "transitive" && <p>{transitiveAction(item, link.parents)}</p>}
+            {scanId && registryParents.length > 0 && <ParentUpgradeCandidates scanId={scanId} location={item.package.path} parents={registryParents} />}
+            {candidates.length > 1 && <details><summary>Compare {candidates.length} advisory-listed versions</summary>
+              <p>Each row shows which advisories name that exact fixed version. Run a trial and rescan the candidate you choose.</p>
+              <ul>{candidates.map(candidate => <li key={candidate.version}><code>{candidate.version}</code> · {candidate.advisories.join(", ")}</li>)}</ul>
+            </details>}
             {item.vulnerabilities.map((vulnerability) => {
               const ecosystem = item.package.ecosystem ?? report.ecosystem ?? "npm";
               const fixed = fixedVersionsFor(vulnerability, item.package.name, item.package.version, ecosystem);
@@ -41,16 +69,21 @@ export function ReportViewToggle({ report }: { report: AuditReport | null }) {
               const affected = (vulnerability.affected ?? []).filter((entry) => (!entry.package?.name || entry.package.name === item.package.name) && (!entry.package?.ecosystem || entry.package.ecosystem === ecosystem));
               return <article className="detailed-advisory" key={vulnerability.id}><div className="detailed-advisory-head"><strong>{vulnerability.summary ?? vulnerability.id}</strong><span>{vulnerability.id} · {severity(vulnerability)}</span></div>
                 {vulnerability.details && <p>{vulnerability.details}</p>}
-                <dl><dt>Installed version</dt><dd>{item.package.version}</dd><dt>Affected versions recorded</dt><dd>{affected.map((entry) => entry.versions?.join(", ") || (entry.ranges?.length ? entry.ranges.map((range) => JSON.stringify(range.events ?? [])).join("; ") : "Not specified")).join("; ") || "Not specified"}</dd><dt>Fix information</dt><dd>{fixed.length ? `Advisory lists fixed version(s): ${fixed.join(", ")}` : "No fixed version was supplied by this advisory source."}</dd><dt>Suggested action</dt><dd>{fixed.length && ecosystem === "PyPI" ? `Review the upstream advisory and release notes, choose a compatible patched ${item.package.name} version, run your project checks, then rescan.` : fixed.length ? `Review release notes and compatibility, upgrade ${item.package.name} to ${fixed.join(" or ")}, run your project checks, then rescan.` : `Check the upstream advisory and package release history for a patched version. If none exists, consider removing or replacing this dependency, then rescan.`}</dd></dl>
+                <dl><dt>Installed version</dt><dd>{item.package.version}</dd><dt>Affected versions recorded</dt><dd>{affected.map((entry) => entry.versions?.join(", ") || (entry.ranges?.length ? entry.ranges.map((range) => JSON.stringify(range.events ?? [])).join("; ") : "Not specified")).join("; ") || "Not specified"}</dd><dt>Fix information</dt><dd>{fixed.length ? `Advisory lists fixed version(s): ${fixed.join(", ")}` : "No fixed version was supplied by this advisory source."}</dd>{link?.relationship !== "transitive" && <><dt>Suggested action</dt><dd>{fixed.length ? `Review the advisory and release notes, choose a compatible patched ${item.package.name} version, run your project checks, then rescan.` : `Check the upstream advisory and package release history for a patched version. If none exists, consider removing or replacing this dependency, then rescan.`}</dd></>}</dl>
                 {refs.length > 0 && <div className="detailed-links">References: {refs.map((ref) => <a key={ref.url} href={ref.url} target="_blank" rel="noreferrer">{ref.url}</a>)}</div>}
               </article>;
             })}
-          </section>)}
+          </section>; })}
       </div> : report.findings.length === 0 ? <div className="empty-state compact-empty" aria-live="polite"><div className="empty-icon">{report.status === "clean" ? "✓" : "!"}</div><h3>{report.status === "clean" ? "No known vulnerabilities found" : "No findings available"}</h3><p>{report.status === "clean" ? `No known advisory matched these package versions in ${report.dataSource ?? "the selected data source"}. This is not a guarantee of security.` : "The scan did not return findings; check the scan status and provider messages above."}</p></div>
       : <div className="simple-report" aria-live="polite">
       <h3>{report.vulnerablePackages} {report.vulnerablePackages === 1 ? "package needs" : "packages need"} attention</h3>
       <p>These exact versions matched published security advisories. Review the fix suggestion and update safely.</p>
-      {report.findings.map((item) => <div className="simple-finding" key={`${item.package.name}-${item.package.version}`}><strong>{item.package.name}</strong><span>Installed version: {item.package.version}</span><ul>{item.vulnerabilities.map((v) => { const ecosystem = item.package.ecosystem ?? report.ecosystem ?? "npm"; const fixed = fixedVersionsFor(v, item.package.name, item.package.version, ecosystem); const label = ecosystem === "PyPI" ? "Advisory fixed version(s)" : "Suggested fix"; return <li key={v.id}>{v.summary ?? v.id}{fixed.length > 0 ? ` · ${label}: ${fixed.join(", ")}` : " · No fix version recorded"}</li>; })}</ul></div>)}
+      {report.findings.map((item) => {
+        const link = relationship(report, item, direct);
+        return <div className="simple-finding" key={item.package.path}><strong>{item.package.name}</strong><span>Installed version: {item.package.version}{link && ` · ${link.relationship === "direct" ? "Direct" : "Transitive"}`}</span>
+          {link?.relationship === "transitive" && <p>{transitiveAction(item, link.parents)}</p>}
+          <ul>{item.vulnerabilities.map((v) => { const ecosystem = item.package.ecosystem ?? report.ecosystem ?? "npm"; const fixed = fixedVersionsFor(v, item.package.name, item.package.version, ecosystem); return <li key={v.id}>{v.summary ?? v.id}{fixed.length > 0 ? ` · Advisory fix: ${fixed.join(", ")}` : " · No fix version recorded"}</li>; })}</ul></div>;
+      })}
     </div>}
   </>;
 }

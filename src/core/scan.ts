@@ -4,6 +4,7 @@ import { parseNpmLock } from "./npm-lock.ts";
 import { scanWithAdvisoryFallback, type AdvisoryScanOptions } from "./advisory-scan.ts";
 import { buildIncompleteReport } from "./report.ts";
 import type { AuditReport } from "./types.ts";
+import { npmFindingGuidance } from "./upgrade-suggestions.ts";
 
 function readableError(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -17,10 +18,12 @@ export async function scanNpmProject(
   const absolutePath = path.resolve(projectPath);
   const targetName = path.basename(absolutePath) || "npm-project";
   let packages = [] as ReturnType<typeof parseNpmLock>;
+  let lock: unknown;
 
   try {
     const rawLock = await readFile(path.join(absolutePath, "package-lock.json"), "utf8");
-    packages = parseNpmLock(JSON.parse(rawLock) as unknown);
+    lock = JSON.parse(rawLock);
+    packages = parseNpmLock(lock);
   } catch (error) {
     const reason = error instanceof Error && error.name === "SyntaxError"
       ? "package-lock.json is not valid JSON"
@@ -30,5 +33,7 @@ export async function scanNpmProject(
     return buildIncompleteReport(targetName, 0, reason);
   }
 
-  return scanWithAdvisoryFallback(packages, targetName, options);
+  const report = await scanWithAdvisoryFallback(packages, targetName, options);
+  report.npmGuidance = npmFindingGuidance(lock, report.findings);
+  return report;
 }

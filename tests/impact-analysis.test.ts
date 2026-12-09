@@ -42,6 +42,8 @@ describe("read-only source import impact analysis", () => {
       'const lazy = import("demo-package");',
       'type RemoteModule = import("demo-package").Thing;',
       'const required = require("demo-package/legacy");',
+      'const resolved = require.resolve("demo-package/legacy");',
+      'const withOptions = import("demo-package", { with: { type: "json" } });',
       'import local from "./local.js";',
       'import fs from "node:fs";',
       'const dynamicName = "demo-package";',
@@ -69,7 +71,7 @@ describe("read-only source import impact analysis", () => {
         packageName: "demo-package",
         installedVersions: ["1.2.3"],
         advisoryIds: ["GHSA-another", "GHSA-demo"],
-        referenceCount: 5,
+        referenceCount: 7,
         sourceFiles: ["src/app.ts", "src/other.jsx"],
       },
     ]);

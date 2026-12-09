@@ -30,6 +30,12 @@ export async function POST(request: Request) {
       if (data.action !== "ci-start") {
         const record = await loadCiRun(scan.id);
         if (!record) return fail("No CI trial saved for this scan.", 404);
+        if (data.action === "ci-status" && data.attempt !== undefined) {
+          if (!Number.isSafeInteger(data.attempt) || data.attempt < 1) return fail("Choose a valid workflow attempt.", 400);
+          const run = data.runId === record.id ? record : record.previous.find(run => run.id === data.runId);
+          if (!run) return fail("This workflow run is not saved for the scan.", 404);
+          return Response.json(await readCiStatus(run, data.attempt));
+        }
         if (data.runId !== undefined && data.runId !== record.id) {
           return fail("A newer CI trial was saved. Refresh this report to view it.", 409);
         }

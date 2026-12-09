@@ -17,6 +17,14 @@ export interface UpgradeReport {
   advisoryNote?: string;
   localEvidence?: string;
   localDiff?: string;
+  diffUrl?: string;
+}
+
+function safeDiffUrl(value: string | undefined) {
+  if (!value || !URL.canParse(value) || /[\s()<>]/.test(value)) return false;
+  const url = new URL(value);
+  return (url.protocol === "http:" || url.protocol === "https:") && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
+    !url.username && !url.password && !url.hash && url.pathname === "/api/project-trials/diff";
 }
 
 function text(value: string) {
@@ -52,7 +60,8 @@ export function formatUpgradeReport(report: UpgradeReport): string {
     ] as const) {
       lines.push(`### ${title} (${findings.length})`, "");
       for (const finding of findings) {
-        lines.push(`- ${text(finding.name)} · ${text(finding.id)} · ${text(finding.before.join(", ") || "None")} → ${text(finding.after.join(", ") || "None")}`);
+        const relationship = finding.relationship === "mixed" ? "direct and transitive" : finding.relationship;
+        lines.push(`- ${text(finding.name)} · ${text(finding.id)}${relationship ? ` · ${text(relationship)}` : ""} · ${text(finding.before.join(", ") || "None")} → ${text(finding.after.join(", ") || "None")}`);
       }
       if (findings.length) lines.push("");
     }
@@ -66,10 +75,11 @@ export function formatUpgradeReport(report: UpgradeReport): string {
   if (report.commit && /^[a-f\d]{40}$/i.test(report.commit)) lines.push(`- Commit · ${report.commit}`);
   else lines.push("- Commit unavailable for this trial.");
   if (report.attempt) lines.push(`- CI attempt · ${report.attempt}`);
-  if (report.runUrl && /^https:\/\/github\.com\/[a-z\d-]+\/[a-z\d._-]+\/actions\/runs\/\d+$/i.test(report.runUrl)) {
+  if (report.runUrl && /^https:\/\/github\.com\/[a-z\d-]+\/[a-z\d._-]+\/actions\/runs\/\d+(?:\/attempts\/\d+)?$/i.test(report.runUrl)) {
     lines.push(`- [GitHub Actions run and logs](${report.runUrl})`);
   }
   if (report.localEvidence) lines.push(`- Local evidence · ${text(report.localEvidence)}`);
   if (report.localDiff) lines.push(`- Local proposal diff · ${text(report.localDiff)}`);
+  if (report.diffUrl && safeDiffUrl(report.diffUrl)) lines.push(`- [Download dependency diff](${report.diffUrl}) from this KAVACH dashboard.`);
   return lines.join("\n").trimEnd() + "\n";
 }

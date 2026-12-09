@@ -10,15 +10,14 @@ export interface CompatibilitySummary {
 
 export function compatibilityCopy(trial: CompatibilitySummary) {
   const upgrade = trial.project + " · " + trial.name + (trial.from ? " " + trial.from : "") + " → " + trial.to;
-  if (trial.checkScript === "build" || trial.checkScript === "typecheck") {
+  if (trial.checkScript && trial.checkScript !== "test") {
     const { passed, planned } = trial.testChecks;
-    const build = trial.checkScript === "build";
-    const label = build ? "Build" : "Type check";
+    const [label, plural] = { build: ["Build", "builds"], typecheck: ["Type check", "type checks"], lint: ["Lint check", "lint checks"] }[trial.checkScript];
     return {
       upgrade,
       headline: trial.status === `project-${trial.checkScript}s-passed` ? `${label} passed before and after` : `${label} verification incomplete`,
       basis: "A compatibility percentage requires project tests and comparable upgrade outcomes.",
-      tests: `${passed} of ${planned} planned ${build ? "builds" : "type checks"} passed.`,
+      tests: `${passed} of ${planned} planned ${plural} passed.`,
     };
   }
   const { count, intact } = trial.compatibility;

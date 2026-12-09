@@ -1,5 +1,5 @@
 const jsonFiles = new Set(["package-lock.json", "packages.lock.json", "composer.lock", "npm-shrinkwrap.json", "Pipfile.lock"]);
-const textFiles = new Set(["requirements.txt", "Cargo.lock", "go.sum"]);
+const textFiles = new Set(["requirements.txt", "Cargo.lock", "go.sum", "Gemfile.lock"]);
 export const dependencyFileNames = new Set([...jsonFiles, ...textFiles]);
 
 export function dependencyFileContentType(fileName: string) {

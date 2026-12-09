@@ -11,6 +11,9 @@ interface BabelNode {
   literal?: unknown;
   arguments?: unknown[];
   callee?: unknown;
+  object?: unknown;
+  property?: unknown;
+  computed?: boolean;
   name?: unknown;
   value?: unknown;
   body?: unknown;
@@ -99,9 +102,13 @@ function collectReferences(source: BabelNode, targets: Set<string>): Map<string,
     } else if (current.type === "CallExpression" && Array.isArray(current.arguments)) {
       const args = current.arguments;
       const callee = current.callee;
-      if (args.length === 1 && callee !== null && typeof callee === "object") {
+      if (args.length > 0 && callee !== null && typeof callee === "object") {
         const calleeNode = callee as BabelNode;
-        if (calleeNode.type === "Import" || (calleeNode.type === "Identifier" && calleeNode.name === "require")) {
+        const object = calleeNode.object as BabelNode | undefined;
+        const property = calleeNode.property as BabelNode | undefined;
+        const requireResolve = calleeNode.type === "MemberExpression" && !calleeNode.computed && object?.type === "Identifier" &&
+          object.name === "require" && property?.type === "Identifier" && property.name === "resolve";
+        if (calleeNode.type === "Import" || requireResolve || (calleeNode.type === "Identifier" && calleeNode.name === "require" && args.length === 1)) {
           add(moduleSpecifier(args[0]));
         }
       }

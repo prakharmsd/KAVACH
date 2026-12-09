@@ -77,13 +77,14 @@ export async function dispatchCiRun(scanId: string, digest: string, input: Omit<
   }
 }
 
-export async function readCiStatus(run: CiRun): Promise<CiStatus> {
+export async function readCiStatus(run: CiRun, attempt?: number): Promise<CiStatus> {
   const endpoint = `repos/${run.repo}/actions/runs/${run.id}`;
-  const [workflow, result] = await Promise.all([
-    gh<Pick<CiStatus, "status" | "conclusion"> & { run_attempt: number; head_sha: string; created_at: string; updated_at: string }>(endpoint),
-    gh<{ jobs: Parameters<typeof ciProgress>[0] }>(endpoint + "/jobs"),
-  ]);
+  if (attempt !== undefined && (!Number.isSafeInteger(attempt) || attempt < 1)) throw new Error("Choose a valid workflow attempt.");
+  const workflow = await gh<Pick<CiStatus, "status" | "conclusion"> & {
+    run_attempt: number; head_sha: string; created_at: string; run_started_at?: string; updated_at: string;
+  }>(attempt === undefined ? endpoint : `${endpoint}/attempts/${attempt}`);
+  const result = await gh<{ jobs: Parameters<typeof ciProgress>[0] }>(`${endpoint}/attempts/${workflow.run_attempt}/jobs`);
   return { status: workflow.status, conclusion: workflow.conclusion, runAttempt: workflow.run_attempt,
-    commit: workflow.head_sha, createdAt: workflow.created_at, completedAt: workflow.status === "completed" ? workflow.updated_at : undefined,
+    commit: workflow.head_sha, createdAt: workflow.run_started_at ?? workflow.created_at, completedAt: workflow.status === "completed" ? workflow.updated_at : undefined,
     checks: ciChecks(result.jobs), jobs: ciProgress(result.jobs) };
 }

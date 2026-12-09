@@ -6,8 +6,20 @@ The offline Go archive, opt-in Docker trial and UUID migration shipped in `1781a
 
 
 ## Ship checklist
-- Public GitHub repository with meaningful commit history, `AGENTS.md`, tests, and no credentials or private target-repository data. **Done.**
-- Runnable fresh-clone setup instructions. **Documented and verified from local clone `0fd7c3d`; hosted rerun pending.**
+- The public GitHub repository includes commit history, `AGENTS.md`, and tests. The local release candidate adds the MIT License. **Publishing the release and checking the final release links signed out are pending.**
+- Runnable fresh-clone setup instructions. **Verified on Windows from `b443f20`. [Hosted CI](https://github.com/prakharmsd/KAVACH/actions/runs/48356254208) passed on its follow-up `3c986a6`.**
 - Dashboard maker credit verified in the rendered browser preview.
 - Three-minute walkthrough outline: [`09-demo.md`](09-demo.md). **Prepared; clean-checkout screenshot saved; recording pending.**
 - Submission form fields checked against the actual repository, Evidence Pack, and release. **Pending.**
+
+## Clean Windows checkout validation
+
+Commit `c48f0aa` was cloned into a disposable Windows directory with Node 24.20.0, npm 11.19.0, an empty npm cache, and no existing reports. `npm ci`, all 111 tests, type checking, and the production build passed. The production dashboard rendered the caught regression, completed a live read-only npm fixture scan through OSV.dev, and rejected malformed lockfile JSON with HTTP 400. The controlled Lodash 4.17.20 to 4.18.1 upgrade passed. A separate attempt targeting 4.17.21 was rejected because it did not cover all current baseline advisory fixes.
+
+After the approved push, the hosted Linux validation job passed in 37 seconds. It ran the unit tests, type check, dashboard build, fixture tests, bundled regression demo, and opt-in Docker dependency trial. [GitHub Actions run](https://github.com/prakharmsd/KAVACH/actions/runs/48350353120)
+
+## Public checkout validation for b443f20
+
+An unauthenticated public clone of `b443f20` on Windows passed `npm ci` with an empty cache, all 115 tests, type checking, and the production build. The clean dashboard displayed the bundled regression, saved a live OSV fixture scan with findings, and rejected malformed JSON with HTTP 400. Hosted CI passed the existing checks and caught a permission error in the new Docker type-check fixture. [Initial hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/48354669609)
+
+The approved fix in `3c986a6` passed the local test suite, type check, and build. Hosted Linux validation completed successfully in 37 seconds, with 115 tests passing and `2 of 2 planned type checks passed` for the Docker `mkdirp` upgrade. [Successful hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/48356254208)

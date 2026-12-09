@@ -25,6 +25,12 @@ export type CiRunRecord = CiRun & {
   recordedAt: number;
   previous: (CiRun & { recordedAt: number })[];
 };
+
+export function ciAttemptUrl(repo: string, id: number, attempt: number) {
+  if (!/^[a-z\d-]+\/[a-z\d_.-]+$/i.test(repo) || !Number.isSafeInteger(id) || id < 1 ||
+    !Number.isSafeInteger(attempt) || attempt < 1) return undefined;
+  return `https://github.com/${repo}/actions/runs/${id}/attempts/${attempt}`;
+}
 export interface CiStatus {
   status: string;
   conclusion: string | null;

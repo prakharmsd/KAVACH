@@ -11,6 +11,7 @@ export function namedMigrationExport(name: string, fromMajor: number, toMajor: n
   if (name === "minimatch" && fromMajor <= 5 && toMajor === 9) return "minimatch";
   if (name === "lru-cache" && fromMajor === 6 && toMajor === 10) return "LRUCache";
   if (name === "mkdirp" && fromMajor === 1 && toMajor === 3) return "mkdirp";
+  if (name === "rimraf" && fromMajor === 4 && toMajor === 5) return "rimraf";
   return undefined;
 }
 

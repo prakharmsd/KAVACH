@@ -125,7 +125,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <div><p className="section-kicker">WHAT NEEDS ATTENTION</p><h2>Vulnerability findings</h2></div>
             <span className="count-pill">{findingCount} TOTAL</span>
           </div>
-          <ReportViewToggle report={report} />
+          <ReportViewToggle report={report} scanId={selectedScan?.id} direct={selectedScan?.directPackages} />
           <div className="panel-foot"><span>DATA SOURCE</span><strong>{report?.dataSource ?? "OSV.dev"}</strong><span className="foot-separator">/</span><span>SCAN TIME</span><strong>{report ? new Date(report.generatedAt).toLocaleString() : "Not run"}</strong>{report?.cacheUpdatedAt && <><span className="foot-separator">/</span><span>CACHE</span><strong>{new Date(report.cacheUpdatedAt).toLocaleString()}</strong></>}</div>
         </article>
 

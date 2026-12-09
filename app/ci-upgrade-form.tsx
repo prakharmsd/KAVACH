@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
+import { ciAttemptUrl, ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
 import type { UpgradeChoice } from "@/core/upgrade-suggestions";
 import { ciVerdict, preferredTrial, type UpgradeVerdict } from "@/core/upgrade-verdict";
 import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
@@ -19,6 +19,37 @@ async function ciRequest<T>(body: Record<string, unknown>, signal?: AbortSignal)
 
 const labels: Record<string, string> = { success: "Passed", failure: "Failed", skipped: "Skipped", cancelled: "Cancelled", pending: "Pending" };
 
+function AttemptHistory({ scanId, run, latest }: { scanId: string; run: CiRunRecord; latest: number }) {
+  const [result, setResult] = useState<CiStatus>();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function lookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const attempt = Number(new FormData(event.currentTarget).get("attempt"));
+    setBusy(true);
+    setResult(undefined);
+    setMessage("");
+    try { setResult(await ciRequest<CiStatus>({ action: "ci-status", scanId, runId: run.id, attempt })); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Could not load the attempt."); }
+    finally { setBusy(false); }
+  }
+  const logs = result?.runAttempt && ciAttemptUrl(run.repo, run.id, result.runAttempt);
+  return <details className="trial-evidence"><summary>GitHub Actions attempt history</summary>
+    <form onSubmit={lookup} className="trial-form">
+      <label className="project-name-field">Earlier attempt <input type="number" name="attempt" min="1" max={latest - 1} defaultValue={latest - 1} required /></label>
+      <button className="secondary-button" disabled={busy}>{busy ? "Loading…" : "View attempt"}</button>
+    </form>
+    {message && <p role="alert">{message}</p>}
+    {result && <div className="local-results" aria-live="polite">
+      <h3>Attempt {result.runAttempt} · {labels[result.conclusion ?? "pending"] ?? result.conclusion}</h3>
+      <ul>{result.checks.map(check => <li key={check.phase + check.check}>
+        {check.phase === "baseline" ? "Before upgrade" : "After upgrade"} · {check.check} · {labels[check.result] ?? check.result}
+      </li>)}</ul>
+      {logs && <a href={logs} target="_blank" rel="noreferrer">View logs for attempt {result.runAttempt} ↗</a>}
+    </div>}
+  </details>;
+}
+
 export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, dockerExport, dockerHistory }: {
   scanId: string;
   saved: CiRunRecord | null;
@@ -33,6 +64,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState("");
+  const [pollVersion, setPollVersion] = useState(0);
   const [now, setNow] = useState<number>();
   const [advisory, setAdvisory] = useState<{ key: string; result?: CiAdvisoryEvidence; error?: string }>();
   const [retryAdvisories, setRetryAdvisories] = useState(0);
@@ -62,7 +94,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
     }
     void poll();
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [run, scanId]);
+  }, [run, scanId, pollVersion]);
 
   const runId = run?.id;
   const attempt = status?.status === "completed" ? status.runAttempt : undefined;
@@ -119,7 +151,10 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
     verdict = { ...verdict, tone: "inconclusive", title: "Inconclusive",
       reason: "The compatibility checks passed, but the advisory comparison found security issues that need review." };
   }
-  const runUrl = run ? `https://github.com/${run.repo}/actions/runs/${run.id}` : undefined;
+  const runUrl = run ? (status?.runAttempt ? ciAttemptUrl(run.repo, run.id, status.runAttempt) : undefined) ??
+    `https://github.com/${run.repo}/actions/runs/${run.id}` : undefined;
+  const diffPath = comparison?.hasDiff && attempt && runId
+    ? `/api/project-trials/diff?${new URLSearchParams({ scan: scanId, run: String(runId), attempt: String(attempt) })}` : undefined;
   const checkingAdvisories = Boolean(attempt && artifactsReady && !visibleAdvisory);
   const exportable = current === "docker" ? dockerExport : run && verdict && status?.status === "completed" ? {
     project: run.repo + " · " + run.project, dependency: run.name, from: comparison?.from,
@@ -146,9 +181,12 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
       </> : <p>No upgrade was tested in this scan. Choose GitHub Actions or Docker to run a trial.</p>}
     </div>
     {exportable && <button type="button" className="secondary-button" disabled={current === "ci" && checkingAdvisories}
-      onClick={() => downloadMarkdown(formatUpgradeReport(exportable), `kavach-upgrade-${current === "ci" ? run?.id : scanId}.md`)}>
+      onClick={() => downloadMarkdown(formatUpgradeReport({ ...exportable,
+        diffUrl: current === "ci" && diffPath ? new URL(diffPath, window.location.origin).href : undefined,
+      }), `kavach-upgrade-${current === "ci" ? run?.id : scanId}.md`)}>
       {current === "ci" && checkingAdvisories ? "Comparing advisories…" : "Download upgrade report"}
     </button>}
+    {current === "ci" && diffPath && <p><a href={diffPath}>Download dependency diff</a></p>}
     {current === "ci" && status && <div className="ci-progress">
       <p>{status.status === "completed" ? "CI duration" : "CI elapsed time"}{duration ? ` · ${duration}` : ""}</p>
       {status.status !== "completed" && (status.jobs?.length ? <ul>{status.jobs.map(job =>
@@ -163,7 +201,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
         {([["Cleared", compared.cleared], ["Still present", compared.remaining], ["Newly introduced", compared.introduced]] as const).map(([label, items]) =>
           <details key={label}><summary>{label} ({items.length})</summary>
             {items.length ? <ul>{items.map(item => <li key={item.name + ":" + item.id}>
-              {item.name} · {item.id} · {item.before.join(", ") || "None"} → {item.after.join(", ") || "None"}
+              {item.name} · {item.id}{item.relationship && ` · ${item.relationship === "mixed" ? "direct and transitive" : item.relationship}`} · {item.before.join(", ") || "None"} → {item.after.join(", ") || "None"}
             </li>)}</ul> : <p>No matching advisories in this group.</p>}
           </details>)}
       </> : <p>{visibleAdvisory?.error ?? (comparison?.status === "incomplete" ? comparison.reason :
@@ -181,8 +219,10 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
           <dd data-outcome={check.result === "success" ? "passed" : check.result === "failure" ? "failed" : undefined}>{labels[check.result] ?? check.result}</dd></div>)}</dl> : null}
       {pollError && <p role="alert">{pollError}</p>}
       <a className="history-label" href={runUrl} target="_blank" rel="noreferrer">View workflow and logs ↗</a>
+      {status?.status === "completed" && <button type="button" className="secondary-button" onClick={() => setPollVersion(version => version + 1)}>Refresh GitHub result</button>}
       </div>
     </details>}
+    {run && (status?.runAttempt ?? 0) > 1 && <AttemptHistory key={`${run.id}:${status?.runAttempt}`} scanId={scanId} run={run} latest={status!.runAttempt!} />}
     {docker && <details className="trial-evidence">
       <summary>{current === "docker" ? "View Docker check results" : "Earlier Docker trial"}</summary>
       {docker.evidence}

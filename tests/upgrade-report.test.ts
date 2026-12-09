@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { formatUpgradeReport } from "../src/core/upgrade-report";
+import { dependencyDiff } from "../src/core/dependency-diff";
 
 const report = {
   project: "owner/project",
@@ -24,6 +25,20 @@ it("exports the recorded verdict, exact versions, verification and advisory evid
   expect(markdown).toContain("### Newly matched (1)");
   expect(markdown).toContain("GHSA-new");
   expect(markdown).toContain("https://github.com/owner/project/actions/runs/123");
+});
+
+it("links to the verified dependency diff and reports version and path changes", () => {
+  const before = [{ path: "node_modules/tool", name: "tool", version: "1.0.0" }];
+  const after = [
+    { path: "node_modules/tool", name: "tool", version: "2.0.0" },
+    { path: "node_modules/tool/node_modules/dep", name: "dep", version: "1.0.0" },
+  ];
+  const diff = dependencyDiff(before, after);
+  expect(diff).toContain("1.0.0 → 2.0.0");
+  expect(diff).toContain("+ dep 1.0.0");
+  const diffUrl = "http://127.0.0.1:3000/api/project-trials/diff?scan=123&run=7&attempt=2";
+  expect(formatUpgradeReport({ ...report, diffUrl })).toContain(`[Download dependency diff](${diffUrl})`);
+  expect(formatUpgradeReport({ ...report, diffUrl: "https://other.example/diff" })).not.toContain("other.example");
 });
 
 it("marks unavailable evidence as unverified and escapes Markdown supplied by project data", () => {

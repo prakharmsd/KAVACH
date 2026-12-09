@@ -37,7 +37,11 @@ export function buildRemediationDraft(report: AuditReport): RemediationDraft | n
     const fixes = fixedVersionsFor(vulnerability, item.name, item.version, packageEcosystem);
     const summary = vulnerability.summary ?? "Advisory summary unavailable";
     const recommendation = fixes.length > 0 ? fixes.join(", ") : "No fixed version listed; investigate upstream";
-    return `| ${markdownCell(item.name)} | ${markdownCell(item.version)} | ${markdownCell(recommendation)} | ${markdownCell(vulnerability.id)} — ${markdownCell(summary)} |`;
+    const dependency = report.npmGuidance?.[item.path];
+    const relationship = dependency?.relationship === "transitive"
+      ? dependency.parents.length ? `Transitive through ${dependency.parents.join(", ")}. Review a parent upgrade.` : "Transitive. Use npm explain to find the parent."
+      : dependency?.relationship === "direct" ? "Direct" : "Unrecorded";
+    return `| ${markdownCell(item.name)} | ${markdownCell(item.version)} | ${markdownCell(relationship)} | ${markdownCell(recommendation)} | ${markdownCell(vulnerability.id)} — ${markdownCell(summary)} |`;
   }));
 
   const referenceUrls = [...new Set(report.findings.flatMap(({ vulnerabilities }) => vulnerabilities.flatMap((item) =>
@@ -54,8 +58,8 @@ export function buildRemediationDraft(report: AuditReport): RemediationDraft | n
     "",
     "## Advisory-backed recommendations",
     "",
-    "| Package | Installed | Advisory fixed version(s) | Advisory |",
-    "| --- | --- | --- | --- |",
+    "| Package | Installed | Relationship and guidance | Advisory fixed version(s) | Advisory |",
+    "| --- | --- | --- | --- | --- |",
     ...rows,
     "",
     "## Review before merge",

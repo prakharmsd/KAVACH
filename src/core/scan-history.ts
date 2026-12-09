@@ -127,7 +127,7 @@ export async function deleteStoredScan(id: string, reportsDirectory = defaultRep
     await unlink(path.join(reportsDirectory, "scans", id + ".trial")).catch(() => undefined);
     const scanDirectory = path.dirname(scanPath);
     const files = await readdir(scanDirectory).catch(() => []);
-    await Promise.all(files.filter(file => file.startsWith(id + ".") && file.endsWith(".advisories.json"))
+    await Promise.all(files.filter(file => file.startsWith(id + ".") && (file.endsWith(".advisories.json") || file.endsWith(".dependency-diff.txt")))
       .map(file => unlink(path.join(scanDirectory, file)).catch(() => undefined)));
     if (stored) {
       const latestPath = path.join(reportsDirectory, "audit-report.json");

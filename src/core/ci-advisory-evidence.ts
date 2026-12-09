@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -9,6 +9,8 @@ import { readCiStatus } from "./ci-upgrade-store.ts";
 import { readProjectFile } from "./project-check.ts";
 import { MAX_LOCKFILE_BYTES, scanNpmLockText } from "./upload-scan.ts";
 import { compareUpgradeAdvisories, verifiedLockfile, type AdvisoryComparison, type LockfileEvidence } from "./upgrade-advisories.ts";
+import { dependencyDiff } from "./dependency-diff.ts";
+import { parseNpmLock } from "./npm-lock.ts";
 
 const exec = promisify(execFile);
 const checking = new Map<string, Promise<CiAdvisoryEvidence>>();
@@ -19,7 +21,15 @@ export type CiAdvisoryEvidence = AdvisoryComparison & {
   commit: string;
   from?: string;
   to?: string;
+  hasDiff?: boolean;
 };
+
+export function ciDiffFile(scanId: string, runId: number, attempt: number) {
+  if (!/^[a-f0-9-]{36}$/.test(scanId) || !Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
+    throw new Error("Invalid trial reference.");
+  }
+  return path.resolve("reports", "scans", `${scanId}.${runId}.${attempt}.dependency-diff.txt`);
+}
 
 async function installedLockfile(run: CiRun, expected: LockfileEvidence) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-ci-lock-"));
@@ -45,15 +55,17 @@ export async function checkCiAdvisories(scanId: string, target: string, digest: 
   if (active) return active;
   const operation = (async (): Promise<CiAdvisoryEvidence> => {
     if (!/^[a-f0-9-]{36}$/.test(scanId) || !Number.isSafeInteger(attempt) || attempt < 1) throw new Error("Invalid trial reference.");
-    const status = await readCiStatus(run);
+    const status = await readCiStatus(run, attempt);
     if (status.status !== "completed" || status.runAttempt !== attempt || !/^[a-f\d]{40}$/.test(status.commit ?? "")) {
       throw new Error("Wait for the selected GitHub Actions attempt to finish or refresh the trial.");
     }
     const commit = status.commit!;
+    const diffFile = ciDiffFile(scanId, run.id, attempt);
     const file = path.resolve("reports", "scans", `${scanId}.${run.id}.${attempt}.advisories.json`);
     if (!refresh) {
       const saved: CiAdvisoryEvidence | null = await readFile(file, "utf8").then(contents => JSON.parse(contents)).catch(() => null);
-      if (saved?.status === "complete" && saved.runId === run.id && saved.attempt === attempt && saved.commit === commit) return saved;
+      if (saved?.status === "complete" && saved.runId === run.id && saved.attempt === attempt && saved.commit === commit &&
+        saved.hasDiff && await access(diffFile).then(() => true, () => false)) return saved;
     }
     const binding = { runId: String(run.id), attempt: String(attempt), commit, baselineDigest: digest, name: run.name };
     const locks = await Promise.allSettled([
@@ -63,15 +75,21 @@ export async function checkCiAdvisories(scanId: string, target: string, digest: 
     const [before, after] = locks;
     if (before.status === "rejected") throw before.reason;
     if (after.status === "rejected") throw after.reason;
-    const baseline = await scanNpmLockText(before.value.text.replace(/^\uFEFF/, ""), target);
-    const upgraded = await scanNpmLockText(after.value.text.replace(/^\uFEFF/, ""), target);
+    const beforeText = before.value.text.replace(/^\uFEFF/, "");
+    const afterText = after.value.text.replace(/^\uFEFF/, "");
+    const baseline = await scanNpmLockText(beforeText, target);
+    const upgraded = await scanNpmLockText(afterText, target);
     const evidence = { ...compareUpgradeAdvisories(baseline, upgraded), runId: run.id, attempt, commit,
-      from: before.value.version, to: after.value.version };
+      from: before.value.version, to: after.value.version, hasDiff: true };
     const temporary = file + "." + randomUUID();
+    const temporaryDiff = diffFile + "." + randomUUID();
     try {
+      await writeFile(temporaryDiff, dependencyDiff(parseNpmLock(JSON.parse(beforeText)), parseNpmLock(JSON.parse(afterText))), { flag: "wx" });
       await writeFile(temporary, JSON.stringify(evidence), { flag: "wx" });
+      await rename(temporaryDiff, diffFile);
       await rename(temporary, file);
     } finally {
+      await unlink(temporaryDiff).catch(() => undefined);
       await unlink(temporary).catch(() => undefined);
     }
     return evidence;

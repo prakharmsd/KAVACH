@@ -10,6 +10,8 @@ import { parseCargoLock, CargoLockInputError } from "./cargo-lock.ts";
 import { scanCargoLockText } from "./cargo-scan.ts";
 import { scanGoSumText } from "./go-scan.ts";
 import { parsePipfileLock } from "./pipfile-lock.ts";
+import { parseGemfileLock } from "./gemfile-lock.ts";
+import { npmFindingGuidance } from "./upgrade-suggestions.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -43,8 +45,10 @@ export async function scanNpmLockText(
   }
 
   let packages: ReturnType<typeof parseNpmLock>;
+  let lock: unknown;
   try {
-    packages = parseNpmLock(JSON.parse(lockText) as unknown);
+    lock = JSON.parse(lockText);
+    packages = parseNpmLock(lock);
   } catch (error) {
     const message = error instanceof SyntaxError
       ? "package-lock.json is not valid JSON"
@@ -55,7 +59,9 @@ export async function scanNpmLockText(
     throw new LockfileInputError(`package-lock.json exceeds the package limit of ${maxPackages}`);
   }
 
-  return scanWithAdvisoryFallback(packages, targetName, options);
+  const report = await scanWithAdvisoryFallback(packages, targetName, options);
+  report.npmGuidance = npmFindingGuidance(lock, report.findings);
+  return report;
 }
 
 export async function scanRequirementsText(
@@ -85,6 +91,15 @@ export async function scanDependencyFileText(
   targetName: string,
   options: UploadedLockScanOptions = {},
 ): Promise<AuditReport> {
+  if (fileName === "Gemfile.lock") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("Gemfile.lock exceeds the maximum size");
+    try {
+      const packages = parseGemfileLock(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
+      return await scanWithAdvisoryFallback(packages, targetName, options);
+    } catch (error) {
+      return buildIncompleteReport(targetName, 0, readableError(error), undefined, fileName, undefined, "RubyGems");
+    }
+  }
   if (fileName === "Pipfile.lock") {
     if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("Pipfile.lock exceeds the maximum size");
     try {
@@ -127,5 +142,5 @@ export async function scanDependencyFileText(
     if (Buffer.byteLength(text, "utf8") > maxBytes) throw new LockfileInputError(`go.sum exceeds the maximum size of ${maxBytes} bytes`);
     return scanGoSumText(text, targetName, { ...options, maxBytes, maxPackages });
   }
-  throw new LockfileInputError("Choose a supported npm, NuGet, Composer, PyPI, Cargo, or Go dependency file");
+  throw new LockfileInputError("Choose a supported npm, NuGet, Composer, PyPI, Cargo, Go, or Ruby dependency file");
 }

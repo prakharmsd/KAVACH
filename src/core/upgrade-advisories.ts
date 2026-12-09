@@ -6,6 +6,7 @@ interface AdvisoryChange {
   id: string;
   before: string[];
   after: string[];
+  relationship?: "direct" | "transitive" | "mixed";
 }
 
 export type AdvisoryComparison = {
@@ -17,17 +18,25 @@ export type AdvisoryComparison = {
 } | { status: "incomplete"; reason: string };
 
 function findings(report: AuditReport) {
-  const index = new Map<string, { name: string; id: string; versions: Set<string> }>();
+  const index = new Map<string, { name: string; id: string; versions: Set<string>; relationships: Set<"direct" | "transitive"> }>();
   for (const finding of report.findings) {
     const { name, version } = finding.package;
     for (const { id } of finding.vulnerabilities) {
       const key = JSON.stringify([name, id]);
-      const entry = index.get(key) ?? { name, id, versions: new Set<string>() };
+      const entry = index.get(key) ?? { name, id, versions: new Set<string>(), relationships: new Set<"direct" | "transitive">() };
       entry.versions.add(version);
+      const relationship = report.npmGuidance?.[finding.package.path]?.relationship;
+      if (relationship) entry.relationships.add(relationship);
       index.set(key, entry);
     }
   }
   return index;
+}
+
+function knownRelationship(before: Iterable<"direct" | "transitive">, after: Iterable<"direct" | "transitive"> = []) {
+  const found = [...new Set([...before, ...after])];
+  const relationship = found.length > 1 ? "mixed" as const : found[0];
+  return relationship ? { relationship } : {};
 }
 
 export function compareUpgradeAdvisories(before: AuditReport, after: AuditReport): AdvisoryComparison {
@@ -46,10 +55,13 @@ export function compareUpgradeAdvisories(before: AuditReport, after: AuditReport
     const next = upgraded.get(key);
     comparison[next ? "remaining" : "cleared"].push({
       name: old.name, id: old.id, before: [...old.versions].sort(), after: next ? [...next.versions].sort() : [],
+      ...knownRelationship(old.relationships, next?.relationships),
     });
   }
   for (const [key, next] of upgraded) {
-    if (!baseline.has(key)) comparison.introduced.push({ name: next.name, id: next.id, before: [], after: [...next.versions].sort() });
+    if (!baseline.has(key)) comparison.introduced.push({
+      name: next.name, id: next.id, before: [], after: [...next.versions].sort(), ...knownRelationship(next.relationships),
+    });
   }
   return comparison;
 }
