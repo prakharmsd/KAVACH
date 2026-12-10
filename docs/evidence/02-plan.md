@@ -51,3 +51,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] Export a standalone release decision with check results, advisory evidence, and the dependency diff so reviewers can open it away from the original machine.
 
 The previous competition closeout and follow-on checklist is on hold.
+
+## Super optional
+
+- [ ] Set up an owner-controlled signing key for the private authorship record and future release tags. The encrypted record is already saved locally. Signing can wait until the owner chooses to set up a key.
