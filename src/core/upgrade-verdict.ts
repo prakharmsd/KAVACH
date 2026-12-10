@@ -6,10 +6,11 @@ export interface UpgradeVerdict {
   title: string;
   reason: string;
   coverage?: string;
+  firstFailure?: { category: "Setup failure" | "Baseline failure" | "Post-upgrade regression" | "Post-upgrade check failure"; step: string };
 }
 
-const inconclusive = (reason: string, coverage?: string): UpgradeVerdict => ({
-  tone: "inconclusive", title: "Inconclusive", reason, coverage,
+const inconclusive = (reason: string, coverage?: string, firstFailure?: UpgradeVerdict["firstFailure"]): UpgradeVerdict => ({
+  tone: "inconclusive", title: "Inconclusive", reason, coverage, firstFailure,
 });
 
 export function preferredTrial(ciTime?: number, dockerTime?: number) {
@@ -25,23 +26,31 @@ export function ciVerdict(status: CiStatus | undefined, page: string, hasClick =
   const checks = ["Verify scanned lockfile", "Install dependencies", "Build frontend", "Browser smoke check"];
   const result = (phase: string, check: string) => status.checks.find(item => item.phase === phase && item.check === check)?.result;
   const coverage = `Configured checks: lockfile match, dependency install, frontend build, and a browser smoke check on ${page}${hasClick ? " with the configured click" : ""}.`;
+  const orderedSteps = [...checks.slice(0, 2), "Upload installed lockfile", ...checks.slice(2)];
+  const failed = ["baseline", "upgrade"].flatMap(phase => orderedSteps.map(step => ({ phase, step })))
+    .find(({ phase, step }) => result(phase, step) === "failure" || result(phase, step) === "timed_out");
+  const buildRegression = checks.every(check => result("baseline", check) === "success") &&
+    checks.slice(0, 2).every(check => result("upgrade", check) === "success") && result("upgrade", "Build frontend") === "failure";
+  const firstFailure: UpgradeVerdict["firstFailure"] = failed && { step: failed.step,
+    category: orderedSteps.indexOf(failed.step) < 3 ? "Setup failure" : failed.phase === "baseline" ? "Baseline failure" :
+      failed.step === "Build frontend" && buildRegression ? "Post-upgrade regression" : "Post-upgrade check failure" };
   if (result("baseline", "Verify scanned lockfile") === "failure" || result("upgrade", "Verify scanned lockfile") === "failure") {
-    return inconclusive("Lockfile verification failed. Check the project path and that the selected ref contains the scanned lockfile.", coverage);
+    return inconclusive("Lockfile verification failed. Check the project path and that the selected ref contains the scanned lockfile.", coverage, firstFailure);
   }
   if (!checks.every(check => result("baseline", check) === "success")) {
-    return inconclusive("The baseline checks did not all pass. Review the before-upgrade logs.", coverage);
+    return inconclusive("The baseline checks did not all pass. Review the before-upgrade logs.", coverage, firstFailure);
   }
   if (result("upgrade", checks[0]) !== "success" || result("upgrade", checks[1]) !== "success") {
-    return inconclusive("The upgrade setup did not complete. Review the lockfile and dependency install logs.", coverage);
+    return inconclusive("The upgrade setup did not complete. Review the lockfile and dependency install logs.", coverage, firstFailure);
   }
   if (result("upgrade", "Build frontend") === "failure") return {
     tone: "regression", title: "Regression detected",
-    reason: "The frontend built before the upgrade, but the build failed afterward.", coverage,
+    reason: "The frontend built before the upgrade, but the build failed afterward.", coverage, firstFailure,
   };
   if (status.conclusion === "success" && checks.every(check => result("upgrade", check) === "success")) {
     return { tone: "ready", title: "Ready for review", reason: "The frontend built and the configured browser check passed before and after the upgrade.", coverage };
   }
-  return inconclusive("The upgrade checks did not all pass. Review the workflow logs for the failed or missing step.", coverage);
+  return inconclusive("The upgrade checks did not all pass. Review the workflow logs for the failed or missing step.", coverage, firstFailure);
 }
 
 export function dockerVerdict(report: Pick<DashboardTrial, "status" | "checks" | "error" | "checkScript">): UpgradeVerdict {
@@ -51,12 +60,17 @@ export function dockerVerdict(report: Pick<DashboardTrial, "status" | "checks" |
   const coverage = `Configured checks: dependency installation and ${command} before and after the upgrade.`;
   const before = report.checks.find(check => check.name === "baseline " + command);
   const after = report.checks.find(check => check.name === "upgrade " + command);
-  if (before?.exit === 0 && typeof after?.exit === "number" && after.exit !== 0) return {
-    tone: "regression", title: "Regression detected", reason: `The ${label} passed before the upgrade and failed afterward.`, coverage,
+  const regression = before?.exit === 0 && typeof after?.exit === "number" && after.exit !== 0;
+  const failed = report.checks.find(check => check.exit !== 0);
+  const firstFailure: UpgradeVerdict["firstFailure"] = failed ? { step: failed.name,
+    category: failed === before ? "Baseline failure" : failed === after ? regression ? "Post-upgrade regression" : "Post-upgrade check failure" : "Setup failure" }
+    : report.error && !before ? { category: "Setup failure", step: "Docker trial setup" } : undefined;
+  if (regression) return {
+    tone: "regression", title: "Regression detected", reason: `The ${label} passed before the upgrade and failed afterward.`, coverage, firstFailure,
   };
   if (before?.exit === 0 && after?.exit === 0 && report.status === `project-${script}s-passed`) return {
     tone: "ready", title: "Ready for review", reason: `The ${label} passed before and after the upgrade.`, coverage,
   };
   return inconclusive(report.error ? report.error.replace(/^Error: /, "") : "The trial did not record a passing check for both versions.",
-    before || after ? coverage : undefined);
+    before || after ? coverage : undefined, firstFailure);
 }

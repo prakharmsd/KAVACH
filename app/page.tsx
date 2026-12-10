@@ -1,8 +1,7 @@
 import { CompatibilityPanel } from "./compatibility-panel";
 import { loadLatestReport } from "@/core/report-store";
-import { hasSavedDashboardResults, listScanHistory, loadStoredScan } from "@/core/scan-history";
+import { loadStoredScan } from "@/core/scan-history";
 import { ProjectScanForm } from "./project-scan";
-import { ScanHistoryControls } from "./scan-history-controls";
 import { ReportViewToggle } from "./report-view-toggle";
 import { CacheAutoRefresh } from "./cache-auto-refresh";
 import { MakerProfile } from "./maker-profile";
@@ -24,13 +23,11 @@ interface DashboardPageProps {
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const params = await searchParams;
   const scanId = typeof params.scan === "string" ? params.scan : undefined;
-  const [latestReport, history, hasSavedResults, cacheStatus] = await Promise.all([
+  const [latestReport, selectedScan, cacheStatus] = await Promise.all([
     loadLatestReport(),
-    listScanHistory(),
-    hasSavedDashboardResults(),
+    scanId ? loadStoredScan(scanId) : null,
     advisoryCacheStatus(),
   ]);
-  const selectedScan = scanId ? await loadStoredScan(scanId) : null;
   const selectedParent = selectedScan ? parentTrialChoice(selectedScan, params) : undefined;
   const report = scanId ? selectedScan?.report ?? null : latestReport;
   const findingCount = report?.findings.reduce((sum, item) => sum + item.vulnerabilities.length, 0) ?? 0;
@@ -75,7 +72,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <h2>{report ? report.target.name : "Your workspace"}</h2>
         </div>
         <div className="workspace-actions">
-          <a className="secondary-button" href="/history">History ↗</a>
+          <a className="secondary-button" href="/history">History</a>
           <div className={`status-chip status-${status}`}><span className="status-dot" />{report ? statusLabel(report.status) : "Waiting for first scan"}</div>
         </div>
       </section>
@@ -88,11 +85,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       }} />}
 
       {scanId && !selectedScan && <div className="notice notice-error"><strong>Saved scan not found</strong><span>It may have been deleted from local scan history.</span></div>}
-
-      {(history.length > 0 || hasSavedResults) && <section className="panel scan-history-panel" aria-labelledby="scan-history-title">
-        <div className="panel-heading"><div><h2 id="scan-history-title">Local history</h2></div><span className="count-pill">{history.length} {history.length === 1 ? "SCAN" : "SCANS"}</span></div>
-        <ScanHistoryControls scans={history} currentId={scanId} nowMs={Date.now()} />
-      </section>}
 
       {report?.status === "incomplete" && (
         <div className="notice notice-error"><strong>Scan incomplete</strong><span>{report.providerErrors?.join(" ") ?? report.error ?? "The scan could not finish. No clean result was inferred."}</span></div>

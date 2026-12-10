@@ -54,3 +54,14 @@ it("marks unavailable evidence as unverified and escapes Markdown supplied by pr
   expect(markdown).not.toContain("<tag>");
   expect(markdown).not.toContain("other.example");
 });
+
+it("embeds the dependency diff and first failure for an offline reviewer", () => {
+  const diff = "~ vite 5.4.21 → 6.4.4 (node_modules/vite)\n```\n## untrusted";
+  const markdown = formatUpgradeReport({ ...report, dependencyDiff: diff, verdict: { ...report.verdict,
+    firstFailure: { category: "Baseline failure", step: "Build frontend" },
+  } });
+  expect(markdown).toContain("Baseline failure · Build frontend");
+  expect(markdown).toContain("## Dependency diff\n\n````text\n" + diff + "\n````");
+  expect(markdown).not.toContain("localhost");
+  expect(formatUpgradeReport(report)).toContain("No dependency diff was captured for this trial.");
+});

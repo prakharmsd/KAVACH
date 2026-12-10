@@ -69,6 +69,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const [now, setNow] = useState<number>();
   const [advisory, setAdvisory] = useState<{ key: string; result?: CiAdvisoryEvidence; error?: string }>();
   const [retryAdvisories, setRetryAdvisories] = useState(0);
+  const [exporting, setExporting] = useState(false);
   const inProgress = Boolean(run && status?.status !== "completed");
   useEffect(() => {
     if (!inProgress) return;
@@ -170,22 +171,36 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
     advisories: comparison,
     advisoryNote: "No verified advisory comparison was available when this report was exported.",
   } satisfies UpgradeReport : undefined;
+  async function exportDecision(report: UpgradeReport, filename: string, savedDiff?: string) {
+    setExporting(true);
+    try {
+      if (savedDiff) {
+        try {
+          const response = await fetch(savedDiff, { signal: AbortSignal.timeout(10000) });
+          if (!response.ok) throw new Error("Dependency diff unavailable");
+          report = { ...report, dependencyDiff: await response.text() };
+        } catch {
+          report = { ...report, diffNote: "The saved dependency diff could not be loaded when this report was exported." };
+        }
+      }
+      downloadMarkdown(formatUpgradeReport(report), filename);
+    } finally { setExporting(false); }
+  }
   return <>
     <div className="upgrade-verdict" data-tone={verdict?.tone ?? "pending"} aria-live="polite">
       <h3>{verdict?.title ?? "Awaiting trial"}</h3>
       {verdict ? <>
         <p className="verdict-source">{current === "ci" && run ? `${run.name}${comparison?.from ? " " + comparison.from : ""} → ${run.to} · GitHub Actions` : `${docker?.upgrade} · Docker`}</p>
         <p>{verdict.reason}</p>
+        {verdict.firstFailure && <p><strong>First failed step</strong> · {verdict.firstFailure.category} · {verdict.firstFailure.step}</p>}
         {verdict.coverage && <p>{verdict.coverage}</p>}
         {verdict.tone === "ready" && !compared && <p>Advisory clearance is still unverified.</p>}
         {verdict.tone === "ready" && targetCleared > 0 && <p>{targetCleared} known {run?.name} {targetCleared === 1 ? "advisory cleared" : "advisories cleared"} in the installed lockfile.</p>}
       </> : <p>No upgrade was tested in this scan. Choose GitHub Actions or Docker to run a trial.</p>}
     </div>
-    {exportable && <button type="button" className="secondary-button" disabled={current === "ci" && checkingAdvisories}
-      onClick={() => downloadMarkdown(formatUpgradeReport({ ...exportable,
-        diffUrl: current === "ci" && diffPath ? new URL(diffPath, window.location.origin).href : undefined,
-      }), `kavach-upgrade-${current === "ci" ? run?.id : scanId}.md`)}>
-      {current === "ci" && checkingAdvisories ? "Comparing advisories…" : "Download upgrade report"}
+    {exportable && <button type="button" className="secondary-button" disabled={exporting || (current === "ci" && checkingAdvisories)}
+      onClick={() => void exportDecision(exportable, `kavach-upgrade-${current === "ci" ? run?.id : scanId}.md`, current === "ci" ? diffPath : undefined)}>
+      {exporting ? "Preparing report…" : current === "ci" && checkingAdvisories ? "Comparing advisories…" : "Download upgrade decision (Markdown)"}
     </button>}
     {current === "ci" && diffPath && <p><a href={diffPath}>Download dependency diff</a></p>}
     {current === "ci" && status && <div className="ci-progress">

@@ -1,4 +1,3 @@
-import { access } from "node:fs/promises";
 import path from "node:path";
 import { compatibilityCopy } from "@/core/compatibility-copy";
 import { savedDashboardTrial, savedLocalVerification } from "@/core/dashboard-trial";
@@ -9,6 +8,9 @@ import { upgradeSuggestions, type UpgradeChoice } from "@/core/upgrade-suggestio
 import type { PackageScan } from "@/core/types";
 import { dockerVerdict } from "@/core/upgrade-verdict";
 import type { UpgradeReport } from "@/core/upgrade-report";
+import { readProjectFile } from "@/core/project-check";
+import { parseNpmLock } from "@/core/npm-lock";
+import { dependencyDiff } from "@/core/dependency-diff";
 
 interface ScanContext {
   digest?: string;
@@ -32,8 +34,10 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
   if (saved) {
     const { report, id } = saved;
     const evidenceFolder = `reports/project-trials/${id}`;
-    const diff = `${evidenceFolder}/proposal.diff`;
-    const hasDiff = await access(path.resolve(diff)).then(() => true).catch(() => false);
+    const diff = report.changes.includes("package-lock.json") ? await Promise.all(["before", "after"].map(async side => {
+      const contents = await readProjectFile(path.resolve(evidenceFolder, side, "package-lock.json"), 8 * 1024 * 1024);
+      return parseNpmLock(JSON.parse(contents.replace(/^\uFEFF/, "")));
+    })).then(([before, after]) => dependencyDiff(before, after)).catch(() => undefined) : undefined;
     const verdict = dockerVerdict(report);
     dockerExport = {
       project: scan.project, dependency: report.name, from: report.from, to: report.to,
@@ -44,8 +48,8 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
         name: check.name.replace(/^(baseline|upgrade) /, ""),
         result: check.exit === 0 ? "Passed" : check.exit === null ? "No exit status" : "Failed",
       })),
-      localEvidence: `${evidenceFolder}/report.json`,
-      localDiff: hasDiff ? diff : undefined,
+      dependencyDiff: diff,
+      advisoryNote: "This Docker trial did not record a before-and-after advisory comparison.",
     };
   }
   const docker = saved && result ? {

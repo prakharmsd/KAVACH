@@ -14,6 +14,7 @@ export function historyDocument(report: HistoryReport, diagnostics = true) {
     `Project · ${report.project}`, `Report · ${report.kind}`, `Status · ${report.status}`, `Recorded · ${savedAt}`,
     ...(report.summary ? report.summary.split("\n") : []),
   ] });
+  if (report.firstFailure) sections.push({ title: "First failed step", lines: [`${report.firstFailure.category} · ${report.firstFailure.step}`] });
   if (audit) {
     sections[0].lines.push(`Advisory source · ${audit.dataSource ?? "Unavailable"}`, ...(audit.error ? [audit.error] : []), ...(audit.providerErrors ?? []));
     sections.push({ title: "Advisory findings", lines: audit.findings.length ? audit.findings.flatMap(item => {

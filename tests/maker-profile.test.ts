@@ -51,4 +51,13 @@ describe("maker profile footer preview", () => {
     const reducedMotionRules = css.slice(css.lastIndexOf("@media(prefers-reduced-motion:reduce)"));
     expect(reducedMotionRules).toContain("animation:none");
   });
+
+  it("plays a decorative ignition before hover reveal and leaves click and reduced motion immediate", async () => {
+    const markup = renderToStaticMarkup(createElement(MakerProfile));
+    const css = await readFile(path.join(process.cwd(), "app", "globals.css"), "utf8");
+    expect(markup).toContain('class="maker-ignition" aria-hidden="true"');
+    expect(css).toContain("@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    expect(css).toMatch(/\.maker-toggle:not\(:checked\) ~ \.maker-preview\s*\{\s*transition-delay: var\(--maker-ignition-duration\)/);
+    expect(css).toContain("animation: maker-ignition var(--maker-ignition-duration)");
+  });
 });

@@ -7,7 +7,7 @@ import { clearScanHistory, deleteStoredScan, listScanHistory, loadStoredScan, ty
 import { savedLocalVerification, type DashboardTrial } from "./dashboard-trial.ts";
 import type { UpgradeTrialReport } from "./trial.ts";
 import type { CiAdvisoryEvidence } from "./ci-advisory-evidence.ts";
-import { ciVerdict, dockerVerdict } from "./upgrade-verdict.ts";
+import { ciVerdict, dockerVerdict, type UpgradeVerdict } from "./upgrade-verdict.ts";
 import { compareUpgradeAdvisories, type AdvisoryComparison } from "./upgrade-advisories.ts";
 import { historyCutoff } from "./history-cutoff.ts";
 
@@ -30,6 +30,7 @@ export interface HistoryEntry {
 interface ReportCheck { name: string; result: string; diagnostic?: string }
 export interface HistoryReport extends HistoryEntry {
   summary?: string;
+  firstFailure?: UpgradeVerdict["firstFailure"];
   scan?: StoredScanRecord;
   checks: ReportCheck[];
   advisories?: (AdvisoryComparison & { attempt?: number })[];
@@ -65,7 +66,7 @@ async function localTrial(id: string, dir: string, label?: string, cutoff = 0): 
   const verdict = dockerVerdict(trial);
   return { key: `trial.${id}`, project: label ?? trial.project, kind: "Local trial", title: upgradeTitle(trial),
     status: trial.status === "preview" ? "Proposal only" : trial.status === "dependency-checks-passed" ? "Dependency checks passed" : verdict.title,
-    recordedAt: record.savedAt, summary: trial.error || verdict.reason, raw: trial,
+    recordedAt: record.savedAt, summary: trial.error || verdict.reason, firstFailure: verdict.firstFailure, raw: trial,
     checks: trial.checks.map(check => ({ name: check.name, result: exitLabel(check.exit), diagnostic: check.diagnostic })) };
 }
 
@@ -111,7 +112,7 @@ async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, ru
     : assessment?.reason ?? "A workflow was saved locally. Open the project trial to retrieve its checks from GitHub Actions.";
   const latestTime = latest?.completedAt ?? latest?.createdAt ?? new Date(run.recordedAt).toISOString();
   return { key: `ci.${scan.id}.${run.id}`, project, kind: "GitHub Actions", title: upgradeTitle({ ...run, from: advisory?.from }),
-    status: needsReview ? "Inconclusive" : assessment?.title ?? "Checks unavailable locally", recordedAt: latestTime, summary: notes,
+    status: needsReview ? "Inconclusive" : assessment?.title ?? "Checks unavailable locally", recordedAt: latestTime, summary: notes, firstFailure: assessment?.firstFailure,
     links: [{ label: "Project trial controls", url: `/?scan=${scan.id}#project-upgrade` }, ...attempts.flatMap(item => {
       const url = ciAttemptUrl(run.repo, run.id, item.runAttempt!);
       return url ? [{ label: `GitHub Actions attempt ${item.runAttempt}`, url }] : [];

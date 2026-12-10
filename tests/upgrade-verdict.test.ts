@@ -37,3 +37,15 @@ it("selects the latest recorded run across CI and Docker", () => {
   expect(preferredTrial(100, 200)).toBe("docker");
   expect(preferredTrial(undefined, undefined)).toBeNull();
 });
+
+it("names the earliest failed step and distinguishes setup, baseline, and after-upgrade failures", () => {
+  const twoFailures = failed("upgrade", "Verify scanned lockfile");
+  twoFailures.checks = twoFailures.checks.map(item => item.phase === "baseline" && item.check === "Build frontend"
+    ? { ...item, result: "failure" } : item).reverse();
+  expect(ciVerdict(twoFailures, "/").firstFailure).toEqual({ category: "Baseline failure", step: "Build frontend" });
+  expect(ciVerdict(failed("upgrade", "Install dependencies"), "/").firstFailure).toEqual({ category: "Setup failure", step: "Install dependencies" });
+  expect(ciVerdict(failed("upgrade", "Build frontend"), "/").firstFailure).toEqual({ category: "Post-upgrade regression", step: "Build frontend" });
+  expect(ciVerdict(failed("upgrade", "Browser smoke check"), "/").firstFailure).toEqual({ category: "Post-upgrade check failure", step: "Browser smoke check" });
+  expect(dockerVerdict({ status: "incomplete", error: "Docker unavailable", checks: [] }).firstFailure)
+    .toEqual({ category: "Setup failure", step: "Docker trial setup" });
+});

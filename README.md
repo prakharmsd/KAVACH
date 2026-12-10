@@ -53,9 +53,9 @@ To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, ent
 
 Select **Open upgrade demo** from the dashboard home or visit `http://127.0.0.1:3000/demo/upgrade` to view the latest saved fixture trial and its recorded time.
 
-Dashboard uploads accept the supported dependency formats above, up to 8 MiB and 20,000 package records. KAVACH processes the file locally and never runs project scripts during a scan. The dashboard keeps the latest 25 scan summaries visible; full reports remain stored locally. History entries show elapsed time and can be deleted individually or cleared together.
+Dashboard uploads accept the supported dependency formats above, up to 8 MiB and 20,000 package records. KAVACH processes the file locally and never runs project scripts during a scan.
 
-Open **History** from the dashboard to review saved scans and project trials on the machine running KAVACH. Results are grouped by saved project label, and bundled demos have their own group. Open any result to review it in the dashboard and download a PDF, Word (`.docx`), Markdown, or JSON report. GitHub Actions checks appear when KAVACH has retrieved and saved them. Deleting trials also removes those trials' recorded outcomes from future compatibility estimates.
+Open **History** from the dashboard. **Recent scans** shows up to 25 scans from the current server session, with elapsed time and quick access to findings. Refreshing the page keeps that list. Restarting the server starts a new list. **All saved results** shows the full locally saved history grouped by project, including scans, trial results, and a group for bundled demos. Open a result there to review it and download a PDF, Word (`.docx`), Markdown, or JSON report. GitHub Actions checks appear when KAVACH has retrieved and saved them. Deleting trials also removes those trials' recorded outcomes from future compatibility estimates.
 
 ## Scan status and data sent
 - `findings`: an advisory matched one or more locked package versions.
@@ -144,6 +144,8 @@ In **Detailed** npm findings, KAVACH labels direct and transitive dependencies a
 Refresh the trial result after rerunning it on GitHub. **GitHub Actions attempt history** shows earlier results and attempt-specific logs. When both installed lockfile artifacts are verified, the report links to their dependency diff on the same local KAVACH dashboard.
 
 Open **Compare candidates** from a saved npm scan after testing multiple target versions of the same dependency. Choose two or three versions to see the latest completed trial for each, including checks, verified advisory changes, dependency changes, and links to saved reports. GitHub Actions trial results are available after the dashboard retrieves and saves them. Candidates without an advisory comparison show clearance as unverified.
+
+On the trial panel, **First failed step** identifies a recorded setup failure, baseline failure, or post-upgrade check failure. KAVACH calls it a regression when the corresponding baseline verification supports that verdict. **Download upgrade decision (Markdown)** includes the verdict, named checks, available advisory changes, and the resolved dependency diff when captured. The file can be read away from the original dashboard.
 
 Upload [Ruby Bundler](https://guides.rubygems.org/gemfile-lock/) `Gemfile.lock` or run `npm run scan:file -- <path-to-Gemfile.lock>` to check exact versions from the public RubyGems source via OSV. Git, path and alternate registry sources produce an incomplete report. Scanning reads the lockfile without invoking Bundler or Ruby.
 

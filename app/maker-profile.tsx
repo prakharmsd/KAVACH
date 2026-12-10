@@ -43,6 +43,10 @@ export function MakerProfile() {
         <span>Made by <strong>prakharmsd</strong></span>
         <span className="maker-arrow" aria-hidden="true">↗</span>
       </label>
+      <span className="maker-ignition" aria-hidden="true">
+        <span className="maker-ignition-ring" />
+        <span className="maker-ignition-core" />
+      </span>
       <div className="maker-preview" id="maker-profile-preview" role="group" aria-label="Prakhar's profiles">
         <span className="maker-hud-overlay" aria-hidden="true" />
         <p>Connect with the maker</p>

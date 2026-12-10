@@ -18,6 +18,8 @@ export interface UpgradeReport {
   localEvidence?: string;
   localDiff?: string;
   diffUrl?: string;
+  dependencyDiff?: string;
+  diffNote?: string;
 }
 
 function safeDiffUrl(value: string | undefined) {
@@ -42,6 +44,10 @@ export function formatUpgradeReport(report: UpgradeReport): string {
     "## Verdict", "",
     `**${text(report.verdict.title)}**`, "", text(report.verdict.reason),
   ];
+  if (report.verdict.firstFailure) {
+    const { category, step } = report.verdict.firstFailure;
+    lines.push("", `**First failed step** · ${text(category)} · ${text(step)}`);
+  }
   if (report.verdict.coverage) lines.push("", text(report.verdict.coverage));
   lines.push("", "## Verification checks", "");
   if (report.duration) lines.push(`CI duration · ${text(report.duration)}`, "");
@@ -71,6 +77,12 @@ export function formatUpgradeReport(report: UpgradeReport): string {
     if (note) lines.push("", text(note));
     lines.push("");
   }
+  lines.push("## Dependency diff", "");
+  const diff = report.dependencyDiff?.trimEnd();
+  if (diff) {
+    const fence = "`".repeat((diff.match(/^[ \t]*`{3,}/gm) ?? []).reduce((length, run) => Math.max(length, run.trim().length + 1), 3));
+    lines.push(fence + "text", diff, fence, "");
+  } else lines.push(text(report.diffNote ?? "No dependency diff was captured for this trial."), "");
   lines.push("## Evidence", "");
   if (report.commit && /^[a-f\d]{40}$/i.test(report.commit)) lines.push(`- Commit · ${report.commit}`);
   else lines.push("- Commit unavailable for this trial.");
