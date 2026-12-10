@@ -1,0 +1,23 @@
+name: Footer credit
+
+on:
+  pull_request:
+  push:
+    branches:
+      - codex/kavach-mvp
+
+permissions:
+  contents: read
+
+jobs:
+  footer-credit:
+    name: Footer credit check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test -- tests/footer-credit.test.ts

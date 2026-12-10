@@ -1,0 +1,5 @@
+# Credit and the files that enforce its approval requirement.
+/.github/CODEOWNERS @prakharmsd
+/.github/workflows/footer-credit.yml @prakharmsd
+/app/maker-profile.tsx @prakharmsd
+/tests/footer-credit.test.ts @prakharmsd
