@@ -52,6 +52,22 @@ Draft-only characterization-test proposals are available for the controlled vuln
 
 The previous competition closeout and follow-on checklist is on hold.
 
+### Proposed upgrade features
+
+- [ ] **What would change this verdict?** Identify the most useful missing check, let the maintainer edit or approve it, then run it before and after the upgrade and update the verdict.
+- [ ] **Smallest safe upgrade.** Compare tested candidates by advisory clearance, passing checks, and the number of resolved dependency changes. Show the smallest candidate that meets the project's verification criteria.
+- [ ] **Regression fingerprint.** Show the first user-visible difference between baseline and upgrade, with the named check and side-by-side evidence.
+
+### Proposed competition demo
+
+- [x] **Controlled two-candidate fixture.** Verify that both candidates clear the same baseline advisories and build successfully. Run the same signed-in project-list check against the baseline and each candidate. Save the passing and regression results.
+- [ ] **Let the judge pick the upgrade.** Connect the recorded fixture results to a dashboard choice. Reveal the suggested sign-in check and show the before-and-after evidence and resulting verdict.
+- [ ] **Offline replay.** Package the actual fixture trial results for both candidates, including verdicts, named checks, and before-and-after screenshots, so judges can explore either outcome without internet access. Label the replay Recorded run and show the original run timestamp.
+
+## Optional
+
+- [ ] **Project-defined required checks.** Let maintainers choose which workflows must pass before an upgrade is ready for review. Run the same required checks against the baseline and candidate. Show Inconclusive when required evidence is missing or skipped, identify the blocking check, and report a regression when a required check passes before the upgrade and fails afterward.
+
 ## Super optional
 
 - [ ] Set up an owner-controlled signing key for the private authorship record and future release tags. The encrypted record is already saved locally. Signing can wait until the owner chooses to set up a key.
