@@ -56,8 +56,17 @@ describe("maker profile footer preview", () => {
     const markup = renderToStaticMarkup(createElement(MakerProfile));
     const css = await readFile(path.join(process.cwd(), "app", "globals.css"), "utf8");
     expect(markup).toContain('class="maker-ignition" aria-hidden="true"');
+    expect(css).toContain("--maker-ignition-duration: 1000ms");
     expect(css).toContain("@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
     expect(css).toMatch(/\.maker-toggle:not\(:checked\) ~ \.maker-preview\s*\{\s*transition-delay: var\(--maker-ignition-duration\)/);
     expect(css).toContain("animation: maker-ignition var(--maker-ignition-duration)");
+  });
+
+  it("highlights both links without translating their hit areas", async () => {
+    const css = await readFile(path.join(process.cwd(), "app", "globals.css"), "utf8");
+    const highlight = css.match(/\.maker-preview>a:hover,\s*\.maker-preview>a:focus-visible\s*\{([^}]+)\}/)?.[1];
+    expect(highlight).toContain("background-color:");
+    expect(highlight).not.toContain("transform:");
+    expect(css).toMatch(/\.maker-preview>a:focus-visible\s*\{[^}]*outline:/);
   });
 });

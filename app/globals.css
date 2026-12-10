@@ -129,15 +129,16 @@ h1 span{color:#8d9bad}
 .maker-preview>p{position:relative;z-index:1;display:flex;align-items:center;gap:7px;margin:0 0 9px;color:#a5b8aa;font:9px 'DM Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
 .maker-preview>p:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px rgba(255,182,92,.7);animation:maker-status-pulse 1.4s ease-in-out infinite}
 .maker-preview>p:after{content:"UPLINK 01";margin-left:auto;color:#728c91;font-size:8px;letter-spacing:.08em}
-.maker-preview>a{position:relative;z-index:1;display:flex;align-items:center;gap:9px;padding:9px 7px;border:1px solid transparent;border-radius:5px;color:#91a0af;transition:background .18s,border-color .18s,transform .18s}
-.maker-preview>a:hover,.maker-preview>a:focus-visible{background:#17231c;border-color:#2f4730;transform:translateX(2px);outline:none}
+.maker-preview>a{position:relative;z-index:1;display:flex;align-items:center;gap:9px;padding:9px 7px;border:1px solid transparent;border-radius:5px;color:#91a0af;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.maker-preview>a:hover,.maker-preview>a:focus-visible{background-color:#152824;border-color:#416761;box-shadow:inset 2px 0 #73e5d2}
+.maker-preview>a:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
 .maker-link-icon{width:28px;height:28px;display:grid;place-items:center;border:1px solid #394550;border-radius:7px;background:#151c25;color:#d5e3ef;font:700 10px 'DM Mono',monospace;flex:none}
 .linkedin-icon{background:#102325;border-color:#245450;color:#82e3d2;font:bold 15px Arial,sans-serif}
 .maker-preview>a>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
 .maker-preview>a strong{font-size:10px;color:#e1e8ee;font-weight:600}
 .maker-preview>a small{font:9px 'DM Mono',monospace;color:#8290a0}
 .maker-preview>a>span:last-child{font-size:12px;color:#9cfb55}
-.maker-profile:hover .maker-preview,.maker-toggle:checked~.maker-preview{opacity:1;visibility:visible;transform:perspective(700px) rotateX(0) translateY(0) scale(1);pointer-events:auto}
+.maker-profile:hover .maker-preview,.maker-toggle:checked~.maker-preview{opacity:1;visibility:visible;transform:none;pointer-events:auto}
 .maker-profile:hover .maker-hud-overlay,.maker-toggle:checked~.maker-preview .maker-hud-overlay{opacity:1;animation:maker-hud-sweep 3.8s ease-in-out infinite}
 .maker-profile:hover .maker-preview:before,.maker-toggle:checked~.maker-preview:before{opacity:1;animation:maker-edge-trace 3.6s linear infinite}
 .maker-profile:hover .maker-preview,.maker-toggle:checked~.maker-preview{animation:maker-energy 3.2s ease-in-out infinite}
@@ -152,7 +153,7 @@ h1 span{color:#8d9bad}
 .maker-ignition { display: none; }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .maker-profile { --maker-ignition-duration: 800ms; }
+  .maker-profile { --maker-ignition-duration: 1000ms; }
 
   .maker-profile:hover .maker-toggle:not(:checked) ~ .maker-preview {
     transition-delay: var(--maker-ignition-duration);
