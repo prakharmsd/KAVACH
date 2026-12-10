@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { loadStoredScan } from "@/core/scan-history";
 import { availableProjectChecks, matchingLockfile, projectCheckFlags, projectCheckScripts, readProjectFile } from "@/core/project-check";
 import { ciInputs } from "@/core/ci-upgrade";
-import { dispatchCiRun, loadCiRun, readCiStatus } from "@/core/ci-upgrade-store";
+import { dispatchCiRun, loadCiRun, readAndSaveCiStatus } from "@/core/ci-upgrade-store";
 import { recordDockerTrial } from "@/core/dashboard-trial";
 import { checkCiAdvisories } from "@/core/ci-advisory-evidence";
 
@@ -34,12 +34,12 @@ export async function POST(request: Request) {
           if (!Number.isSafeInteger(data.attempt) || data.attempt < 1) return fail("Choose a valid workflow attempt.", 400);
           const run = data.runId === record.id ? record : record.previous.find(run => run.id === data.runId);
           if (!run) return fail("This workflow run is not saved for the scan.", 404);
-          return Response.json(await readCiStatus(run, data.attempt));
+          return Response.json(await readAndSaveCiStatus(scan.id, run, data.attempt));
         }
         if (data.runId !== undefined && data.runId !== record.id) {
           return fail("A newer CI trial was saved. Refresh this report to view it.", 409);
         }
-        if (data.action === "ci-status") return Response.json(await readCiStatus(record));
+        if (data.action === "ci-status") return Response.json(await readAndSaveCiStatus(scan.id, record));
         if (data.runId !== record.id || !Number.isSafeInteger(data.attempt) || data.attempt < 1) {
           return fail("Choose the completed CI attempt to verify.", 400);
         }

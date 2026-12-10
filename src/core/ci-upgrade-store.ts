@@ -19,14 +19,14 @@ async function gh<T>(endpoint: string, args: string[] = []): Promise<T> {
   }
 }
 
-function recordPath(scanId: string) {
+function recordPath(scanId: string, reportsDirectory = path.resolve("reports")) {
   if (!/^[a-f0-9-]{36}$/.test(scanId)) throw new Error("Invalid scan ID");
-  return path.resolve("reports", "scans", scanId + ".ci.json");
+  return path.join(reportsDirectory, "scans", scanId + ".ci.json");
 }
 
-export async function loadCiRun(scanId: string): Promise<CiRunRecord | null> {
+export async function loadCiRun(scanId: string, reportsDirectory?: string): Promise<CiRunRecord | null> {
   try {
-    const file = recordPath(scanId);
+    const file = recordPath(scanId, reportsDirectory);
     const [contents, metadata] = await Promise.all([readFile(file, "utf8"), stat(file)]);
     const stored = JSON.parse(contents) as CiRun & Partial<CiRunRecord>;
     return { ...stored, recordedAt: stored.recordedAt ?? metadata.mtimeMs, previous: stored.previous ?? [] };
@@ -87,4 +87,20 @@ export async function readCiStatus(run: CiRun, attempt?: number): Promise<CiStat
   return { status: workflow.status, conclusion: workflow.conclusion, runAttempt: workflow.run_attempt,
     commit: workflow.head_sha, createdAt: workflow.run_started_at ?? workflow.created_at, completedAt: workflow.status === "completed" ? workflow.updated_at : undefined,
     checks: ciChecks(result.jobs), jobs: ciProgress(result.jobs) };
+}
+
+export async function readAndSaveCiStatus(scanId: string, run: CiRun, attempt?: number): Promise<CiStatus> {
+  const status = await readCiStatus(run, attempt);
+  if (status.status !== "completed" || !Number.isSafeInteger(status.runAttempt) || !await loadStoredScan(scanId)) return status;
+  const file = path.join(path.dirname(recordPath(scanId)), `${scanId}.${run.id}.${status.runAttempt}.ci-status.json`);
+  const temporary = file + "." + randomUUID();
+  try {
+    await writeFile(temporary, JSON.stringify(status), { flag: "wx" });
+    await rename(temporary, file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  } finally {
+    await unlink(temporary).catch(() => undefined);
+  }
+  return status;
 }

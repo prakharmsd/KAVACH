@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, unlink, writeFile, rm } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, stat, unlink, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import type { AuditReport } from "./types.ts";
 
 const SCAN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HISTORY_LIMIT = 25;
+const DASHBOARD_RESULT_FILES = ["audit-report.json", "trial-report.json", "regression-demo.json", "latest-project-test.json"];
 
 export interface StoredScanRecord {
   id: string;
@@ -127,7 +128,7 @@ export async function deleteStoredScan(id: string, reportsDirectory = defaultRep
     await unlink(path.join(reportsDirectory, "scans", id + ".trial")).catch(() => undefined);
     const scanDirectory = path.dirname(scanPath);
     const files = await readdir(scanDirectory).catch(() => []);
-    await Promise.all(files.filter(file => file.startsWith(id + ".") && (file.endsWith(".advisories.json") || file.endsWith(".dependency-diff.txt")))
+    await Promise.all(files.filter(file => file.startsWith(id + ".") && (file.endsWith(".advisories.json") || file.endsWith(".dependency-diff.txt") || file.endsWith(".ci-status.json")))
       .map(file => unlink(path.join(scanDirectory, file)).catch(() => undefined)));
     if (stored) {
       const latestPath = path.join(reportsDirectory, "audit-report.json");
@@ -140,8 +141,20 @@ export async function deleteStoredScan(id: string, reportsDirectory = defaultRep
   } catch { return false; }
 }
 
+export async function hasSavedDashboardResults(reportsDirectory = defaultReportsDirectory()): Promise<boolean> {
+  const files = await Promise.all(DASHBOARD_RESULT_FILES.map(async file => {
+    // Dashboard history is created at runtime and should stay out of deployment bundles.
+    try { return (await stat(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ reportsDirectory, file))).isFile(); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      throw error;
+    }
+  }));
+  return files.some(Boolean);
+}
+
 export async function clearScanHistory(reportsDirectory = defaultReportsDirectory()): Promise<void> {
   await rm(path.join(reportsDirectory, "scans"), { recursive: true, force: true });
   await mkdir(path.join(reportsDirectory, "scans"), { recursive: true });
-  await unlink(path.join(reportsDirectory, "audit-report.json")).catch(() => undefined);
+  await Promise.all(DASHBOARD_RESULT_FILES.map(file => rm(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ reportsDirectory, file), { force: true })));
 }

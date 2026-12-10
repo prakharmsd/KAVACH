@@ -1,9 +1,9 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildIncompleteReport } from "../src/core/report";
-import { loadStoredScan, saveScanRecord, listScanHistory } from "../src/core/scan-history";
+import { clearScanHistory, hasSavedDashboardResults, loadStoredScan, saveScanRecord, listScanHistory } from "../src/core/scan-history";
 
 const temporaryDirectories: string[] = [];
 
@@ -42,5 +42,22 @@ describe("local scan history", () => {
   it("rejects IDs that are not UUIDs instead of resolving arbitrary paths", async () => {
     const reportsDirectory = await makeReportsDirectory();
     await expect(loadStoredScan("..\\secrets", reportsDirectory)).resolves.toBeNull();
+  });
+
+  it("clears saved dashboard results even when there are no project scans", async () => {
+    const reportsDirectory = await makeReportsDirectory();
+    const resultFiles = ["audit-report.json", "trial-report.json", "regression-demo.json", "latest-project-test.json"];
+    await Promise.all(resultFiles.map(file => writeFile(path.join(reportsDirectory, file), "{}")));
+    const advisoryCache = path.join(reportsDirectory, "advisory-cache.json");
+    await writeFile(advisoryCache, "{}", "utf8");
+
+    expect(await listScanHistory(reportsDirectory)).toEqual([]);
+    expect(await hasSavedDashboardResults(reportsDirectory)).toBe(true);
+
+    await clearScanHistory(reportsDirectory);
+
+    for (const file of resultFiles) await expect(readFile(path.join(reportsDirectory, file))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await hasSavedDashboardResults(reportsDirectory)).toBe(false);
+    expect(await readFile(advisoryCache, "utf8")).toBe("{}");
   });
 });

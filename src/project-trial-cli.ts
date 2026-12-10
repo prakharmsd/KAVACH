@@ -136,7 +136,7 @@ try {
     const latest = path.resolve("reports/latest-project-test.json");
     const temporary = latest + "." + randomUUID() + ".tmp";
     const {project,name,from,to,status,testChecks,compatibility} = evidence;
-    await writeFile(temporary,JSON.stringify({project,name,from,to,status,testChecks,compatibility}));
+    await writeFile(temporary,JSON.stringify({trialId:path.basename(out),project,name,from,to,status,testChecks,compatibility}));
     await rename(temporary,latest);
   }
   if (checkScript) {

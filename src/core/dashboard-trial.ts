@@ -12,10 +12,14 @@ interface SavedLocalVerification {
   after: LocalOutcome;
 }
 
-export async function savedLocalVerification(scanId: string): Promise<SavedLocalVerification | null> {
+export async function savedLocalVerification(scanId: string, reportsDirectory = path.resolve("reports")): Promise<(SavedLocalVerification & { savedAt: string }) | null> {
   if (!/^[a-f0-9-]{36}$/.test(scanId)) return null;
   try {
-    return JSON.parse(await readFile(path.resolve("reports", "scans", scanId + ".local.json"), "utf8"));
+    const file = path.join(reportsDirectory, "scans", scanId + ".local.json");
+    const [raw, metadata] = await Promise.all([readFile(file, "utf8"), stat(file)]);
+    const report = JSON.parse(raw) as SavedLocalVerification;
+    if (!report || typeof report.name !== "string" || typeof report.to !== "string") return null;
+    return { ...report, savedAt: metadata.mtime.toISOString() };
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 import { offlineGo } from "@/core/go-offline";
 import { createHash } from "node:crypto";
-import { clearScanHistory, deleteStoredScan, listScanHistory, saveScanRecord } from "@/core/scan-history";
+import { deleteStoredScan, listScanHistory, saveScanRecord } from "@/core/scan-history";
+import { clearLocalHistory } from "@/core/local-history";
 import { LockfileInputError, MAX_LOCKFILE_BYTES, scanDependencyFileText } from "@/core/upload-scan";
 import { dependencyFileContentType } from "@/core/folder-scan";
 
@@ -51,7 +52,7 @@ export async function DELETE(request: Request): Promise<Response> {
     catch { return Response.json({ error: "Invalid request origin" }, { status: 403 }); }
   }
   const url = new URL(request.url);
-  if (url.searchParams.get("all") === "true") { await clearScanHistory(); return Response.json({ deleted: "all" }); }
+  if (url.searchParams.get("all") === "true") { await clearLocalHistory(); return Response.json({ deleted: "all" }); }
   const id = url.searchParams.get("id");
   if (!id || !(await deleteStoredScan(id))) return Response.json({ error: "Saved scan was not found" }, { status: 404 });
   return Response.json({ deleted: id });

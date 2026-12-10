@@ -51,7 +51,11 @@ To scan from the dashboard, run `npm run dev`, open `http://127.0.0.1:3000`, ent
 
 `npm run trial` runs an upgrade against a fresh copy of the bundled demo fixture. By default it tests lodash 4.18.1; you can select another direct fixture dependency and exact target with `npm run trial -- --package <name> --version <exact-version>`. KAVACH validates that the package is declared in the fixture, creates a temporary Git worktree, installs dependencies with lifecycle scripts disabled, checks the baseline, applies the selected version, runs the fixture's named test, and compares OSV findings. Upgrade trials remain limited to the bundled fixture. The trial record (`reports/trial-report.json`) includes command results, a dependency diff, and a review summary. Network failures are shown as incomplete; passing tests are not a guarantee of correctness or security.
 
+Select **Open upgrade demo** from the dashboard home or visit `http://127.0.0.1:3000/demo/upgrade` to view the latest saved fixture trial and its recorded time.
+
 Dashboard uploads accept the supported dependency formats above, up to 8 MiB and 20,000 package records. KAVACH processes the file locally and never runs project scripts during a scan. The dashboard keeps the latest 25 scan summaries visible; full reports remain stored locally. History entries show elapsed time and can be deleted individually or cleared together.
+
+Open **History** from the dashboard to review saved scans and project trials on the machine running KAVACH. Results are grouped by saved project label, and bundled demos have their own group. Open any result to review it in the dashboard and download a PDF, Word (`.docx`), Markdown, or JSON report. GitHub Actions checks appear when KAVACH has retrieved and saved them. Deleting trials also removes those trials' recorded outcomes from future compatibility estimates.
 
 ## Scan status and data sent
 - `findings`: an advisory matched one or more locked package versions.
@@ -67,7 +71,7 @@ For a completed scan with findings, **Export PR draft** downloads a local Markdo
 
 The current three-minute walkthrough outline is in [`docs/evidence/09-demo.md`](docs/evidence/09-demo.md). Lifecycle and validation evidence is in [`docs/evidence/`](docs/evidence/).
 
-Run `npm run demo:regression` to reproduce a caught regression. The bundled test lists project labels on Lodash 3.10.1 and fails after the same fixture upgrades to 4.17.21 because the new version removed `_.pluck`. KAVACH installs both versions in a disposable copy with lifecycle hooks disabled. Refresh the dashboard and open **Regression demo** to see the commands and recorded result. The demo command succeeds when it reproduces the expected failure.
+Run `npm run demo:regression` to reproduce a caught regression. The bundled test lists project labels on Lodash 3.10.1 and fails after the same fixture upgrades to 4.17.21 because the new version removed `_.pluck`. KAVACH installs both versions in a disposable copy with lifecycle hooks disabled. Select **Open regression demo** from the dashboard home or visit `http://127.0.0.1:3000/demo/regression`. Reloading that page reads the most recently saved fixture result and its recorded time. The demo command succeeds when it reproduces the expected failure.
 
 ## Evidence
 The eight lifecycle artifacts are being built under `docs/evidence/`. Current validation and scope notes are in `01-understand.md` and `02-plan.md`.
@@ -119,6 +123,8 @@ The CLI and dashboard show the fraction of the two planned test runs that passed
 
     npm run trial:outcome -- <trial-id> intact
     npm run trial:outcome -- <trial-id> regression
+
+To review the latest saved CLI project test trial, select **View saved CLI trial** on the dashboard home.
 
 Choose one outcome. A later successful trial estimates compatibility from the share marked intact among at least three distinct earlier version transitions at the same project path, for the same package, source and target major versions, and test command. Repeat reports for a transition count once, with any regression taking precedence. The current transition is excluded. This historical rate depends on maintainer observations and test coverage. Counts appear from the first recorded outcome. Three through nine outcomes display an early success rate.
 

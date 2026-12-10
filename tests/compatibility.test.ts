@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CompatibilityPanel } from "../app/compatibility-panel";
 
 it("offers an explicitly approved trial on a fingerprinted npm scan", async () => {
-  const html = renderToStaticMarkup(await CompatibilityPanel({ fixture: null, scan: { id:"example", verifiedInput:true, fileName:"package-lock.json", project:"shop", ecosystem:"npm" } }));
+  const html = renderToStaticMarkup(await CompatibilityPanel({ scan: { id:"example", verifiedInput:true, fileName:"package-lock.json", project:"shop", ecosystem:"npm" } }));
   expect(html).toContain("Run Docker trial");
   expect(html).toContain("Local project folder");
   expect(html).toContain("Automatic upgrade checks require Docker");
@@ -13,7 +13,7 @@ it("offers an explicitly approved trial on a fingerprinted npm scan", async () =
 });
 
 it("explains the evidence missing from a saved scan without displaying another project's estimate", async () => {
-  const html = renderToStaticMarkup(await CompatibilityPanel({ fixture: null, scan: { fileName: "package-lock.json", project: "shop", ecosystem: "npm" } }));
+  const html = renderToStaticMarkup(await CompatibilityPanel({ scan: { fileName: "package-lock.json", project: "shop", ecosystem: "npm" } }));
   expect(html).toContain("shop");
   expect(html).toContain("package-lock.json");
   expect(html).toContain("No upgrade was tested");

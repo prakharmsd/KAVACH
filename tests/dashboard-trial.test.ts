@@ -47,7 +47,7 @@ it("keeps previously recorded local results visible and rejects new manual submi
     expect(response.status).toBe(400);
     expect(await savedLocalVerification(scan.id)).toMatchObject({name:"vite", to:"6.4.4", script:"build", before:"passed", after:"failed"});
     expect(await savedDashboardTrial(scan.id)).toBeNull();
-    const html = renderToStaticMarkup(await CompatibilityPanel({ fixture:null, scan:{
+    const html = renderToStaticMarkup(await CompatibilityPanel({ scan:{
       id:scan.id, fileName:"package-lock.json", project:"frontend", ecosystem:"npm",
     } }));
     expect(html).toContain('id="local-verification-results"');
