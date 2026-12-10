@@ -42,8 +42,8 @@ async function dockerTrialIds(file: string): Promise<string[]> {
   } catch { return []; }
 }
 
-async function loadDockerTrial(id: string) {
-  const file = path.resolve("reports", "project-trials", id, "report.json");
+async function loadDockerTrial(id: string, reportsDirectory: string) {
+  const file = path.join(reportsDirectory, "project-trials", id, "report.json");
   try {
     const [contents, metadata] = await Promise.all([readFile(file, "utf8"), stat(file)]);
     const report: DashboardTrial = JSON.parse(contents);
@@ -51,10 +51,10 @@ async function loadDockerTrial(id: string) {
   } catch { return null; }
 }
 
-export async function savedDashboardTrial(scanId: string) {
+export async function savedDashboardTrial(scanId: string, reportsDirectory = path.resolve("reports")) {
   if (!trialId.test(scanId)) return null;
-  const ids = await dockerTrialIds(path.resolve("reports", "scans", scanId + ".trial"));
-  const [latest, ...previous] = (await Promise.all(ids.map(loadDockerTrial))).filter(trial => trial !== null);
+  const ids = await dockerTrialIds(path.join(reportsDirectory, "scans", scanId + ".trial"));
+  const [latest, ...previous] = (await Promise.all(ids.map(id => loadDockerTrial(id, reportsDirectory)))).filter(trial => trial !== null);
   return latest ? { ...latest, previous } : null;
 }
 

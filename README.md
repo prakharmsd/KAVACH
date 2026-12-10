@@ -143,6 +143,8 @@ In **Detailed** npm findings, KAVACH labels direct and transitive dependencies. 
 
 Refresh the trial result after rerunning it on GitHub. **GitHub Actions attempt history** shows earlier results and attempt-specific logs. When both installed lockfile artifacts are verified, the report links to their dependency diff on the same local KAVACH dashboard.
 
+Open **Compare candidates** from a saved npm scan after testing multiple target versions of the same dependency. Choose two or three versions to see the latest completed trial for each, including checks, verified advisory changes, dependency changes, and links to saved reports. GitHub Actions trial results are available after the dashboard retrieves and saves them. Candidates without an advisory comparison show clearance as unverified.
+
 Upload [Ruby Bundler](https://guides.rubygems.org/gemfile-lock/) `Gemfile.lock` or run `npm run scan:file -- <path-to-Gemfile.lock>` to check exact versions from the public RubyGems source via OSV. Git, path and alternate registry sources produce an incomplete report. Scanning reads the lockfile without invoking Bundler or Ruby.
 
 Use `--run-project-lint` or **Run lint check** to compare a declared lint script in the Docker trial. Use a configuration supported by the project snapshot, such as `eslint.config.mjs`. The [rimraf](https://github.com/isaacs/rimraf) 4 → 5 migration proposes a named import for supported default runtime imports.

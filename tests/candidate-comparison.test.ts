@@ -1,0 +1,32 @@
+import { expect, it } from "vitest";
+import { compareCandidateGroups, ciCandidate, dockerCandidate } from "../src/core/candidate-comparison";
+import type { CiRun, CiStatus } from "../src/core/ci-upgrade";
+import type { CiAdvisoryEvidence } from "../src/core/ci-advisory-evidence";
+
+const commit = "a".repeat(40);
+const names = ["Verify scanned lockfile", "Install dependencies", "Build frontend", "Browser smoke check"];
+const status: CiStatus = { status: "completed", conclusion: "success", runAttempt: 2, commit,
+  checks: ["baseline", "upgrade"].flatMap(phase => names.map(check => ({ phase, check, result: "success" }))) };
+const run = { id: 7, repo: "owner/project", ref: "main", name: "tool", to: "2.1.0", project: ".", page: "/", ready: "main", click: "", expected: "", recordedAt: 1 } satisfies CiRun & { recordedAt: number };
+const advisory: CiAdvisoryEvidence = { runId: 7, attempt: 2, commit, status: "complete", from: "1.0.0", to: "2.1.0",
+  cleared: [{ name: "tool", id: "GHSA-sample", before: ["1.0.0"], after: [] }], remaining: [], introduced: [] };
+
+it("labels CI candidates using advisory evidence from the exact run, attempt, and commit", () => {
+  const result = ciCandidate(run, status, advisory, "scan");
+  expect(result).toMatchObject({ verdict: { tone: "ready" }, resolved: "2.1.0", advisory: { status: "complete" } });
+  const stale = ciCandidate(run, status, { ...advisory, commit: "b".repeat(40) }, "scan");
+  expect(stale).toMatchObject({ verdict: { tone: "inconclusive" } });
+  expect(stale?.advisory).toBeUndefined();
+  expect(ciCandidate(run, { ...status, status: "in_progress" }, advisory, "scan")).toBeNull();
+  expect(ciCandidate(run, status, { ...advisory, remaining: advisory.cleared }, "scan")?.verdict.tone).toBe("inconclusive");
+});
+
+it("groups distinct targets by dependency and keeps a recorded regression as evidence", () => {
+  const docker = dockerCandidate("id", 3, { project: "sample", name: "tool", from: "1.0.0", to: "2.0.0", status: "incomplete", error: "", changes: ["package-lock.json"],
+    compatibility: { count: 0, intact: 0, percent: null }, testChecks: { passed: 1, planned: 2 },
+    checks: [{ name: "baseline npm test", exit: 0, diagnostic: "" }, { name: "upgrade npm test", exit: 1, diagnostic: "" }] });
+  const ci = ciCandidate(run, status, advisory, "scan")!;
+  expect(docker?.verdict.tone).toBe("regression");
+  expect(compareCandidateGroups([ci, { ...ci, key: "older", recordedAt: 0 }, docker!, { ...ci, name: "other" }])
+    .map(group => [group.name, group.candidates.map(candidate => candidate.target)])).toEqual([["tool", ["2.0.0", "2.1.0"]]]);
+});

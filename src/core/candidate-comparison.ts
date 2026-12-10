@@ -1,0 +1,82 @@
+import type { CiRun, CiStatus } from "./ci-upgrade.ts";
+import type { CiAdvisoryEvidence } from "./ci-advisory-evidence.ts";
+import type { DashboardTrial } from "./dashboard-trial.ts";
+import type { AdvisoryComparison } from "./upgrade-advisories.ts";
+import { ciVerdict, dockerVerdict, type UpgradeVerdict } from "./upgrade-verdict.ts";
+
+export interface CandidateCheck { name: string; phase: "Before" | "After" | "Setup"; result: string }
+export interface UpgradeCandidate {
+  key: string;
+  name: string;
+  target: string;
+  baseline?: string;
+  resolved?: string;
+  recordedAt: number;
+  source: "GitHub Actions" | "Local Docker";
+  context: string;
+  contextKey?: string;
+  verdict: UpgradeVerdict;
+  checks: CandidateCheck[];
+  advisory?: AdvisoryComparison;
+  dependencyChanges?: string[];
+  reportHref: string;
+}
+
+const labels: Record<string, string> = {
+  success: "Passed", failure: "Failed", skipped: "Skipped", cancelled: "Cancelled", pending: "No result recorded",
+};
+
+function candidateVerdict(compatibility: UpgradeVerdict, name: string, advisory?: AdvisoryComparison): UpgradeVerdict {
+  if (compatibility.tone !== "ready") return compatibility;
+  if (advisory?.status !== "complete") return { ...compatibility, tone: "inconclusive", title: "Inconclusive",
+    reason: "The configured checks passed. Advisory clearance is unverified for this candidate." };
+  if (advisory.remaining.some(item => item.name === name) || advisory.introduced.length) {
+    return { ...compatibility, tone: "inconclusive", title: "Inconclusive",
+      reason: "The configured checks passed. A target advisory remains or the upgrade introduced an advisory." };
+  }
+  return compatibility;
+}
+
+export function ciCandidate(run: CiRun & { recordedAt: number }, status: CiStatus, evidence: CiAdvisoryEvidence | undefined, scanId: string): UpgradeCandidate | null {
+  if (status.status !== "completed" || !status.runAttempt) return null;
+  const advisory = evidence && evidence.runId === run.id && evidence.attempt === status.runAttempt && !!status.commit &&
+    evidence.commit === status.commit && evidence.to === run.to ? evidence : undefined;
+  const commitLabel = status.commit?.slice(0, 12) ?? "Commit unavailable";
+  const time = Date.parse(status.completedAt ?? status.createdAt ?? "");
+  return {
+    key: `ci.${run.id}.${status.runAttempt}`, name: run.name, target: run.to, baseline: advisory?.from, resolved: advisory?.to,
+    recordedAt: Number.isFinite(time) ? time : run.recordedAt, source: "GitHub Actions",
+    context: `${run.repo} · ${run.project} · ${commitLabel} · attempt ${status.runAttempt}`,
+    contextKey: status.commit && JSON.stringify(["ci", run.repo, run.project, status.commit, run.page, run.ready, run.click, run.expected]),
+    verdict: candidateVerdict(ciVerdict(status, run.page, Boolean(run.click)), run.name, advisory), advisory,
+    checks: status.checks.map(check => ({ name: check.check, phase: check.phase === "baseline" ? "Before" : "After", result: labels[check.result] ?? check.result })),
+    reportHref: `/history/ci.${scanId}.${run.id}`,
+  };
+}
+
+export function dockerCandidate(id: string, recordedAt: number, trial: DashboardTrial): UpgradeCandidate | null {
+  if (trial.status === "preview" || !trial.name || !trial.to || !Array.isArray(trial.checks) || !trial.checks.length) return null;
+  return {
+    key: `trial.${id}`, name: trial.name, target: trial.to, baseline: trial.from || undefined,
+    resolved: trial.changes?.includes("package-lock.json") ? trial.to : undefined,
+    recordedAt, source: "Local Docker", context: `${trial.project} · ${trial.checkScript ? `npm ${trial.checkScript === "test" ? "test" : `run ${trial.checkScript}`}` : "Dependency trial"} · source revision unavailable`,
+    verdict: candidateVerdict(dockerVerdict(trial), trial.name),
+    checks: trial.checks.map(check => ({ name: check.name.replace(/^(baseline|upgrade) /, ""),
+      phase: check.name.startsWith("baseline ") ? "Before" : check.name.startsWith("upgrade ") ? "After" : "Setup",
+      result: check.exit === 0 ? "Passed" : check.exit === null ? "No exit status" : "Failed" })),
+    reportHref: `/history/trial.${id}`,
+  };
+}
+
+export function compareCandidateGroups(results: UpgradeCandidate[]) {
+  const groups = new Map<string, Map<string, UpgradeCandidate>>();
+  for (const candidate of [...results].sort((a, b) => b.recordedAt - a.recordedAt)) {
+    const versions = groups.get(candidate.name) ?? new Map<string, UpgradeCandidate>();
+    if (!versions.has(candidate.target)) versions.set(candidate.target, candidate);
+    groups.set(candidate.name, versions);
+  }
+  return [...groups].filter(([, versions]) => versions.size > 1)
+    .map(([name, versions]) => ({ name, candidates: [...versions.values()] }));
+}
+
+export type CandidateGroup = ReturnType<typeof compareCandidateGroups>[number];

@@ -85,9 +85,10 @@ function savedSummaryMatches(summary: HistoryReport, report: HistoryReport) {
     Math.abs(Date.parse(summary.recordedAt) - Date.parse(report.recordedAt)) < 3000;
 }
 
-async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, run: CiRun & { recordedAt: number }, dir: string, savedFiles?: string[]): Promise<HistoryReport> {
+export async function loadSavedCiEvidence(scanId: string, runId: number, dir = defaultReports(), savedFiles?: string[]) {
+  if (!uuid.test(scanId) || !Number.isSafeInteger(runId) || runId < 1) return { attempts: [], advisories: [] };
   const scansDir = path.join(dir, "scans");
-  const prefix = `${scan.id}.${run.id}.`;
+  const prefix = `${scanId}.${runId}.`;
   const files = (savedFiles ?? await dirFiles(scansDir)).filter(file => file.startsWith(prefix));
   const attempts = (await Promise.all(files.filter(file => /^\d+\.ci-status\.json$/.test(file.slice(prefix.length)))
     .map(async file => (await savedFile<CiStatus>(path.join(scansDir, file)))?.value)))
@@ -95,7 +96,12 @@ async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, ru
     .sort((left, right) => (right.runAttempt ?? 0) - (left.runAttempt ?? 0));
   const advisories = (await Promise.all(files.filter(file => /^\d+\.advisories\.json$/.test(file.slice(prefix.length)))
     .map(async file => (await savedFile<CiAdvisoryEvidence>(path.join(scansDir, file)))?.value)))
-    .filter((evidence): evidence is CiAdvisoryEvidence => evidence?.runId === run.id);
+    .filter((evidence): evidence is CiAdvisoryEvidence => evidence?.runId === runId);
+  return { attempts, advisories };
+}
+
+async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, run: CiRun & { recordedAt: number }, dir: string, savedFiles?: string[]): Promise<HistoryReport> {
+  const { attempts, advisories } = await loadSavedCiEvidence(scan.id, run.id, dir, savedFiles);
   const latest = attempts[0];
   const assessment = latest && ciVerdict(latest, run.page, Boolean(run.click));
   const advisory = advisories.find(item => item.attempt === latest?.runAttempt && item.status === "complete");

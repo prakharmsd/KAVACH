@@ -62,7 +62,9 @@ export async function CompatibilityPanel({ scan }: { scan: ScanContext }) {
   const supportsTrial = scan.fileName === "package-lock.json" && scan.verifiedInput && scan.id;
   return <section id="project-upgrade" className="panel project-scan-panel upgrade-panel" aria-labelledby="compatibility-title">
     <header className="upgrade-heading"><div><p className="section-kicker">UPGRADE TRIAL</p>
-    <h2 id="compatibility-title">{scan.project}</h2></div></header>
+    <h2 id="compatibility-title">{scan.project}</h2></div>
+      {supportsTrial && <a className="secondary-button" href={`/compare/${supportsTrial}`}>Compare candidates ↗</a>}
+    </header>
     {supportsTrial
       ? <CiUpgradeForm key={scan.id} scanId={supportsTrial} saved={ciRun} settings={settings} suggestion={choices[0]} docker={docker} dockerExport={dockerExport}
         dockerHistory={saved?.previous.length ? saved.previous.map(attempt => <p key={attempt.id}>
