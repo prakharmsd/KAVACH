@@ -12,12 +12,14 @@ const checkOptions = {
   lint: { label: "Lint check (npm run lint)", action: "Run lint check", consent: "this project's lint check" },
 } satisfies Record<CheckScript, { label: string; action: string; consent: string }>;
 
-export function ProjectTrialForm({ scanId, digest, choices, confirmed }: { scanId: string; digest?: string; choices: UpgradeChoice[]; confirmed: boolean }) {
+export function ProjectTrialForm({ scanId, digest, choices, parentSelection, confirmed }: {
+  scanId: string; digest?: string; choices: UpgradeChoice[]; parentSelection?: UpgradeChoice; confirmed: boolean;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [name, setName] = useState(choices[0]?.name ?? "");
-  const [version, setVersion] = useState(choices[0]?.to ?? "");
+  const [name, setName] = useState(parentSelection?.name ?? choices[0]?.name ?? "");
+  const [version, setVersion] = useState(parentSelection?.to ?? choices[0]?.to ?? "");
   const [folder, setFolder] = useState("");
   const [approved, setApproved] = useState(false);
   const [script, setScript] = useState<CheckScript>("test");

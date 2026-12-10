@@ -5,7 +5,7 @@ import { savedDashboardTrial, savedLocalVerification } from "@/core/dashboard-tr
 import { ProjectTrialForm } from "./project-trial-form";
 import { CiUpgradeForm } from "./ci-upgrade-form";
 import { loadCiProjectSettings, loadCiRun } from "@/core/ci-upgrade-store";
-import { upgradeSuggestions } from "@/core/upgrade-suggestions";
+import { upgradeSuggestions, type UpgradeChoice } from "@/core/upgrade-suggestions";
 import type { PackageScan } from "@/core/types";
 import { dockerVerdict } from "@/core/upgrade-verdict";
 import type { UpgradeReport } from "@/core/upgrade-report";
@@ -21,7 +21,7 @@ interface ScanContext {
   ecosystem?: string;
 }
 
-export async function CompatibilityPanel({ scan }: { scan: ScanContext }) {
+export async function CompatibilityPanel({ scan, parentSelection }: { scan: ScanContext; parentSelection?: UpgradeChoice }) {
   const saved = scan.id && scan.verifiedInput ? await savedDashboardTrial(scan.id) : null;
   const local = scan.id && scan.fileName === "package-lock.json" ? await savedLocalVerification(scan.id) : null;
   const choices = upgradeSuggestions(scan.findings ?? [], scan.direct);
@@ -65,8 +65,11 @@ export async function CompatibilityPanel({ scan }: { scan: ScanContext }) {
     <h2 id="compatibility-title">{scan.project}</h2></div>
       {supportsTrial && <a className="secondary-button" href={`/compare/${supportsTrial}`}>Compare candidates ↗</a>}
     </header>
+    {supportsTrial && parentSelection && <p className="trial-hint" role="status">
+      Parent candidate selected · <code>{parentSelection.name}@{parentSelection.to}</code>. Review the settings and run a trial to see whether the transitive finding clears.
+    </p>}
     {supportsTrial
-      ? <CiUpgradeForm key={scan.id} scanId={supportsTrial} saved={ciRun} settings={settings} suggestion={choices[0]} docker={docker} dockerExport={dockerExport}
+      ? <CiUpgradeForm key={scan.id} scanId={supportsTrial} saved={ciRun} settings={settings} suggestion={choices[0]} parentSelection={parentSelection} docker={docker} dockerExport={dockerExport}
         dockerHistory={saved?.previous.length ? saved.previous.map(attempt => <p key={attempt.id}>
           {compatibilityCopy(attempt.report).upgrade} · {dockerVerdict(attempt.report).title} · <code>reports/project-trials/{attempt.id}</code>
         </p>) : undefined} />
@@ -86,7 +89,7 @@ export async function CompatibilityPanel({ scan }: { scan: ScanContext }) {
     </div>}
     {scan.fileName === "package-lock.json" && (scan.verifiedInput && scan.id ?
       <details><summary>Run an automated Docker trial</summary>
-        <ProjectTrialForm key={scan.id} scanId={scan.id} digest={scan.digest} choices={choices} confirmed={Boolean(scan.direct)} />
+        <ProjectTrialForm key={scan.id} scanId={scan.id} digest={scan.digest} choices={choices} parentSelection={parentSelection} confirmed={Boolean(scan.direct)} />
       </details>
       : <p>To enable the Docker trial here, scan this project again. Older scans lack the lockfile fingerprint used to match the project folder.</p>)}
     {scan.ecosystem === "npm" && <details>

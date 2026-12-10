@@ -30,7 +30,8 @@ export async function GET(request: Request) {
       raw += decoder.decode(value, { stream: true });
     }
     const candidates = npmParentCandidates(installed, JSON.parse(raw + decoder.decode()));
-    return Response.json({ installed, candidates });
+    const canSelect = scan?.fileName === "package-lock.json" && Boolean(scan.lockDigest) && Boolean(scan.directPackages?.includes(parent));
+    return Response.json({ installed, candidates, canSelect });
   } catch {
     return Response.json({ error: "Could not retrieve parent versions from npm Registry." }, { status: 502 });
   }

@@ -46,7 +46,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 ## Upgrade decision checklist
 
 - [x] Compare two or three tested candidates from the same saved baseline. Show before-and-after checks, verified advisory changes, installed dependency changes, and the recorded verdict for each version.
-- [ ] Show dependency chains in findings and carry a selected parent version into the trial form.
+- [x] Show dependency chains in findings and carry a selected parent version into the trial form.
 - [ ] Show the first failed verification step and distinguish setup failures, baseline failures, and post-upgrade regressions.
 - [ ] Export a standalone release decision with check results, advisory evidence, and the dependency diff so reviewers can open it away from the original machine.
 

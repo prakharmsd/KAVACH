@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 export function ParentUpgradeCandidates({ scanId, location, parents }: { scanId: string; location: string; parents: string[] }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ parent: string; installed: string; candidates: { version: string; scope: string }[] }>();
+  const [result, setResult] = useState<{ parent: string; installed: string; canSelect?: boolean; candidates: { version: string; scope: string }[] }>();
 
   async function inspect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,10 +30,13 @@ export function ParentUpgradeCandidates({ scanId, location, parents }: { scanId:
       <button type="submit" className="secondary-button" disabled={busy}>{busy ? "Looking up versions…" : "Check npm Registry"}</button>
     </form>
     {message && <p role="alert">{message}</p>}
-    {result && <div aria-live="polite"><p>{result.parent} · installed {result.installed}</p>
+    {result && <div className="parent-candidate-results" aria-live="polite"><p>{result.parent} · installed {result.installed}</p>
       {result.candidates.length ? <><ul>{result.candidates.map(candidate => <li key={candidate.version}>
         <code>{candidate.version}</code> · {candidate.scope}
-      </li>)}</ul><p>Try a candidate and rescan the upgraded lockfile to confirm the transitive advisory cleared.</p></> : <p>No newer stable candidate found.</p>}
+        {result.canSelect && <a className="secondary-button" aria-label={`Use ${result.parent} ${candidate.version} in upgrade trial`}
+          href={`/?${new URLSearchParams({ scan: scanId, finding: location, parent: result.parent, target: candidate.version })}#project-upgrade`}>Use in upgrade trial ↗</a>}
+      </li>)}</ul><p>Run a trial and check the upgraded lockfile to see whether the transitive advisory clears.</p>
+        {!result.canSelect && <p>Prefilling a trial requires a matching saved npm scan and a supported direct dependency.</p>}</> : <p>No newer stable candidate found.</p>}
     </div>}
   </details>;
 }

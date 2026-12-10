@@ -139,7 +139,7 @@ Review displays before/after contents for every proposed file and binds the dige
 
 ## Dependency guidance and trial evidence
 
-In **Detailed** npm findings, KAVACH labels direct and transitive dependencies. Use **Find parent upgrades** to query the public npm Registry by parent package name for stable candidates. Trial the parent version and rescan the result to verify advisory clearance. When an advisory names multiple fix versions for a direct dependency, KAVACH shows the advisory IDs attached to each candidate.
+In **Detailed** npm findings, KAVACH labels direct and transitive dependencies and shows one resolved chain per traced direct parent. Rescan older reports to populate their chains. Use **Find parent upgrades** to query the public npm Registry by parent package name for stable candidates. On supported scans, **Use in upgrade trial** fills the editable dependency and version fields for Docker and GitHub Actions. Run the trial and rescan the resulting lockfile to verify whether the advisory cleared. When an advisory names multiple fix versions for a direct dependency, KAVACH shows the advisory IDs attached to each candidate.
 
 Refresh the trial result after rerunning it on GitHub. **GitHub Actions attempt history** shows earlier results and attempt-specific logs. When both installed lockfile artifacts are verified, the report links to their dependency diff on the same local KAVACH dashboard.
 

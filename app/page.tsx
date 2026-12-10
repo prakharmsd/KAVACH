@@ -7,6 +7,7 @@ import { ReportViewToggle } from "./report-view-toggle";
 import { CacheAutoRefresh } from "./cache-auto-refresh";
 import { MakerProfile } from "./maker-profile";
 import { advisoryCacheStatus } from "@/core/advisory-cache";
+import { parentTrialChoice, type ParentTrialQuery } from "@/core/upgrade-suggestions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ function statusLabel(status: string): string {
 }
 
 interface DashboardPageProps {
-  searchParams: Promise<{ scan?: string | string[] }>;
+  searchParams: Promise<{ scan?: string | string[] } & ParentTrialQuery>;
 }
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
@@ -30,6 +31,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     advisoryCacheStatus(),
   ]);
   const selectedScan = scanId ? await loadStoredScan(scanId) : null;
+  const selectedParent = selectedScan ? parentTrialChoice(selectedScan, params) : undefined;
   const report = scanId ? selectedScan?.report ?? null : latestReport;
   const findingCount = report?.findings.reduce((sum, item) => sum + item.vulnerabilities.length, 0) ?? 0;
   const status = report?.status ?? "not-run";
@@ -80,7 +82,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
       <ProjectScanForm goCacheStatus={cacheStatus.ecosystems.Go ?? { entries: 0, updatedAt: null }} />
 
-      {selectedScan && <CompatibilityPanel scan={{
+      {selectedScan && <CompatibilityPanel parentSelection={selectedParent} scan={{
         id: selectedScan.id, verifiedInput: Boolean(selectedScan.lockDigest), fileName: selectedScan.fileName, project: selectedScan.report.target.name, ecosystem: selectedScan.report.ecosystem,
         digest: selectedScan.lockDigest, direct: selectedScan.directPackages, findings: selectedScan.report.findings,
       }} />}

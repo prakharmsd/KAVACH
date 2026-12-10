@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { npmFindingGuidance, npmParentCandidates, upgradeSuggestions } from "../src/core/upgrade-suggestions";
+import { npmFindingGuidance, npmParentCandidates, parentTrialChoice, upgradeSuggestions } from "../src/core/upgrade-suggestions";
 
 it("prioritizes a direct dependency with a newer advisory fix and excludes a hoisted transitive package", () => {
   const findings = ["transitive","direct"].map(name => ({
@@ -29,7 +29,37 @@ it("distinguishes hoisted and nested transitives and traces their direct parents
   }));
   expect(npmFindingGuidance({ packages: dependencies }, findings)).toEqual({
     "node_modules/dep": { relationship: "direct", parents: [] },
-    "node_modules/hoisted": { relationship: "transitive", parents: ["app"] },
-    "node_modules/other/node_modules/dep": { relationship: "transitive", parents: ["other"] },
+    "node_modules/hoisted": { relationship: "transitive", parents: ["app"], chains: [[
+      { name: "app", version: "1.0.0" }, { name: "middle", version: "1.0.0" }, { name: "hoisted", version: "1.0.0" },
+    ]] },
+    "node_modules/other/node_modules/dep": { relationship: "transitive", parents: ["other"], chains: [[
+      { name: "other", version: "1.0.0" }, { name: "dep", version: "1.0.0" },
+    ]] },
   });
+});
+
+it("prefills a newer exact version only for a verified public direct parent of the selected finding", () => {
+  const scan = { fileName: "package-lock.json", lockDigest: "a".repeat(64), directPackages: ["@scope/app"],
+    report: { npmGuidance: { "node_modules/leaf": { relationship: "transitive" as const, parents: ["@scope/app"], registryParents: { "@scope/app": "1.2.0" } } } } };
+  const query = { finding: "node_modules/leaf", parent: "@scope/app", target: "1.3.0" };
+  expect(parentTrialChoice(scan, query)).toEqual({ name: "@scope/app", to: "1.3.0" });
+  expect(parentTrialChoice(scan, { ...query, target: "1.1.0" })).toBeUndefined();
+  expect(parentTrialChoice(scan, { ...query, parent: "other" })).toBeUndefined();
+  expect(parentTrialChoice(scan, { ...query, finding: "__proto__" })).toBeUndefined();
+  expect(parentTrialChoice({ ...scan, directPackages: [] }, query)).toBeUndefined();
+});
+
+it("traces each direct root through a shared scoped dependency and terminates cycles", () => {
+  const lock = { packages: {
+    "": { dependencies: { alpha: "1", beta: "1" } },
+    "node_modules/alpha": { version: "1.0.0", dependencies: { "@scope/middle": "1" } },
+    "node_modules/beta": { version: "1.1.0", optionalDependencies: { "@scope/middle": "1" } },
+    "node_modules/@scope/middle": { version: "1.3.0", dependencies: { leaf: "2" } },
+    "node_modules/leaf": { version: "2.0.0", dependencies: { alpha: "1" } },
+  } };
+  const location = "node_modules/leaf";
+  const result = npmFindingGuidance(lock, [{ package: { name: "leaf", version: "2.0.0", path: location }, vulnerabilities: [] }]);
+  expect(result?.[location].chains?.map(chain => chain.map(step => step.name))).toEqual([
+    ["alpha", "@scope/middle", "leaf"], ["beta", "@scope/middle", "leaf"],
+  ]);
 });

@@ -50,11 +50,12 @@ function AttemptHistory({ scanId, run, latest }: { scanId: string; run: CiRunRec
   </details>;
 }
 
-export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, dockerExport, dockerHistory }: {
+export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelection, docker, dockerExport, dockerHistory }: {
   scanId: string;
   saved: CiRunRecord | null;
   settings?: CiProjectSettings | null;
   suggestion?: UpgradeChoice;
+  parentSelection?: UpgradeChoice;
   docker?: { verdict: UpgradeVerdict; upgrade: string; recordedAt: number; evidence: ReactNode };
   dockerExport?: UpgradeReport;
   dockerHistory?: ReactNode;
@@ -234,7 +235,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
       </p>)}
       {dockerHistory}
     </details>}
-    <details open={current !== "docker" && !run}>
+    <details open={Boolean(parentSelection) || (current !== "docker" && !run)}>
       <summary>Run on GitHub Actions without local Docker</summary>
       <p>Add <code>.github/workflows/kavach-frontend.yml</code> to the target repository’s default branch and sign in with <code>gh auth login</code>. The selected ref must contain the workflow and scanned lockfile.</p>
       {!saved && settings && <p>Project settings restored from a previous scan with the same lockfile. Review them before starting.</p>}
@@ -243,8 +244,8 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, docker, doc
         <label className="project-name-field">GitHub repository<input name="repo" required placeholder="owner/repository" defaultValue={defaults?.repo} /></label>
         <label className="project-name-field">Branch or tag<input name="ref" required defaultValue={defaults?.ref ?? "main"} /></label>
         <label className="project-name-field trial-folder">Vite project path in repository<input name="project" required defaultValue={defaults?.project ?? "."} /><small>Use a dot for the repository root or a path such as platform/frontend.</small></label>
-        <label className="project-name-field">Direct npm dependency<input name="name" required defaultValue={saved?.name ?? suggestion?.name} /></label>
-        <label className="project-name-field">Target version<input name="to" required defaultValue={saved?.to ?? suggestion?.to} /></label>
+        <label className="project-name-field">Direct npm dependency<input name="name" required defaultValue={parentSelection?.name ?? saved?.name ?? suggestion?.name} /></label>
+        <label className="project-name-field">Target version<input name="to" required defaultValue={parentSelection?.to ?? saved?.to ?? suggestion?.to} /></label>
         <label className="project-name-field">Page to open<input name="page" required defaultValue={defaults?.page ?? "/"} /></label>
         <label className="project-name-field">Visible element (CSS selector)<input name="ready" required defaultValue={defaults?.ready ?? "main"} /></label>
         <label className="project-name-field">Element to click (optional)<input name="click" defaultValue={defaults?.click} /></label>

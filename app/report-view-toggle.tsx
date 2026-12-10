@@ -56,6 +56,12 @@ export function ReportViewToggle({ report, direct, scanId }: { report: AuditRepo
             const candidates = link?.relationship === "direct" ? npmFixCandidates(item) : [];
             const registryParents = Object.keys(link?.registryParents ?? {});
             return <section className="detailed-package" key={item.package.path}><h4>{item.package.name} <code>{item.package.version}</code></h4><p className="detailed-path">Lockfile location: <code>{item.package.path}</code>{link && ` · ${link.relationship === "direct" ? "Direct dependency" : "Transitive dependency"}`}</p>
+            {link?.chains?.length ? <div className="dependency-chains"><h5>Dependency chains to this installed version</h5>
+              <ul>{link.chains.map((chain, index) => <li key={index}>Project
+                {chain.map((step, stepIndex) => <span key={stepIndex}> → <code>{step.name}{step.version ? `@${step.version}` : ""}</code></span>)}
+              </li>)}</ul>
+              <small>Showing one resolved path per traced direct dependency.</small>
+            </div> : null}
             {link?.relationship === "transitive" && <p>{transitiveAction(item, link.parents)}</p>}
             {scanId && registryParents.length > 0 && <ParentUpgradeCandidates scanId={scanId} location={item.package.path} parents={registryParents} />}
             {candidates.length > 1 && <details><summary>Compare {candidates.length} advisory-listed versions</summary>

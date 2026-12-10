@@ -21,7 +21,8 @@ export function historyDocument(report: HistoryReport, diagnostics = true) {
       const ecosystem = pkg.ecosystem ?? audit.ecosystem ?? "npm";
       const guidance = audit.npmGuidance?.[pkg.path];
       const relationship = guidance ? ` · ${guidance.relationship}${guidance.parents.length ? ` through ${guidance.parents.join(", ")}` : ""}` : "";
-      return [`${pkg.name} ${pkg.version} · ${pkg.path}${relationship}`, ...item.vulnerabilities.flatMap(advisory => {
+      const chains = (guidance?.chains ?? []).map(chain => ["Project", ...chain.map(step => `${step.name}${step.version ? `@${step.version}` : ""}`)].join(" → "));
+      return [`${pkg.name} ${pkg.version} · ${pkg.path}${relationship}`, ...chains, ...item.vulnerabilities.flatMap(advisory => {
         const versions = fixedVersionsFor(advisory, pkg.name, pkg.version, ecosystem);
         return [`${advisory.id} · ${advisory.summary ?? "Summary unavailable"}`,
           ...(versions.length ? [`Advisory-listed fixes · ${versions.join(", ")}`] : []),
