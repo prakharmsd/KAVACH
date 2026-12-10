@@ -24,7 +24,8 @@
     "draft:pr": "node --experimental-strip-types src/draft-pr-cli.ts",
     "proposal:action": "node --experimental-strip-types src/proposal-action-cli.ts",
     "trial:outcome": "node --experimental-strip-types src/outcome-cli.ts",
-    "demo:regression": "node --experimental-strip-types src/regression-demo-cli.ts"
+    "demo:regression": "node --experimental-strip-types src/regression-demo-cli.ts",
+    "demo:candidates": "node --experimental-strip-types src/candidate-demo-cli.ts"
   },
   "dependencies": {
     "docx": "9.16.2",

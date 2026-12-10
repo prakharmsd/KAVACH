@@ -1,0 +1,12 @@
+{
+  "name": "kavach-candidate-demo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test project-list.test.cjs"
+  },
+  "dependencies": {
+    "minimatch": "3.1.1"
+  }
+}
