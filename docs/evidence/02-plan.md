@@ -61,7 +61,7 @@ The previous competition closeout and follow-on checklist is on hold.
 ### Proposed competition demo
 
 - [x] **Controlled two-candidate fixture.** Verify that both candidates clear the same baseline advisories and build successfully. Run the same signed-in project-list check against the baseline and each candidate. Save the passing and regression results.
-- [ ] **Let the judge pick the upgrade.** Connect the recorded fixture results to a dashboard choice. Reveal the suggested sign-in check and show the before-and-after evidence and resulting verdict.
+- [x] **Let the judge pick the upgrade.** Connect the recorded fixture results to a dashboard choice. Reveal the suggested sign-in check and show the before-and-after evidence and resulting verdict.
 - [ ] **Offline replay.** Package the actual fixture trial results for both candidates, including verdicts, named checks, and before-and-after screenshots, so judges can explore either outcome without internet access. Label the replay Recorded run and show the original run timestamp.
 
 ## Optional

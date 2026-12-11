@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { candidateDemoPath, projectListCheck, workspaceBuildCheck } from "./core/candidate-demo.ts";
 import { scanNpmLockText } from "./core/upload-scan.ts";
 import { compareUpgradeAdvisories } from "./core/upgrade-advisories.ts";
 import type { UpgradeVerdict } from "./core/upgrade-verdict.ts";
@@ -45,8 +46,8 @@ async function run(version: string) {
     const installed = JSON.parse(await readFile(path.join(directory, "node_modules", dependency, "package.json"), "utf8")) as { version?: string };
     installedVersion = installed.version;
     if (installedVersion !== version) setupError = "The installed version differs from the pinned version.";
-    else if (check("Build workspace", ["--ignore-scripts", "run", "build"]) === 0) {
-      check("Open the signed-in project list", ["--ignore-scripts", "test"]);
+    else if (check(workspaceBuildCheck, ["--ignore-scripts", "run", "build"]) === 0) {
+      check(projectListCheck, ["--ignore-scripts", "test"]);
     }
   } else setupError = "The fixture install failed.";
 
@@ -66,22 +67,21 @@ function recordedRun<T extends Awaited<ReturnType<typeof run>>>(result: T) {
   } };
 }
 
-const listCheck = "Open the signed-in project list";
 try {
   const baseline = await run(baselineVersion);
   const candidates = [];
   for (const version of candidateVersions) {
     const candidate = await run(version);
     const advisories = compareUpgradeAdvisories(baseline.audit, candidate.audit);
-    const listResult = candidate.checks.find(check => check.name === listCheck);
-    const regression = passed(baseline, listCheck) && listResult?.exit === 1 &&
+    const listResult = candidate.checks.find(check => check.name === projectListCheck);
+    const regression = passed(baseline, projectListCheck) && listResult?.exit === 1 &&
       listResult.diagnostic.includes("Signed-in project list returned HTTP 500.") && listResult.diagnostic.includes("minimatch is not a function");
     const cleared = advisories.status === "complete" && advisories.cleared.some(item => item.name === dependency) &&
       advisories.remaining.length === 0 && advisories.introduced.length === 0;
     const verdict: UpgradeVerdict = regression ? {
       tone: "regression", title: "Regression detected", reason: "The project list opened before the upgrade and returned HTTP 500 afterward.",
-      firstFailure: { category: "Post-upgrade regression", step: listCheck },
-    } : passed(baseline, listCheck) && passed(candidate, listCheck) && cleared ? {
+      firstFailure: { category: "Post-upgrade regression", step: projectListCheck },
+    } : passed(baseline, projectListCheck) && passed(candidate, projectListCheck) && cleared ? {
       tone: "ready", title: "Ready for review", reason: "The known baseline advisories cleared and the signed-in list opened before and after the upgrade.",
     } : {
       tone: "inconclusive", title: "Inconclusive", reason: candidate.setupError ?? "The trial is missing passing workflow checks or verified advisory clearance.",
@@ -92,7 +92,7 @@ try {
   const report = { schemaVersion: 1, fixture: title, recordedAt: new Date().toISOString(), dependency,
     baseline: recordedRun(baseline), candidates: candidates.map(recordedRun),
   };
-  const reportFile = path.resolve("reports/candidate-demo.json");
+  const reportFile = path.resolve(candidateDemoPath);
   const temporaryFile = `${reportFile}.${randomUUID()}.tmp`;
   await mkdir(path.dirname(reportFile), { recursive: true });
   try {
