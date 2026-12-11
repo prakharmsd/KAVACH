@@ -17,6 +17,7 @@ export interface CandidateDemoEvidence {
   recordedAt: string;
   baseline: RunSummary;
   candidates: readonly CandidateSummary[];
+  frames?: Record<string, { src: string; width: number; height: number; sha256: string }>;
 }
 
 function summarize(run: RunEvidence): RunSummary {
@@ -28,9 +29,9 @@ function summarize(run: RunEvidence): RunSummary {
   return { version: run.version, build: result(workspaceBuildCheck), projectList: result(projectListCheck) };
 }
 
-export async function loadCandidateDemo(): Promise<CandidateDemoEvidence | null> {
+export function compactCandidateDemo(raw: unknown): CandidateDemoEvidence | null {
   try {
-    const report = JSON.parse(await readFile(/*turbopackIgnore: true*/ path.resolve(candidateDemoPath), "utf8")) as {
+    const report = raw as {
       schemaVersion: number; dependency: string; recordedAt: string; baseline: RunEvidence;
       candidates: (RunEvidence & { advisories: AdvisoryComparison; verdict: UpgradeVerdict })[];
     };
@@ -50,4 +51,9 @@ export async function loadCandidateDemo(): Promise<CandidateDemoEvidence | null>
   } catch {
     return null;
   }
+}
+
+export async function loadCandidateDemo(): Promise<CandidateDemoEvidence | null> {
+  try { return compactCandidateDemo(JSON.parse(await readFile(/*turbopackIgnore: true*/ path.resolve(candidateDemoPath), "utf8"))); }
+  catch { return null; }
 }

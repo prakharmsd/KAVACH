@@ -1,0 +1,53 @@
+{
+  "dependency": "minimatch",
+  "recordedAt": "2026-12-11T10:31:08.016Z",
+  "baseline": {
+    "version": "3.1.1",
+    "build": "Passed",
+    "projectList": "Passed"
+  },
+  "candidates": [
+    {
+      "version": "3.1.5",
+      "build": "Passed",
+      "projectList": "Passed",
+      "verdict": {
+        "tone": "ready",
+        "title": "Ready for review",
+        "reason": "The known baseline advisories cleared and the signed-in list opened before and after the upgrade."
+      },
+      "advisoriesCleared": 3
+    },
+    {
+      "version": "11.0.12",
+      "build": "Passed",
+      "projectList": "Failed",
+      "verdict": {
+        "tone": "regression",
+        "title": "Regression detected",
+        "reason": "The project list opened before the upgrade and returned HTTP 500 afterward."
+      },
+      "advisoriesCleared": 3
+    }
+  ],
+  "frames": {
+    "3.1.1": {
+      "src": "/demo/candidate-replay/20261211103108016/3.1.1.png",
+      "width": 800,
+      "height": 420,
+      "sha256": "a94a273f1ddd91c9fc9e4165caa2e4a5ed611695c73c5ecc2b36075aa73728ef"
+    },
+    "3.1.5": {
+      "src": "/demo/candidate-replay/20261211103108016/3.1.5.png",
+      "width": 800,
+      "height": 420,
+      "sha256": "a94a273f1ddd91c9fc9e4165caa2e4a5ed611695c73c5ecc2b36075aa73728ef"
+    },
+    "11.0.12": {
+      "src": "/demo/candidate-replay/20261211103108016/11.0.12.png",
+      "width": 800,
+      "height": 420,
+      "sha256": "ed360151bff345f7309a8f082fcaf2c960611b6c952fd6e1b3b99b087c338d50"
+    }
+  }
+}

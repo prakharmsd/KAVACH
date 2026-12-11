@@ -75,6 +75,8 @@ Run `npm run demo:regression` to reproduce a caught regression. The bundled test
 
 Run `npm run demo:candidates` to compare two pinned minimatch upgrades against the same bundled workspace. The command builds each version and checks that a sample user can sign in and open the active project list over loopback. It installs into disposable directories with lifecycle scripts disabled, scans the pinned lockfiles, and saves the results in `reports/candidate-demo.json`. On the dashboard, use **Bundled examples → Pick an upgrade**, select a candidate, and choose **Reveal check and verdict** to see the saved baseline and upgrade outcomes.
 
+Choose **Offline replay** to view the bundled trial, including the original timestamp and side-by-side screenshots. A fresh checkout uses the bundled replay when it has no local recording. The running dashboard serves all replay assets locally. To refresh the bundled recording, run `npm run demo:candidates -- --record-replay "<absolute Chrome executable path>"`. The capture renders the real signed-in HTML responses from the fixture test, including any recorded failure, and records the SHA-256 hash of each screenshot.
+
 ## Evidence
 The eight lifecycle artifacts are being built under `docs/evidence/`. Current validation and scope notes are in `01-understand.md` and `02-plan.md`.
 

@@ -4,12 +4,17 @@ import { copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, unlink, write
 import os from "node:os";
 import path from "node:path";
 import { candidateDemoPath, projectListCheck, workspaceBuildCheck } from "./core/candidate-demo.ts";
+import { saveCandidateReplay } from "./core/candidate-demo-capture.ts";
 import { scanNpmLockText } from "./core/upload-scan.ts";
 import { compareUpgradeAdvisories } from "./core/upgrade-advisories.ts";
 import type { UpgradeVerdict } from "./core/upgrade-verdict.ts";
 
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error("Run this fixture with npm run demo:candidates.");
+const [command, chrome, ...extra] = process.argv.slice(2);
+if (command && (command !== "--record-replay" || !chrome || !path.isAbsolute(chrome) || extra.length)) {
+  throw new Error("Usage: npm run demo:candidates [-- --record-replay <absolute Chrome executable path>]");
+}
 
 const fixture = path.resolve("fixtures/candidate-demo");
 const dependency = "minimatch";
@@ -31,9 +36,10 @@ async function run(version: string) {
   await writeFile(path.join(directory, "package.json"), JSON.stringify({ ...manifest, dependencies: { [dependency]: version } }));
 
   const checks: { name: string; exit: number | null; diagnostic: string }[] = [];
-  function check(name: string, args: string[]) {
+  function check(name: string, args: string[], capturePath?: string) {
     const result = spawnSync(process.execPath, [npm!, ...args], {
       cwd: directory, encoding: "utf8", timeout: 60_000, windowsHide: true,
+      env: { ...process.env, KAVACH_CAPTURE_PROJECT_LIST: capturePath },
     });
     const diagnostic = [result.stdout, result.stderr, result.error?.message].filter(Boolean).join("\n").slice(-8000);
     checks.push({ name, exit: result.status, diagnostic });
@@ -47,7 +53,7 @@ async function run(version: string) {
     installedVersion = installed.version;
     if (installedVersion !== version) setupError = "The installed version differs from the pinned version.";
     else if (check(workspaceBuildCheck, ["--ignore-scripts", "run", "build"]) === 0) {
-      check(projectListCheck, ["--ignore-scripts", "test"]);
+      check(projectListCheck, ["--ignore-scripts", "test"], chrome ? path.join(directory, "project-list.html") : undefined);
     }
   } else setupError = "The fixture install failed.";
 
@@ -109,6 +115,7 @@ try {
   for (const candidate of candidates) console.log(`${dependency} ${candidate.version} · ${candidate.verdict.title} · ${candidate.verdict.reason}`);
   console.log(`Evidence saved at ${reportFile}`);
   if (!sharedClearance || passing.verdict.tone !== "ready" || breaking.verdict.tone !== "regression") process.exitCode = 1;
+  else if (chrome) console.log(`Offline replay saved at ${await saveCandidateReplay(chrome, scratch, report)}`);
 } finally {
   if (path.dirname(await realpath(scratch)) === scratchParent) await rm(scratch, { recursive: true, force: true });
 }

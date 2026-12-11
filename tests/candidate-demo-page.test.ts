@@ -1,7 +1,11 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import CandidateDemoPage from "../app/demo/candidates/page";
 import { loadCandidateDemo } from "../src/core/candidate-demo";
+import recording from "../fixtures/candidate-demo/replay.json";
 
 vi.mock("../src/core/candidate-demo", async importOriginal => {
   const original = await importOriginal<typeof import("../src/core/candidate-demo")>();
@@ -20,7 +24,7 @@ const evidence = {
   ],
 } as const;
 
-async function screen(params: { candidate?: string; reveal?: string }) {
+async function screen(params: { candidate?: string; reveal?: string; mode?: string }) {
   return renderToStaticMarkup(await CandidateDemoPage({ searchParams: Promise.resolve(params) }));
 }
 
@@ -54,5 +58,29 @@ it("reveals only the chosen candidate and shows the recorded baseline result", a
 
 it("explains how to generate the trial when the saved report is unavailable", async () => {
   vi.mocked(loadCandidateDemo).mockResolvedValue(null);
-  expect(await screen({})).toContain("npm run demo:candidates");
+  expect(await screen({ mode: "local" })).toContain("npm run demo:candidates");
+});
+
+it("plays either bundled recording without a local report and only reveals the selected pair", async () => {
+  vi.mocked(loadCandidateDemo).mockResolvedValue(null);
+  const initial = await screen({});
+  expect(initial).toContain("Recorded run");
+  expect(initial).toContain(recording.recordedAt);
+  expect(initial).not.toContain(".png");
+
+  const [patch, major] = recording.candidates;
+  const frames = new Map(Object.entries(recording.frames));
+  for (const [candidate, other] of [[patch, major], [major, patch]]) {
+    const result = await screen({ candidate: candidate.version, mode: "replay", reveal: "1" });
+    expect(result).toContain(frames.get(recording.baseline.version)!.src);
+    expect(result).toContain(frames.get(candidate.version)!.src);
+    expect(result).not.toContain(frames.get(other.version)!.src);
+    expect(result).toContain(candidate.verdict.title);
+  }
+
+  for (const frame of frames.values()) {
+    const file = await readFile(path.resolve("public", `.${frame.src}`));
+    expect(file.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(createHash("sha256").update(file).digest("hex")).toBe(frame.sha256);
+  }
 });
