@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
+const { writeFile } = require("node:fs/promises");
 const { test } = require("node:test");
 const { createWorkspace } = require("./dist/workspace.cjs");
 
@@ -23,6 +24,9 @@ test("a signed-in user can open the active project list", async () => {
 
     const list = await fetch(`${base}/projects`, { headers: { Cookie: session.split(";", 1)[0] } });
     const page = await list.text();
+    if (process.env.KAVACH_CAPTURE_PROJECT_LIST) {
+      await writeFile(process.env.KAVACH_CAPTURE_PROJECT_LIST, page, { flag: "wx" });
+    }
     assert.equal(list.status, 200, `Signed-in project list returned HTTP ${list.status}.`);
     assert.match(page, /<h1>Active projects<\/h1>/);
     assert.match(page, /<li>Roadmap<\/li>/);
