@@ -55,8 +55,8 @@ The previous competition closeout and follow-on checklist is on hold.
 ### Proposed upgrade features
 
 - [x] **What would change this verdict?** Suggest a project-specific browser check for a saved npm trial. Let the maintainer edit and approve it, compare both versions in the GitHub Actions workflow, and show the updated verdict and the named results.
-- [ ] **Smallest safe upgrade.** Compare tested candidates by advisory clearance, passing checks, and the number of resolved dependency changes. Show the smallest candidate that meets the project's verification criteria.
-- [ ] **Regression fingerprint.** Show the first user-visible difference between baseline and upgrade, with the named check and side-by-side evidence.
+- [x] **Smallest verified upgrade.** Rank comparable tested candidates by advisory clearance, passing checks, and number of resolved dependency changes.
+- [x] **Regression fingerprint.** Show the first recorded check that passed before the upgrade and failed afterward, with side-by-side results, saved Docker output, or a link to CI logs.
 
 ### Proposed competition demo
 

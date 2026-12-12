@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import type { CandidateGroup, CandidateCheck, UpgradeCandidate } from "@/core/candidate-comparison";
+import { smallestVerifiedUpgrade } from "@/core/candidate-comparison";
+import { RegressionEvidence } from "../../regression-evidence";
 
 function CheckResults({ checks }: { checks: CandidateCheck[] }) {
   if (!checks.length) return <p>No checks recorded</p>;
@@ -24,6 +26,7 @@ type ComparisonRow = { label: string; value: (candidate: UpgradeCandidate) => Re
 const rows: ComparisonRow[] = [
   { label: "Verdict", value: candidate => <div className="comparison-verdict" data-tone={candidate.verdict.tone}>
     <strong>{candidate.verdict.title}</strong><p>{candidate.verdict.reason}</p>
+    <RegressionEvidence verdict={candidate.verdict} checks={candidate.checks} />
   </div> },
   { label: "Versions", value: candidate => <>
     <p>Baseline · {candidate.baseline ?? "Unverified"}</p>
@@ -58,6 +61,7 @@ function CandidateSelection({ group }: { group: CandidateGroup }) {
   const [selected, setSelected] = useState(group.candidates.slice(0, 3).map(item => item.key));
   const candidates = group.candidates.filter(item => selected.includes(item.key));
   const mixed = candidates.length > 1 && candidates.some(item => !item.contextKey || item.contextKey !== candidates[0].contextKey);
+  const smallest = smallestVerifiedUpgrade(candidates);
   return <>
     <fieldset className="panel candidate-selection"><legend>Versions to compare</legend>
       <p>Choose two or three versions. Each uses its most recent completed trial saved for this scan.</p>
@@ -69,6 +73,8 @@ function CandidateSelection({ group }: { group: CandidateGroup }) {
     </fieldset>
     {candidates.length < 2 ? <p role="status">Select at least two versions to show the comparison.</p> : <>
       {mixed && <p className="notice">The trials may have different source revisions, runners, or checks. Review the coverage for each candidate.</p>}
+      {smallest && <div className="notice notice-success"><strong>Smallest verified upgrade · {smallest.target}</strong>
+        <span>{smallest.dependencyChanges?.length} resolved dependency changes. Ranked among selected candidates with verified advisory clearance and passing checks.</span></div>}
       <div className="panel comparison-scroll" tabIndex={0} role="region" aria-label="Scrollable comparison table">
         <table className="comparison-table">
           <caption>{group.name} upgrade candidates</caption>

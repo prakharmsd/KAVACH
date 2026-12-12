@@ -7,6 +7,7 @@ import { ciVerdict, preferredTrial, type UpgradeVerdict } from "@/core/upgrade-v
 import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
 import { formatUpgradeReport, type UpgradeReport } from "@/core/upgrade-report";
 import { downloadMarkdown } from "./download-markdown";
+import { RegressionEvidence } from "./regression-evidence";
 
 async function ciRequest<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/api/project-trials", {
@@ -225,6 +226,9 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
         {verdict.tone === "ready" && targetCleared > 0 && <p>{targetCleared} known {run?.name} {targetCleared === 1 ? "advisory cleared" : "advisories cleared"} in the installed lockfile.</p>}
       </> : <p>No upgrade was tested in this scan. Choose GitHub Actions or Docker to run a trial.</p>}
     </div>
+    {current === "ci" && run && status && verdict?.tone === "regression" && <RegressionEvidence verdict={verdict} logUrl={runUrl}
+      checks={status.checks.map(check => ({ phase: check.phase === "baseline" ? "Before" : "After",
+        name: ciCheckLabel(check.check, run.checkTitle), result: labels[check.result] ?? check.result }))} />}
     {(!inProgress || pollError) && <section className="local-results verdict-follow-up" aria-labelledby="verdict-follow-up-title">
       <h3 id="verdict-follow-up-title">What would change this verdict?</h3>
       <p>{verdict?.tone === "regression" ? "A fresh passing before-and-after check would give you evidence to review a revised upgrade. Start with the workflow that failed."
