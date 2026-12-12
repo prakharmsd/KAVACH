@@ -327,3 +327,4 @@ h1 span{color:#8d9bad}
 .local-results dd[data-outcome="passed"] { color: #b7f3a4; }
 .local-results dd[data-outcome="failed"] { color: #ffc2c5; }
 .verdict-follow-up button{margin-top:8px}
+.regression-evidence pre{white-space:pre-wrap;overflow-wrap:anywhere}

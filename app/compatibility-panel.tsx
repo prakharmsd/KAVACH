@@ -11,6 +11,7 @@ import type { UpgradeReport } from "@/core/upgrade-report";
 import { readProjectFile } from "@/core/project-check";
 import { parseNpmLock } from "@/core/npm-lock";
 import { dependencyDiff } from "@/core/dependency-diff";
+import { RegressionEvidence } from "./regression-evidence";
 
 interface ScanContext {
   digest?: string;
@@ -58,6 +59,11 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
       <h3>{result.headline}</h3><p>{result.upgrade}</p>
       <p>{result.tests} {result.basis}</p>
       {saved.report.error && <p>{saved.report.error}</p>}
+      <RegressionEvidence verdict={dockerVerdict(saved.report)} checks={saved.report.checks.map(check => ({
+        phase: check.name.startsWith("baseline ") ? "Before" : check.name.startsWith("upgrade ") ? "After" : "Setup",
+        name: check.name.replace(/^(baseline|upgrade) /, ""), result: check.exit === 0 ? "Passed" : check.exit === null ? "Unverified" : "Failed",
+        diagnostic: check.diagnostic,
+      }))} />
       {saved.report.checks.map((check,i) => <details key={i}><summary>{check.name} · {check.exit === 0 ? "Passed" : "Failed"}</summary><pre>{check.diagnostic}</pre></details>)}
       <p>Local evidence folder <code>reports/project-trials/{saved.id}</code>{saved.report.changes.length > 0 && " · review proposal.diff for proposed changes."}</p>
       {saved.report.status === "project-tests-passed" && <p>After using the upgraded project, record its outcome with <code>npm run trial:outcome -- {saved.id} intact</code> or replace <code>intact</code> with <code>regression</code>.</p>}

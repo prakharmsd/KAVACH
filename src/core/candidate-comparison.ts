@@ -3,8 +3,29 @@ import type { CiAdvisoryEvidence } from "./ci-advisory-evidence.ts";
 import type { DashboardTrial } from "./dashboard-trial.ts";
 import type { AdvisoryComparison } from "./upgrade-advisories.ts";
 import { ciVerdict, dockerVerdict, type UpgradeVerdict } from "./upgrade-verdict.ts";
+import semver from "semver";
 
 export interface CandidateCheck { name: string; phase: "Before" | "After" | "Setup"; result: string }
+
+export function smallestVerifiedUpgrade(candidates: readonly UpgradeCandidate[]) {
+  const [first] = candidates;
+  if (candidates.length < 2 || !first?.contextKey || candidates.some(item => item.contextKey !== first.contextKey)) return;
+  return candidates.filter(item => item.verdict.tone === "ready" && item.resolved === item.target &&
+    semver.valid(item.target) && item.dependencyChanges && item.advisory?.status === "complete" &&
+    item.advisory.cleared.some(finding => finding.name === item.name) && !item.advisory.introduced.length &&
+    !item.advisory.remaining.some(finding => finding.name === item.name))
+    .sort((a, b) => a.dependencyChanges!.length - b.dependencyChanges!.length || semver.compare(a.target, b.target))[0];
+}
+
+export function firstRecordedRegression<T extends CandidateCheck>(verdict: UpgradeVerdict, checks: readonly T[]) {
+  if (verdict.tone !== "regression") return;
+  const step = verdict.firstFailure?.step.replace(/^upgrade /, "");
+  for (const after of checks) {
+    if (after.phase !== "After" || after.result !== "Failed" || (step && step !== after.name)) continue;
+    const before = checks.find(check => check.phase === "Before" && check.name === after.name && check.result === "Passed");
+    if (before) return { before, after };
+  }
+}
 export interface UpgradeCandidate {
   key: string;
   name: string;

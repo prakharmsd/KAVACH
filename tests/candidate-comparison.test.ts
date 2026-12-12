@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareCandidateGroups, ciCandidate, dockerCandidate } from "../src/core/candidate-comparison";
+import { compareCandidateGroups, ciCandidate, dockerCandidate, smallestVerifiedUpgrade, firstRecordedRegression } from "../src/core/candidate-comparison";
 import type { CiRun, CiStatus } from "../src/core/ci-upgrade";
 import type { CiAdvisoryEvidence } from "../src/core/ci-advisory-evidence";
 
@@ -10,6 +10,21 @@ const status: CiStatus = { status: "completed", conclusion: "success", runAttemp
 const run = { id: 7, repo: "owner/project", ref: "main", name: "tool", to: "2.1.0", project: ".", page: "/", ready: "main", click: "", expected: "", recordedAt: 1 } satisfies CiRun & { recordedAt: number };
 const advisory: CiAdvisoryEvidence = { runId: 7, attempt: 2, commit, status: "complete", from: "1.0.0", to: "2.1.0",
   cleared: [{ name: "tool", id: "GHSA-sample", before: ["1.0.0"], after: [] }], remaining: [], introduced: [] };
+
+it("ranks only comparable candidates with verified clearance and dependency diffs", () => {
+  const candidate = { ...ciCandidate(run, status, advisory, "scan")!, dependencyChanges: ["~ tool", "+ extra"] };
+  const smaller = { ...candidate, target: "2.2.0", resolved: "2.2.0", dependencyChanges: ["~ tool"] };
+  expect(smallestVerifiedUpgrade([candidate, smaller])).toBe(smaller);
+  expect(smallestVerifiedUpgrade([candidate, { ...smaller, advisory: undefined }])).toBe(candidate);
+  expect(smallestVerifiedUpgrade([candidate, { ...smaller, contextKey: "different" }])).toBeUndefined();
+});
+
+it("pairs the named passing baseline and failed upgrade check only for a confirmed regression", () => {
+  const checks = [{ phase: "Before", name: "Open list", result: "Passed" }, { phase: "After", name: "Open list", result: "Failed" }] as const;
+  expect(firstRecordedRegression({ tone: "regression", title: "Regression", reason: "Failed", firstFailure: { category: "Post-upgrade regression", step: "Open list" } }, checks))
+    .toMatchObject({ before: { result: "Passed" }, after: { result: "Failed" } });
+  expect(firstRecordedRegression({ tone: "inconclusive", title: "Inconclusive", reason: "Unavailable" }, checks)).toBeUndefined();
+});
 
 it("labels CI candidates using advisory evidence from the exact run, attempt, and commit", () => {
   const result = ciCandidate(run, status, advisory, "scan");
