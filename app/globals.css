@@ -280,6 +280,14 @@ h1 span{color:#8d9bad}
 .upgrade-verdict h3 { margin: 0 0 7px; }
 .upgrade-verdict p { margin: 5px 0 0; overflow-wrap: anywhere; }
 .upgrade-verdict .verdict-source { font-weight: 600; }
+.unified-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 12px; margin-top: 14px; }
+.unified-evidence section { min-width: 0; border: 1px solid var(--line); padding: 12px; border-radius: 6px; }
+.unified-evidence h4 { margin: 0 0 6px; }
+.unified-evidence table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.unified-evidence th, .unified-evidence td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+.unified-evidence td[data-result="Passed"] { color: var(--green); }
+.unified-evidence td[data-result="Failed"] { color: var(--red); }
+.unified-evidence button { margin-top: 10px; }
 .ci-progress { margin: 0 0 12px; padding: 10px 14px; border: 1px solid #364754; border-radius: 8px; }
 .ci-progress p, .ci-progress ul { margin: 0; }
 .ci-progress ul { padding: 6px 0 0 1.25rem; color: #b8c4d2; font-size: 13px; line-height: 1.5; }

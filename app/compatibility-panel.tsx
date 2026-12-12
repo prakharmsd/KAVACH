@@ -12,6 +12,7 @@ import { readProjectFile } from "@/core/project-check";
 import { parseNpmLock } from "@/core/npm-lock";
 import { dependencyDiff } from "@/core/dependency-diff";
 import { RegressionEvidence } from "./regression-evidence";
+import { pairedChecks } from "@/core/unified-verdict";
 
 interface ScanContext {
   digest?: string;
@@ -32,17 +33,21 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
   const settings = !ciRun && scan.id && scan.digest ? await loadCiProjectSettings(scan.digest, scan.id) : null;
   const result = saved && compatibilityCopy(saved.report);
   let dockerExport: UpgradeReport | undefined;
+  let dockerInstalled: string | undefined;
   if (saved) {
     const { report, id } = saved;
     const evidenceFolder = `reports/project-trials/${id}`;
     const diff = report.changes.includes("package-lock.json") ? await Promise.all(["before", "after"].map(async side => {
       const contents = await readProjectFile(path.resolve(evidenceFolder, side, "package-lock.json"), 8 * 1024 * 1024);
       return parseNpmLock(JSON.parse(contents.replace(/^\uFEFF/, "")));
-    })).then(([before, after]) => dependencyDiff(before, after)).catch(() => undefined) : undefined;
+    })).then(([before, after]) => {
+      dockerInstalled = after.find(item => item.path === `node_modules/${report.name}` && item.name === report.name)?.version;
+      return dependencyDiff(before, after);
+    }).catch(() => undefined) : undefined;
     const verdict = dockerVerdict(report);
     dockerExport = {
       project: scan.project, dependency: report.name, from: report.from, to: report.to,
-      targetVerified: report.changes.includes("package-lock.json"),
+      targetVerified: dockerInstalled === report.to,
       verdict: verdict.tone === "inconclusive" ? { ...verdict, reason: "The Docker trial did not establish a successful comparison. See the local report for diagnostics." } : verdict,
       checks: report.checks.map(check => ({
         phase: check.name.startsWith("baseline ") ? "Before upgrade" : check.name.startsWith("upgrade ") ? "After upgrade" : "Trial",
@@ -53,8 +58,18 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
       advisoryNote: "This Docker trial did not record a before-and-after advisory comparison.",
     };
   }
+  const script = saved?.report.checkScript ?? (saved?.report.testChecks?.planned ? "test" : undefined);
+  const command = script === "test" ? "npm test" : script ? `npm run ${script}` : undefined;
+  const dockerCheck = (name: string) => {
+    const step = saved?.report.checks.find(check => check.name === name);
+    return step ? step.exit === 0 ? "Passed" : step.exit === null ? "Unverified" : "Failed" : undefined;
+  };
   const docker = saved && result ? {
     verdict: dockerVerdict(saved.report), upgrade: result.upgrade, recordedAt: saved.recordedAt,
+    requested: saved.report.to, installed: dockerInstalled,
+    checks: command ? pairedChecks([command], [{
+      name: command, before: dockerCheck("baseline " + command), after: dockerCheck("upgrade " + command),
+    }], "Not run") : [],
     evidence: <>
       <h3>{result.headline}</h3><p>{result.upgrade}</p>
       <p>{result.tests} {result.basis}</p>

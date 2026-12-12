@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { browserCheckResult, ciAttemptUrl, ciCheckLabel, ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
+import { browserCheckResult, browserOutcomeStep, browserSmokeStep, ciAttemptUrl, ciCheckLabel, ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
 import type { UpgradeChoice } from "@/core/upgrade-suggestions";
 import { ciVerdict, preferredTrial, type UpgradeVerdict } from "@/core/upgrade-verdict";
 import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
 import { formatUpgradeReport, type UpgradeReport } from "@/core/upgrade-report";
 import { downloadMarkdown } from "./download-markdown";
 import { RegressionEvidence } from "./regression-evidence";
+import { UnifiedUpgradeEvidence } from "./unified-upgrade-evidence";
+import { pairedChecks, type CheckPair } from "@/core/unified-verdict";
 
 async function ciRequest<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/api/project-trials", {
@@ -18,7 +20,7 @@ async function ciRequest<T>(body: Record<string, unknown>, signal?: AbortSignal)
   return result;
 }
 
-const labels: Record<string, string> = { success: "Passed", failure: "Failed", skipped: "Skipped", cancelled: "Cancelled", pending: "Pending" };
+const labels: Record<string, string> = { success: "Passed", failure: "Failed", skipped: "Skipped", cancelled: "Cancelled", pending: "Pending", timed_out: "Timed out" };
 
 function AttemptHistory({ scanId, run, latest }: { scanId: string; run: CiRunRecord; latest: number }) {
   const [result, setResult] = useState<CiStatus>();
@@ -57,7 +59,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   settings?: CiProjectSettings | null;
   suggestion?: UpgradeChoice;
   parentSelection?: UpgradeChoice;
-  docker?: { verdict: UpgradeVerdict; upgrade: string; recordedAt: number; evidence: ReactNode };
+  docker?: { verdict: UpgradeVerdict; upgrade: string; requested: string; installed?: string; checks: CheckPair[]; recordedAt: number; evidence: ReactNode };
   dockerExport?: UpgradeReport;
   dockerHistory?: ReactNode;
 }) {
@@ -160,14 +162,24 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const visibleAdvisory = advisory?.key === evidenceKey ? advisory : undefined;
   const comparison = visibleAdvisory?.result;
   const compared = comparison?.status === "complete" ? comparison : undefined;
-  const targetCleared = compared?.cleared.filter(item => item.name === run?.name).length ?? 0;
-  const targetRemains = compared?.remaining.some(item => item.name === run?.name);
-  const securityNeedsReview = targetRemains || Boolean(compared?.introduced.length);
+  const securityNeedsReview = Boolean(compared?.remaining.length || compared?.introduced.length);
   let verdict = current === "ci" && run ? ciVerdict(status, run.page, Boolean(run.click), Boolean(pollError), run.checkTitle) : docker?.verdict;
-  if (current === "ci" && verdict?.tone === "ready" && securityNeedsReview) {
+  if (verdict?.tone === "ready" && (current === "docker" || !compared || comparison?.to !== run?.to || securityNeedsReview)) {
     verdict = { ...verdict, tone: "inconclusive", title: "Inconclusive",
-      reason: "The compatibility checks passed, but the advisory comparison found security issues that need review." };
+      reason: securityNeedsReview && current === "ci"
+        ? "The project checks passed. The advisory comparison found issues that need review."
+        : "The project checks passed. Advisory clearance for the requested version is unverified." };
   }
+  const plannedCiChecks = ["Verify scanned lockfile", "Install dependencies", "Build frontend", browserSmokeStep];
+  if (status?.checks.some(check => check.check === browserOutcomeStep)) plannedCiChecks.push(browserOutcomeStep);
+  const missingCiResult = status?.status === "completed" ? "Not run" : pollError ? "Unverified" : "Pending";
+  const ciResult = (name: string, phase: string) => {
+    const result = status?.checks.find(check => check.check === name && check.phase === phase)?.result;
+    return result && result !== "pending" ? labels[result] ?? result : undefined;
+  };
+  const ciCheckPairs = pairedChecks(plannedCiChecks, plannedCiChecks.map(name => ({
+    name, before: ciResult(name, "baseline"), after: ciResult(name, "upgrade"),
+  })), missingCiResult).map(row => ({ ...row, name: ciCheckLabel(row.name, run?.checkTitle) }));
   const runUrl = run ? (status?.runAttempt ? ciAttemptUrl(run.repo, run.id, status.runAttempt) : undefined) ??
     `https://github.com/${run.repo}/actions/runs/${run.id}` : undefined;
   const diffPath = comparison?.hasDiff && attempt && runId
@@ -189,8 +201,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const exportable = current === "docker" ? dockerExport : run && verdict && status?.status === "completed" ? {
     project: run.repo + " · " + run.project, dependency: run.name, from: comparison?.from,
     to: comparison?.to ?? run.to,
-    targetVerified: Boolean(comparison?.to || status.checks.some(check =>
-      check.phase === "upgrade" && check.check === "Install dependencies" && check.result === "success")),
+    targetVerified: comparison?.to === run.to,
     verdict, commit: status.commit, attempt: status.runAttempt, runUrl, duration,
     checks: status.checks.map(check => ({
       phase: check.phase === "baseline" ? "Before upgrade" : "After upgrade", name: ciCheckLabel(check.check, run.checkTitle),
@@ -222,8 +233,13 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
         <p>{verdict.reason}</p>
         {verdict.firstFailure && <p><strong>First failed step</strong> · {verdict.firstFailure.category} · {verdict.firstFailure.step}</p>}
         {verdict.coverage && <p>{verdict.coverage}</p>}
-        {verdict.tone === "ready" && !compared && <p>Advisory clearance is still unverified.</p>}
-        {verdict.tone === "ready" && targetCleared > 0 && <p>{targetCleared} known {run?.name} {targetCleared === 1 ? "advisory cleared" : "advisories cleared"} in the installed lockfile.</p>}
+        {current === "ci" && run && <UnifiedUpgradeEvidence requested={run.to} installed={comparison?.to}
+          comparison={comparison} checks={ciCheckPairs}
+          advisoryNote={visibleAdvisory?.error ?? (comparison?.status === "incomplete" ? comparison.reason :
+            artifactsReady ? "Checking both installed lockfiles…" : "Verified lockfiles from both phases are required.")}
+          retry={artifactsReady && visibleAdvisory ? () => setRetryAdvisories(count => count + 1) : undefined} />}
+        {current === "docker" && docker && <UnifiedUpgradeEvidence requested={docker.requested} installed={docker.installed}
+          checks={docker.checks} advisoryNote="This Docker trial did not record a before-and-after advisory comparison." />}
       </> : <p>No upgrade was tested in this scan. Choose GitHub Actions or Docker to run a trial.</p>}
     </div>
     {current === "ci" && run && status && verdict?.tone === "regression" && <RegressionEvidence verdict={verdict} logUrl={runUrl}
@@ -258,21 +274,6 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
           (job.status === "queued" ? "Waiting for a runner" : job.status === "completed" ? "Job finished" : job.status.replaceAll("_", " "))}</li>)}</ul>
         : <p>{status.status === "queued" ? "Waiting for a GitHub runner." : "Waiting for the first job update."}</p>)}
     </div>}
-    {current === "ci" && status?.status === "completed" && <section className="local-results" aria-live="polite">
-      <h3>Advisory comparison</h3>
-      {compared ? <>
-        <p>{compared.source} · Installed dependency versions, before and after</p>
-        {([["Cleared", compared.cleared], ["Still present", compared.remaining], ["Newly introduced", compared.introduced]] as const).map(([label, items]) =>
-          <details key={label}><summary>{label} ({items.length})</summary>
-            {items.length ? <ul>{items.map(item => <li key={item.name + ":" + item.id}>
-              {item.name} · {item.id}{item.relationship && ` · ${item.relationship === "mixed" ? "direct and transitive" : item.relationship}`} · {item.before.join(", ") || "None"} → {item.after.join(", ") || "None"}
-            </li>)}</ul> : <p>No matching advisories in this group.</p>}
-          </details>)}
-      </> : <p>{visibleAdvisory?.error ?? (comparison?.status === "incomplete" ? comparison.reason :
-        artifactsReady ? "Checking both installed lockfiles against the advisory source…" :
-        "This run has no verified lockfile artifacts for both phases. Start a fresh run with the updated workflow after both installs can complete.")}</p>}
-      {artifactsReady && visibleAdvisory && <button type="button" className="secondary-button" onClick={() => setRetryAdvisories(count => count + 1)}>Recheck advisories</button>}
-    </section>}
     {run && <details className="trial-evidence">
       <summary>{current === "ci" ? "View GitHub Actions check results" : "Earlier GitHub Actions trial"}</summary>
       <div className="local-results" aria-live="polite">
