@@ -1,4 +1,4 @@
-import type { CiRun, CiStatus } from "./ci-upgrade.ts";
+import { ciCheckLabel, type CiRun, type CiStatus } from "./ci-upgrade.ts";
 import type { CiAdvisoryEvidence } from "./ci-advisory-evidence.ts";
 import type { DashboardTrial } from "./dashboard-trial.ts";
 import type { AdvisoryComparison } from "./upgrade-advisories.ts";
@@ -48,8 +48,8 @@ export function ciCandidate(run: CiRun & { recordedAt: number }, status: CiStatu
     recordedAt: Number.isFinite(time) ? time : run.recordedAt, source: "GitHub Actions",
     context: `${run.repo} · ${run.project} · ${commitLabel} · attempt ${status.runAttempt}`,
     contextKey: status.commit && JSON.stringify(["ci", run.repo, run.project, status.commit, run.page, run.ready, run.click, run.expected]),
-    verdict: candidateVerdict(ciVerdict(status, run.page, Boolean(run.click)), run.name, advisory), advisory,
-    checks: status.checks.map(check => ({ name: check.check, phase: check.phase === "baseline" ? "Before" : "After", result: labels[check.result] ?? check.result })),
+    verdict: candidateVerdict(ciVerdict(status, run.page, Boolean(run.click), false, run.checkTitle), run.name, advisory), advisory,
+    checks: status.checks.map(check => ({ name: ciCheckLabel(check.check, run.checkTitle), phase: check.phase === "baseline" ? "Before" : "After", result: labels[check.result] ?? check.result })),
     reportHref: `/history/ci.${scanId}.${run.id}`,
   };
 }

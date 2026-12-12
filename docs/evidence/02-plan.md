@@ -54,7 +54,7 @@ The previous competition closeout and follow-on checklist is on hold.
 
 ### Proposed upgrade features
 
-- [ ] **What would change this verdict?** Identify the most useful missing check, let the maintainer edit or approve it, then run it before and after the upgrade and update the verdict.
+- [x] **What would change this verdict?** Suggest a project-specific browser check for a saved npm trial. Let the maintainer edit and approve it, compare both versions in the GitHub Actions workflow, and show the updated verdict and the named results.
 - [ ] **Smallest safe upgrade.** Compare tested candidates by advisory clearance, passing checks, and the number of resolved dependency changes. Show the smallest candidate that meets the project's verification criteria.
 - [ ] **Regression fingerprint.** Show the first user-visible difference between baseline and upgrade, with the named check and side-by-side evidence.
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { ciAttemptUrl, type CiRun, type CiStatus } from "./ci-upgrade.ts";
+import { ciAttemptUrl, ciCheckLabel, type CiRun, type CiStatus } from "./ci-upgrade.ts";
 import { loadCiRun } from "./ci-upgrade-store.ts";
 import { clearScanHistory, deleteStoredScan, listScanHistory, loadStoredScan, type StoredScanRecord } from "./scan-history.ts";
 import { savedLocalVerification, type DashboardTrial } from "./dashboard-trial.ts";
@@ -104,7 +104,7 @@ export async function loadSavedCiEvidence(scanId: string, runId: number, dir = d
 async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, run: CiRun & { recordedAt: number }, dir: string, savedFiles?: string[]): Promise<HistoryReport> {
   const { attempts, advisories } = await loadSavedCiEvidence(scan.id, run.id, dir, savedFiles);
   const latest = attempts[0];
-  const assessment = latest && ciVerdict(latest, run.page, Boolean(run.click));
+  const assessment = latest && ciVerdict(latest, run.page, Boolean(run.click), false, run.checkTitle);
   const advisory = advisories.find(item => item.attempt === latest?.runAttempt && item.status === "complete");
   const needsReview = assessment?.tone === "ready" && advisory?.status === "complete" &&
     (advisory.introduced.length > 0 || advisory.remaining.some(item => item.name === run.name));
@@ -117,7 +117,7 @@ async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, ru
       const url = ciAttemptUrl(run.repo, run.id, item.runAttempt!);
       return url ? [{ label: `GitHub Actions attempt ${item.runAttempt}`, url }] : [];
     })],
-    checks: attempts.flatMap(item => item.checks.map(check => ({ name: `Attempt ${item.runAttempt} · ${check.phase} · ${check.check}`, result: sourceLabels[check.result] ?? check.result }))),
+    checks: attempts.flatMap(item => item.checks.map(check => ({ name: `Attempt ${item.runAttempt} · ${check.phase} · ${ciCheckLabel(check.check, run.checkTitle)}`, result: sourceLabels[check.result] ?? check.result }))),
     advisories, raw: { run, attempts, advisories } };
 }
 

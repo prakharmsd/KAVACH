@@ -326,3 +326,4 @@ h1 span{color:#8d9bad}
 .local-results dd { margin: 4px 0 0; font-weight: 600; color: #bcc6d3; }
 .local-results dd[data-outcome="passed"] { color: #b7f3a4; }
 .local-results dd[data-outcome="failed"] { color: #ffc2c5; }
+.verdict-follow-up button{margin-top:8px}

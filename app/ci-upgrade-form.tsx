@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ciAttemptUrl, ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { browserCheckResult, ciAttemptUrl, ciCheckLabel, ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
 import type { UpgradeChoice } from "@/core/upgrade-suggestions";
 import { ciVerdict, preferredTrial, type UpgradeVerdict } from "@/core/upgrade-verdict";
 import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
@@ -43,7 +43,7 @@ function AttemptHistory({ scanId, run, latest }: { scanId: string; run: CiRunRec
     {result && <div className="local-results" aria-live="polite">
       <h3>Attempt {result.runAttempt} · {labels[result.conclusion ?? "pending"] ?? result.conclusion}</h3>
       <ul>{result.checks.map(check => <li key={check.phase + check.check}>
-        {check.phase === "baseline" ? "Before upgrade" : "After upgrade"} · {check.check} · {labels[check.result] ?? check.result}
+        {check.phase === "baseline" ? "Before upgrade" : "After upgrade"} · {ciCheckLabel(check.check, run.checkTitle)} · {labels[check.result] ?? check.result}
       </li>)}</ul>
       {logs && <a href={logs} target="_blank" rel="noreferrer">View logs for attempt {result.runAttempt} ↗</a>}
     </div>}
@@ -60,6 +60,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   dockerExport?: UpgradeReport;
   dockerHistory?: ReactNode;
 }) {
+  const defaults = saved ?? settings;
   const [run, setRun] = useState(saved);
   const [status, setStatus] = useState<CiStatus>();
   const [busy, setBusy] = useState(false);
@@ -70,7 +71,22 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const [advisory, setAdvisory] = useState<{ key: string; result?: CiAdvisoryEvidence; error?: string }>();
   const [retryAdvisories, setRetryAdvisories] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [checkTitle, setCheckTitle] = useState(defaults?.checkTitle ?? "");
+  const [targetedCheck, setTargetedCheck] = useState(Boolean(defaults?.checkTitle));
+  const [checkFields, setCheckFields] = useState({ page: defaults?.page ?? "/", ready: defaults?.ready ?? "main",
+    click: defaults?.click ?? "", expected: defaults?.expected ?? "" });
+  const [approved, setApproved] = useState(false);
+  const trialDetails = useRef<HTMLDetailsElement>(null);
+  const checkTitleInput = useRef<HTMLInputElement>(null);
+  const [editRequest, setEditRequest] = useState(0);
+  useEffect(() => {
+    if (editRequest && trialDetails.current) {
+      trialDetails.current.open = true;
+      checkTitleInput.current?.focus();
+    }
+  }, [editRequest]);
   const inProgress = Boolean(run && status?.status !== "completed");
+  const busyOrWaiting = busy || (inProgress && !pollError);
   useEffect(() => {
     if (!inProgress) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -128,8 +144,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
       setPollError("");
       setRetryAdvisories(0);
       setRun(next);
-      const consent = form.elements.namedItem("approved");
-      if (consent instanceof HTMLInputElement) consent.checked = false;
+      setApproved(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not start the CI trial.");
     } finally {
@@ -138,7 +153,6 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   }
 
   const current = preferredTrial(run?.recordedAt, docker?.recordedAt);
-  const defaults = saved ?? settings;
   const duration = status?.completedAt || now !== undefined
     ? ciDuration(status?.createdAt ?? (run ? new Date(run.recordedAt).toISOString() : undefined), status?.completedAt, now ?? 0)
     : null;
@@ -148,7 +162,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const targetCleared = compared?.cleared.filter(item => item.name === run?.name).length ?? 0;
   const targetRemains = compared?.remaining.some(item => item.name === run?.name);
   const securityNeedsReview = targetRemains || Boolean(compared?.introduced.length);
-  let verdict = current === "ci" && run ? ciVerdict(status, run.page, Boolean(run.click), Boolean(pollError)) : docker?.verdict;
+  let verdict = current === "ci" && run ? ciVerdict(status, run.page, Boolean(run.click), Boolean(pollError), run.checkTitle) : docker?.verdict;
   if (current === "ci" && verdict?.tone === "ready" && securityNeedsReview) {
     verdict = { ...verdict, tone: "inconclusive", title: "Inconclusive",
       reason: "The compatibility checks passed, but the advisory comparison found security issues that need review." };
@@ -158,6 +172,19 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const diffPath = comparison?.hasDiff && attempt && runId
     ? `/api/project-trials/diff?${new URLSearchParams({ scan: scanId, run: String(runId), attempt: String(attempt) })}` : undefined;
   const checkingAdvisories = Boolean(attempt && artifactsReady && !visibleAdvisory);
+  function editSuggestedCheck() {
+    setApproved(false);
+    setTargetedCheck(true);
+    if (!targetedCheck) {
+      setCheckTitle("Open a key project workflow");
+      setCheckFields(fields => ({ page: fields.page, ready: "", click: "", expected: "" }));
+    }
+    setEditRequest(request => request + 1);
+  }
+  function editCheckField(field: keyof typeof checkFields, value: string) {
+    setApproved(false);
+    setCheckFields(fields => ({ ...fields, [field]: value }));
+  }
   const exportable = current === "docker" ? dockerExport : run && verdict && status?.status === "completed" ? {
     project: run.repo + " · " + run.project, dependency: run.name, from: comparison?.from,
     to: comparison?.to ?? run.to,
@@ -165,7 +192,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
       check.phase === "upgrade" && check.check === "Install dependencies" && check.result === "success")),
     verdict, commit: status.commit, attempt: status.runAttempt, runUrl, duration,
     checks: status.checks.map(check => ({
-      phase: check.phase === "baseline" ? "Before upgrade" : "After upgrade", name: check.check,
+      phase: check.phase === "baseline" ? "Before upgrade" : "After upgrade", name: ciCheckLabel(check.check, run.checkTitle),
       result: check.result === "pending" ? "No result recorded" : labels[check.result] ?? check.result,
     })),
     advisories: comparison,
@@ -198,6 +225,23 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
         {verdict.tone === "ready" && targetCleared > 0 && <p>{targetCleared} known {run?.name} {targetCleared === 1 ? "advisory cleared" : "advisories cleared"} in the installed lockfile.</p>}
       </> : <p>No upgrade was tested in this scan. Choose GitHub Actions or Docker to run a trial.</p>}
     </div>
+    {(!inProgress || pollError) && <section className="local-results verdict-follow-up" aria-labelledby="verdict-follow-up-title">
+      <h3 id="verdict-follow-up-title">What would change this verdict?</h3>
+      <p>{verdict?.tone === "regression" ? "A fresh passing before-and-after check would give you evidence to review a revised upgrade. Start with the workflow that failed."
+        : verdict?.firstFailure ? "Resolve the recorded failure first. Then check a workflow users rely on to compare the two versions."
+        : "Check a workflow you rely on, such as opening an existing project. A build or page-load check can miss a broken interaction."}</p>
+      <button type="button" className="secondary-button" disabled={Boolean(busyOrWaiting)} onClick={editSuggestedCheck}>
+        {targetedCheck ? "Review or edit project check" : "Edit suggested project check"}
+      </button>
+    </section>}
+    {current === "ci" && run?.checkTitle && <section className="local-results" aria-labelledby="approved-check-title">
+      <h3 id="approved-check-title">{run.checkTitle}</h3>
+      <p>Approved browser check on <code>{run.page}</code>{run.click ? " with the configured click and expected result" : " with the configured visible element"}.</p>
+      <dl>{([ ["Before upgrade", "baseline"], ["After upgrade", "upgrade"] ] as const).map(([label, phase]) => {
+        const result = browserCheckResult(status, phase);
+        return <div key={phase}><dt>{label}</dt><dd data-outcome={result.toLowerCase()}>{result}</dd></div>;
+      })}</dl>
+    </section>}
     {exportable && <button type="button" className="secondary-button" disabled={exporting || (current === "ci" && checkingAdvisories)}
       onClick={() => void exportDecision(exportable, `kavach-upgrade-${current === "ci" ? run?.id : scanId}.md`, current === "ci" ? diffPath : undefined)}>
       {exporting ? "Preparing report…" : current === "ci" && checkingAdvisories ? "Comparing advisories…" : "Download upgrade decision (Markdown)"}
@@ -231,7 +275,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
       <h3>GitHub Actions trial</h3>
       <p>{run.name} → {run.to} · {status?.conclusion ? labels[status.conclusion] ?? status.conclusion : status?.status.replaceAll("_", " ") ?? "Waiting for runner"}</p>
       {status?.checks.length ? <dl>{status.checks.map(check =>
-        <div key={check.phase + check.check}><dt>{check.phase === "baseline" ? "Before upgrade" : "After upgrade"} · {check.check}</dt>
+        <div key={check.phase + check.check}><dt>{check.phase === "baseline" ? "Before upgrade" : "After upgrade"} · {ciCheckLabel(check.check, run.checkTitle)}</dt>
           <dd data-outcome={check.result === "success" ? "passed" : check.result === "failure" ? "failed" : undefined}>{labels[check.result] ?? check.result}</dd></div>)}</dl> : null}
       {pollError && <p role="alert">{pollError}</p>}
       <a className="history-label" href={runUrl} target="_blank" rel="noreferrer">View workflow and logs ↗</a>
@@ -250,23 +294,29 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
       </p>)}
       {dockerHistory}
     </details>}
-    <details open={Boolean(parentSelection) || (current !== "docker" && !run)}>
+    <details ref={trialDetails} open={Boolean(parentSelection) || (current !== "docker" && !run)}>
       <summary>Run on GitHub Actions without local Docker</summary>
       <p>Add <code>.github/workflows/kavach-frontend.yml</code> to the target repository’s default branch and sign in with <code>gh auth login</code>. The selected ref must contain the workflow and scanned lockfile.</p>
       {!saved && settings && <p>Project settings restored from a previous scan with the same lockfile. Review them before starting.</p>}
     <form className="trial-form" onSubmit={submit}>
-      <fieldset disabled={busy || Boolean(run && !pollError && status?.status !== "completed")}>
+      <fieldset disabled={Boolean(busyOrWaiting)}>
         <label className="project-name-field">GitHub repository<input name="repo" required placeholder="owner/repository" defaultValue={defaults?.repo} /></label>
         <label className="project-name-field">Branch or tag<input name="ref" required defaultValue={defaults?.ref ?? "main"} /></label>
         <label className="project-name-field trial-folder">Vite project path in repository<input name="project" required defaultValue={defaults?.project ?? "."} /><small>Use a dot for the repository root or a path such as platform/frontend.</small></label>
         <label className="project-name-field">Direct npm dependency<input name="name" required defaultValue={parentSelection?.name ?? saved?.name ?? suggestion?.name} /></label>
         <label className="project-name-field">Target version<input name="to" required defaultValue={parentSelection?.to ?? saved?.to ?? suggestion?.to} /></label>
-        <label className="project-name-field">Page to open<input name="page" required defaultValue={defaults?.page ?? "/"} /></label>
-        <label className="project-name-field">Visible element (CSS selector)<input name="ready" required defaultValue={defaults?.ready ?? "main"} /></label>
-        <label className="project-name-field">Element to click (optional)<input name="click" defaultValue={defaults?.click} /></label>
-        <label className="project-name-field">Element to show after click (CSS selector)<input name="expected" defaultValue={defaults?.expected} /></label>
-        <label className="trial-consent"><input type="checkbox" name="approved" required /> Run the selected repository’s build and browser checks on GitHub Actions.</label>
-        <button type="submit" className="primary-button">{busy ? "Starting CI trial…" : "Run build and browser checks in CI"}</button>
+        {targetedCheck && <label className="project-name-field trial-folder">Check name<input ref={checkTitleInput} name="checkTitle" required maxLength={80}
+          value={checkTitle} onChange={event => { setCheckTitle(event.currentTarget.value); setApproved(false); }} />
+          <small>Use a route and selectors from your project. Choose a workflow that works in the local preview without external services.</small></label>}
+        <label className="project-name-field">Page to open<input name="page" required value={checkFields.page} onChange={event => editCheckField("page", event.currentTarget.value)} /></label>
+        <label className="project-name-field">Visible element (CSS selector)<input name="ready" required value={checkFields.ready} onChange={event => editCheckField("ready", event.currentTarget.value)} /></label>
+        <label className="project-name-field">Element to click (optional)<input name="click" required={Boolean(checkFields.expected.trim())}
+          value={checkFields.click} onChange={event => editCheckField("click", event.currentTarget.value)} /></label>
+        <label className="project-name-field">Element to show after click (CSS selector)<input name="expected" required={Boolean(checkFields.click.trim())}
+          value={checkFields.expected} onChange={event => editCheckField("expected", event.currentTarget.value)} /></label>
+        <label className="trial-consent"><input type="checkbox" name="approved" required checked={approved} onChange={event => setApproved(event.currentTarget.checked)} />
+          {targetedCheck ? " I approve running this check before and after the upgrade on GitHub Actions." : " Run the selected repository’s build and browser checks on GitHub Actions."}</label>
+        <button type="submit" className="primary-button">{busy ? "Starting CI trial…" : targetedCheck ? "Run approved check before and after" : "Run build and browser checks in CI"}</button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
     </form>

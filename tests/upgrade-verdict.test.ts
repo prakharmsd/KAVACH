@@ -49,3 +49,21 @@ it("names the earliest failed step and distinguishes setup, baseline, and after-
   expect(dockerVerdict({ status: "incomplete", error: "Docker unavailable", checks: [] }).firstFailure)
     .toEqual({ category: "Setup failure", step: "Docker trial setup" });
 });
+
+it("uses the proof of an assertion failure in an approved before-and-after browser check", () => {
+  const targeted = (before: string, after: string): CiStatus => ({ ...successful,
+    conclusion: before === "success" && after === "success" ? "success" : "failure",
+    checks: [...successful.checks,
+      { phase: "baseline", check: "Confirm browser check outcome", result: before },
+      { phase: "upgrade", check: "Confirm browser check outcome", result: after },
+    ],
+  });
+  const verdict = (status: CiStatus) => ciVerdict(status, "/projects", true, false, "Open project list");
+  expect(verdict(targeted("success", "failure"))).toMatchObject({ tone: "regression",
+    firstFailure: { category: "Post-upgrade regression", step: "Open project list" } });
+  expect(verdict(targeted("failure", "failure"))).toMatchObject({ tone: "inconclusive",
+    firstFailure: { category: "Baseline failure", step: "Open project list" } });
+  expect(verdict(targeted("success", "success")).reason).toContain("Open project list");
+  expect(verdict(targeted("success", "skipped")).tone).toBe("inconclusive");
+  expect(verdict(failed("upgrade", "Browser smoke check")).tone).toBe("inconclusive");
+});

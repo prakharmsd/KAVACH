@@ -117,6 +117,8 @@ Vulnerability scanning works without Docker. Local automated trials use Linux Do
 
 The runner starts from the committed lockfile and modifies dependency files in its checkout. Browser requests stay on the Vite preview's loopback origin, so choose a page or interaction that works without external services. These checks provide build and browser evidence. The compatibility percentage still uses project test trials and recorded outcomes.
 
+In a saved npm project's upgrade trial, open **What would change this verdict?** and select **Edit suggested project check**. Name the workflow and enter its page, the selector for its visible state, and optionally a click and the element expected afterward. Review the repository, ref, and upgrade, then approve **Run approved check before and after**. The GitHub Actions matrix runs the same approved check for each version and the dashboard shows both results and the updated verdict. Use the current `kavach-frontend.yml` to distinguish a confirmed post-upgrade behavior failure from browser setup failures. The check must work in the Vite preview without external services or real credentials.
+
 Run baseline and upgrade tests with explicit consent in a Linux Docker environment:
 
     npm run trial:project -- run <directory> <package> <version> --allow-container --run-project-tests
