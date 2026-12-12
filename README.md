@@ -55,7 +55,7 @@ Select **Open upgrade demo** from the dashboard home or visit `http://127.0.0.1:
 
 Dashboard uploads accept the supported dependency formats above, up to 8 MiB and 20,000 package records. KAVACH processes the file locally and never runs project scripts during a scan.
 
-Open **History** from the dashboard. **Recent scans** shows up to 25 scans from the current server session, with elapsed time and quick access to findings. Refreshing the page keeps that list. Restarting the server starts a new list. **All saved results** shows the full locally saved history grouped by project, including scans, trial results, and a group for bundled demos. Open a result there to review it and download a PDF, Word (`.docx`), Markdown, or JSON report. GitHub Actions checks appear when KAVACH has retrieved and saved them. Deleting trials also removes those trials' recorded outcomes from future compatibility estimates.
+Open **History** from the dashboard. **Recent scans** shows up to 25 of the latest scans saved on this machine, with elapsed time and quick access to findings. Saved history stays visible after a refresh or server restart. **All saved results** shows the full locally saved history grouped by project, including scans, trial results, and a group for bundled demos. Open a result there to review it and download a PDF, Word (`.docx`), Markdown, or JSON report. GitHub Actions checks appear when KAVACH has retrieved and saved them. Deleting trials also removes those trials' recorded outcomes from future compatibility estimates.
 
 ## Scan status and data sent
 - `findings`: an advisory matched one or more locked package versions.
@@ -79,6 +79,8 @@ Choose **Offline replay** to view the bundled trial, including the original time
 
 ## Evidence
 The eight lifecycle artifacts are being built under `docs/evidence/`. Current validation and scope notes are in `01-understand.md` and `02-plan.md`.
+
+With Google Chrome installed, run `npm run build` and `npm run test:browser` to exercise saved scan history, the candidate ranking, regression evidence, and Markdown download. The test runs on loopback port 3100 and cleans up its synthetic reports.
 
 ## Offline Go and local upgrade proposals
 

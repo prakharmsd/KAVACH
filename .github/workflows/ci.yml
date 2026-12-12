@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -28,6 +28,8 @@ jobs:
         run: npm run typecheck
       - name: Build dashboard
         run: npm run build
+      - name: Verify dashboard upgrade and report download
+        run: npm run test:browser
       - name: Install controlled fixture dependencies
         run: npm ci --prefix fixtures/vulnerable-demo-app --ignore-scripts
       - name: Test controlled fixture
