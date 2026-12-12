@@ -10,8 +10,7 @@ export default async function LocalHistoryPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const recent = params.view === "recent";
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 150) : "";
-  const [groups, savedScans] = await Promise.all([recent ? [] : listLocalHistory(), recent ? listScanHistory() : []]);
-  const scans = savedScans.filter(scan => Date.parse(scan.generatedAt) >= performance.timeOrigin);
+  const [groups, scans] = await Promise.all([recent ? [] : listLocalHistory(), recent ? listScanHistory() : []]);
   const filter = query.toLocaleLowerCase();
   const shown = groups.map(group => ({ ...group, entries: group.entries.filter(entry =>
     !filter || `${entry.project} ${entry.kind} ${entry.title} ${entry.status}`.toLocaleLowerCase().includes(filter)),
@@ -30,8 +29,8 @@ export default async function LocalHistoryPage({ searchParams }: { searchParams:
       <a href="/history?view=recent" className="secondary-button" aria-current={recent ? "page" : undefined}>Recent scans</a>
     </nav>
     {recent ? <section className="panel history-group" aria-labelledby="recent-scans-title">
-      <header className="history-group-heading"><div><h2 id="recent-scans-title">Recent scans</h2><p>Up to 25 scans since this server started.</p></div></header>
-      {scans.length > 0 ? <ScanHistoryControls scans={scans} nowMs={Date.now()} /> : <p>No scans in this server session. Earlier reports are in All saved results.</p>}
+      <header className="history-group-heading"><div><h2 id="recent-scans-title">Recent scans</h2><p>Up to 25 of the most recent scans saved on this machine.</p></div></header>
+      {scans.length > 0 ? <ScanHistoryControls scans={scans} nowMs={Date.now()} /> : <p>No saved scans yet.</p>}
     </section> : groups.length > 0 ? <>
       <form className="history-search" method="get" action="/history">
         <label className="project-name-field">Find a project or report<input name="q" defaultValue={query} maxLength={150} /></label>

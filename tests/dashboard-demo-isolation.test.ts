@@ -69,7 +69,8 @@ it("shows quick scan controls in Recent scans and trial reports in All saved res
   const recent = renderToStaticMarkup(await HistoryPage({ searchParams: Promise.resolve({ view: "recent" }) }));
   expect(recent).toContain('href="/?scan=saved-scan#report"');
   expect(recent).toContain("Delete Catalog scan");
-  expect(recent).not.toContain("Earlier scan");
+  expect(recent).toContain('href="/?scan=pre-restart#report"');
+  expect(recent).toContain("Earlier scan");
   expect(recent).not.toContain("Saved regression fixture");
 
   const archive = renderToStaticMarkup(await HistoryPage({ searchParams: Promise.resolve({ q: "regression" }) }));
