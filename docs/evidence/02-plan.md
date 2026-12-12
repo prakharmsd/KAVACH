@@ -50,8 +50,6 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] Show the first failed verification step and distinguish setup failures, baseline failures, and post-upgrade regressions.
 - [x] Export a standalone release decision with check results, advisory evidence, and the dependency diff so reviewers can open it away from the original machine.
 
-The previous competition closeout and follow-on checklist is on hold.
-
 ### Proposed upgrade features
 
 - [x] **What would change this verdict?** Suggest a project-specific browser check for a saved npm trial. Let the maintainer edit and approve it, compare both versions in the GitHub Actions workflow, and show the updated verdict and the named results.
@@ -64,9 +62,37 @@ The previous competition closeout and follow-on checklist is on hold.
 - [x] **Let the judge pick the upgrade.** Connect the recorded fixture results to a dashboard choice. Reveal the suggested sign-in check and show the before-and-after evidence and resulting verdict.
 - [x] **Offline replay.** Package the actual fixture trial results for both candidates, including verdicts, named checks, and before-and-after screenshots, so judges can explore either outcome without internet access. Label the replay Recorded run and show the original run timestamp.
 
-## Optional
+## Remaining competition priorities
 
-- [ ] **Project-defined required checks.** Let maintainers choose which workflows must pass before an upgrade is ready for review. Run the same required checks against the baseline and candidate. Show Inconclusive when required evidence is missing or skipped, identify the blocking check, and report a regression when a required check passes before the upgrade and fails afterward.
+- [x] **Merge the comparison update.** [PR #6](https://github.com/prakharmsd/KAVACH/pull/6) merged after hosted CI and the required Footer Credit check passed.
+- [x] **Combine the advisory and compatibility verdicts.** Show requested and verified installed versions, advisory changes, and named before-and-after check outcomes in the same card. Mark advisory clearance unverified when the runner provides no comparison.
+- [ ] **Merge the unified verdict.** [Draft PR #7](https://github.com/prakharmsd/KAVACH/pull/7) contains the feature. The saved Land Acquisition trial passed its checks and needs a fresh run with verified lockfile artifacts to establish advisory clearance.
+- [ ] **Verify the comparison on Land Acquisition.** Run two target versions of the same dependency against the same baseline and check configuration. Confirm the ranking uses installed lockfile changes and explain why the candidate ranked first. Use the controlled offline replay to demonstrate a regression.
+- [ ] **Add a browser test of KAVACH itself.** Reuse Playwright with offline saved fixtures. Open a scan, compare candidates, inspect the verdict and first regression, and download the report without requiring GitHub sign-in or registry access.
+- [ ] **Refresh the evidence pack and release.** Include the real comparison, History exports, offline replay, browser test, and final hosted CI. Verify the release candidate from a clean checkout, review public evidence for private data, publish a fresh tag, and verify links while signed out.
+
+## Supporting checks
+
+- [ ] **Critical user flow.** Use disposable data to verify that signing in opens the Land Acquisition project list before and after the upgrade. Show when sign-in was unverified, including build-only trials.
+- [ ] **API or integration check.** Verify the response status and expected data for a relevant endpoint in both phases.
+- [ ] **Dependency resolution and lockfile check.** Confirm the exact installed version, surface peer-dependency conflicts and unexpected tree changes, and confirm that a parent upgrade removes the affected transitive version.
+- [ ] **Project-defined required checks.** Let maintainers approve a suite such as typecheck, build, and a browser flow, including for projects without a test script. Run the same required checks against both versions. Report passed, failed, skipped, and timed-out checks, and mark missing required evidence inconclusive.
+
+## On hold until approved
+
+- [ ] Record and review the three-minute walkthrough.
+- [ ] Verify the Google Form details and submit when the owner gives the order.
+
+## Optional follow-on work
+
+- [ ] **Explain suggested checks.** Link a suggestion to relevant source references from the existing impact analysis and explain why that behavior matters.
+- [ ] **Export portable verification evidence.** Add versioned JSON with the commit, both lockfile digests, check settings, and results for use in CI and offline replay.
+- [ ] **Deepen npm support.** Test workspaces, peer dependency layouts, and runtime versus development dependency impact.
+- [ ] **Move the historical compatibility estimate into Advanced.** Show the sample size and what makes outcomes comparable.
+- [ ] Finish and verify the BlogHub Next.js CI preset.
+- [ ] Verify live GitHub rerun history, a scheduled run, and the GitLab template on a real runner.
+- [ ] Finish footer touch-device verification.
+- [ ] Expand dependency formats, targeted migration rules, and upgrade verification across project types.
 
 ## Super optional
 
