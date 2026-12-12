@@ -144,6 +144,7 @@ jobs:
         working-directory: ${{ inputs.project }}
         run: npm --ignore-scripts run build
       - name: Browser smoke check
+        id: browser
         working-directory: ${{ inputs.project }}
         timeout-minutes: 3
         run: |
@@ -154,6 +155,7 @@ jobs:
           preview=$!
           trap 'kill "$preview" 2>/dev/null || true' EXIT
           node <<'NODE'
+          const { appendFileSync } = require('node:fs');
           const path = require('node:path');
           const { chromium } = require(path.join(process.env.RUNNER_TEMP, 'kavach-browser/node_modules/playwright'));
           const origin = 'http://127.0.0.1:4173';
@@ -173,15 +175,29 @@ jobs:
               const errors = [];
               page.on('pageerror', error => errors.push(error.message));
               const response = await page.goto(new URL(SMOKE_PAGE, origin).href, { timeout: 15000 });
-              if (!response?.ok()) throw new Error('Preview returned HTTP ' + response?.status());
-              await page.locator(SMOKE_READY).first().waitFor({ timeout: 10000 });
-              if (SMOKE_CLICK) {
-                await page.locator(SMOKE_CLICK).click({ timeout: 10000 });
-                await page.locator(SMOKE_EXPECTED).first().waitFor({ timeout: 10000 });
+              if (!response) throw new Error('Preview navigation returned no HTTP response');
+              if (!response.ok()) return 'Preview returned HTTP ' + response.status();
+              try {
+                await page.locator(SMOKE_READY).first().waitFor({ timeout: 10000 });
+                if (SMOKE_CLICK) {
+                  await page.locator(SMOKE_CLICK).click({ timeout: 10000 });
+                  await page.locator(SMOKE_EXPECTED).first().waitFor({ timeout: 10000 });
+                }
+              } catch (error) {
+                if (error.name === 'TimeoutError') return 'The expected browser interaction did not complete: ' + error.message;
+                throw error;
               }
-              if (errors.length) throw new Error(errors.join('\n'));
-              console.log('Browser smoke check passed for ' + SMOKE_PAGE);
+              return errors.length ? errors.join('\n') : null;
             } finally { await browser.close(); }
           }
-          check().catch(error => { console.error(error); process.exitCode = 1; });
+          check().then(failure => {
+            if (failure) console.error(failure);
+            else console.log('Browser smoke check passed for ' + SMOKE_PAGE);
+            appendFileSync(process.env.GITHUB_OUTPUT, 'result=' + (failure ? 'assertion-failed' : 'passed') + '\n');
+          }).catch(error => { console.error(error); process.exitCode = 1; });
           NODE
+      - name: Confirm browser check outcome
+        if: ${{ steps.browser.outputs.result != '' }}
+        env:
+          SMOKE_RESULT: ${{ steps.browser.outputs.result }}
+        run: test "$SMOKE_RESULT" = passed

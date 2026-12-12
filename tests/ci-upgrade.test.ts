@@ -44,3 +44,11 @@ it("labels a skipped smoke check separately from a failed build", () => {
       { phase:"baseline", check:"Browser smoke check", result:"skipped" },
     ]);
 });
+
+it("keeps an approved check name and includes the workflow assertion step", () => {
+  expect(ciInputs({ ...request, checkTitle: " Open the project list " })?.checkTitle).toBe("Open the project list");
+  expect(ciInputs({ ...request, checkTitle: " \r\nOpen the project list" })).toBeNull();
+  expect(ciInputs({ ...request, approved: false, checkTitle: "Open the project list" })).toBeNull();
+  expect(ciChecks([{ name: "upgrade", steps: [{ name: "Confirm browser check outcome", conclusion: "failure" }] }]))
+    .toEqual([{ phase: "upgrade", check: "Confirm browser check outcome", result: "failure" }]);
+});

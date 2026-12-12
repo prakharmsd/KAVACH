@@ -1,4 +1,4 @@
-import type { CiStatus } from "./ci-upgrade.ts";
+import { browserOutcomeStep, browserSmokeStep, type CiStatus } from "./ci-upgrade.ts";
 import type { DashboardTrial } from "./dashboard-trial.ts";
 
 export interface UpgradeVerdict {
@@ -18,26 +18,35 @@ export function preferredTrial(ciTime?: number, dockerTime?: number) {
   return dockerTime !== undefined && dockerTime > ciTime ? "docker" : "ci";
 }
 
-export function ciVerdict(status: CiStatus | undefined, page: string, hasClick = false, unavailable = false): UpgradeVerdict {
+export function ciVerdict(status: CiStatus | undefined, page: string, hasClick = false, unavailable = false, checkTitle?: string): UpgradeVerdict {
   if (unavailable && !status) return inconclusive("KAVACH could not retrieve the GitHub Actions result.");
   if (status?.status !== "completed") return {
     tone: "pending", title: "Checks in progress", reason: "Waiting for the before-and-after GitHub Actions checks.",
   };
-  const checks = ["Verify scanned lockfile", "Install dependencies", "Build frontend", "Browser smoke check"];
+  const checks = ["Verify scanned lockfile", "Install dependencies", "Build frontend", browserSmokeStep];
+  if (status.checks.some(item => item.check === browserOutcomeStep)) checks.push(browserOutcomeStep);
   const result = (phase: string, check: string) => status.checks.find(item => item.phase === phase && item.check === check)?.result;
-  const coverage = `Configured checks: lockfile match, dependency install, frontend build, and a browser smoke check on ${page}${hasClick ? " with the configured click" : ""}.`;
+  const browserLabel = checkTitle ?? "Browser smoke check";
+  const coverage = `Configured checks: lockfile match, dependency install, frontend build, and ${browserLabel} on ${page}${hasClick ? " with the configured click" : ""}.`;
   const orderedSteps = [...checks.slice(0, 2), "Upload installed lockfile", ...checks.slice(2)];
   const failed = ["baseline", "upgrade"].flatMap(phase => orderedSteps.map(step => ({ phase, step })))
     .find(({ phase, step }) => result(phase, step) === "failure" || result(phase, step) === "timed_out");
-  const buildRegression = checks.every(check => result("baseline", check) === "success") &&
+  const baselinePassed = checks.every(check => result("baseline", check) === "success");
+  const buildRegression = baselinePassed &&
     checks.slice(0, 2).every(check => result("upgrade", check) === "success") && result("upgrade", "Build frontend") === "failure";
-  const firstFailure: UpgradeVerdict["firstFailure"] = failed && { step: failed.step,
+  const browserRegression = baselinePassed && checks.slice(0, 4).every(check => result("upgrade", check) === "success") &&
+    result("upgrade", browserOutcomeStep) === "failure";
+  const firstFailure: UpgradeVerdict["firstFailure"] = failed && { step: failed.step === browserOutcomeStep ? browserLabel : failed.step,
     category: orderedSteps.indexOf(failed.step) < 3 ? "Setup failure" : failed.phase === "baseline" ? "Baseline failure" :
-      failed.step === "Build frontend" && buildRegression ? "Post-upgrade regression" : "Post-upgrade check failure" };
+      (failed.step === "Build frontend" && buildRegression) || (failed.step === browserOutcomeStep && browserRegression)
+        ? "Post-upgrade regression" : "Post-upgrade check failure" };
   if (result("baseline", "Verify scanned lockfile") === "failure" || result("upgrade", "Verify scanned lockfile") === "failure") {
     return inconclusive("Lockfile verification failed. Check the project path and that the selected ref contains the scanned lockfile.", coverage, firstFailure);
   }
-  if (!checks.every(check => result("baseline", check) === "success")) {
+  if (!baselinePassed) {
+    if (firstFailure?.step === browserLabel && result("baseline", browserOutcomeStep) === "failure") {
+      return inconclusive(`The baseline failed “${browserLabel}”. Review the chosen page and expected behavior before retrying.`, coverage, firstFailure);
+    }
     return inconclusive("The baseline checks did not all pass. Review the before-upgrade logs.", coverage, firstFailure);
   }
   if (result("upgrade", checks[0]) !== "success" || result("upgrade", checks[1]) !== "success") {
@@ -47,8 +56,11 @@ export function ciVerdict(status: CiStatus | undefined, page: string, hasClick =
     tone: "regression", title: "Regression detected",
     reason: "The frontend built before the upgrade, but the build failed afterward.", coverage, firstFailure,
   };
+  if (browserRegression) return { tone: "regression", title: "Regression detected",
+    reason: `“${browserLabel}” passed before the upgrade and failed afterward.`, coverage, firstFailure };
   if (status.conclusion === "success" && checks.every(check => result("upgrade", check) === "success")) {
-    return { tone: "ready", title: "Ready for review", reason: "The frontend built and the configured browser check passed before and after the upgrade.", coverage };
+    return { tone: "ready", title: "Ready for review", reason: checkTitle ? `The frontend built and “${checkTitle}” passed before and after the upgrade.` :
+      "The frontend built and the configured browser check passed before and after the upgrade.", coverage };
   }
   return inconclusive("The upgrade checks did not all pass. Review the workflow logs for the failed or missing step.", coverage, firstFailure);
 }

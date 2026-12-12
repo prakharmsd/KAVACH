@@ -1,7 +1,10 @@
 import semver from "semver";
 
+export const browserSmokeStep = "Browser smoke check";
+export const browserOutcomeStep = "Confirm browser check outcome";
+
 export function ciInputs(input: Record<string, unknown>) {
-  const { repo, ref, project, name, to, page, ready, click, expected } = input;
+  const { repo, ref, project, name, to, page, ready, click, expected, checkTitle } = input;
   if (input.approved !== true || typeof repo !== "string" || !/^[a-z\d-]+\/[a-z\d_.-]+$/i.test(repo)
     || typeof ref !== "string" || !/^[a-z\d][a-z\d._/-]{0,199}$/i.test(ref)
     || typeof project !== "string" || (project !== "." && !project.split("/").every(segment => /^[a-z\d_-][a-z\d_.-]*$/i.test(segment)))
@@ -9,18 +12,21 @@ export function ciInputs(input: Record<string, unknown>) {
     || typeof to !== "string" || semver.valid(to) !== to
     || typeof page !== "string" || !/^\/(?!\/)[^\\\u0000-\u001f]*$/.test(page)
     || typeof ready !== "string" || !ready.trim() || typeof click !== "string" || typeof expected !== "string"
-    || Boolean(click.trim()) !== Boolean(expected.trim())) return null;
-  return { repo, ref, project, name, to, page, ready, click: click.trim(), expected: expected.trim() };
+    || Boolean(click.trim()) !== Boolean(expected.trim())
+    || (checkTitle !== undefined && (typeof checkTitle !== "string" || !checkTitle.trim() || checkTitle.length > 80 || /[\u0000-\u001f\u007f]/.test(checkTitle)))) return null;
+  return { repo, ref, project, name, to, page, ready: ready.trim(), click: click.trim(), expected: expected.trim(),
+    ...(typeof checkTitle === "string" ? { checkTitle: checkTitle.trim() } : {}),
+  };
 }
 
 export function ciChecks(jobs: { name: string; steps?: { name: string; conclusion: string | null }[] }[]) {
   return jobs.flatMap(job => ["baseline", "upgrade"].includes(job.name) ? (job.steps ?? [])
-    .filter(step => ["Verify scanned lockfile", "Install dependencies", "Upload installed lockfile", "Build frontend", "Browser smoke check"].includes(step.name))
+    .filter(step => ["Verify scanned lockfile", "Install dependencies", "Upload installed lockfile", "Build frontend", browserSmokeStep, browserOutcomeStep].includes(step.name))
     .map(step => ({ phase: job.name, check: step.name, result: step.conclusion ?? "pending" })) : []);
 }
 
 export type CiRun = NonNullable<ReturnType<typeof ciInputs>> & { id: number };
-export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected">;
+export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected" | "checkTitle">;
 export type CiRunRecord = CiRun & {
   recordedAt: number;
   previous: (CiRun & { recordedAt: number })[];
@@ -40,6 +46,20 @@ export interface CiStatus {
   completedAt?: string;
   jobs?: ReturnType<typeof ciProgress>;
   checks: ReturnType<typeof ciChecks>;
+}
+
+export function browserCheckResult(status: CiStatus | undefined, phase: "baseline" | "upgrade") {
+  const outcome = status?.checks.find(item => item.phase === phase && item.check === browserOutcomeStep);
+  const smoke = status?.checks.find(item => item.phase === phase && item.check === browserSmokeStep);
+  if (smoke?.result !== "success") return status?.status === "completed" ? "Unverified" : "Pending";
+  if (outcome?.result === "success" || (!outcome && !status?.checks.some(item => item.check === browserOutcomeStep))) return "Passed";
+  if (outcome?.result === "failure") return "Failed";
+  return status?.status === "completed" ? "Unverified" : "Pending";
+}
+
+export function ciCheckLabel(step: string, title?: string) {
+  if (step === browserOutcomeStep) return title ?? "Browser check result";
+  return step === browserSmokeStep && title ? "Browser run" : step;
 }
 
 export function ciProgress(jobs: {
