@@ -33,7 +33,6 @@ export function MakerProfile() {
         type="checkbox"
         checked={isOpen}
         onChange={(event) => setIsOpen(event.currentTarget.checked)}
-        onFocus={() => setIsOpen(true)}
         aria-expanded={isOpen}
         aria-label="Show Prakhar's profile links"
         aria-controls="maker-profile-preview"
