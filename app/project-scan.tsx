@@ -42,11 +42,11 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form.get("lockfile");
     const projectName = String(form.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) {
-      setError("Choose package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum to scan.");
+      setError("Choose package-lock.json, npm-shrinkwrap.json, deno.lock, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum to scan.");
       return;
     }
     if (!dependencyFileNames.has(file.name)) {
-      setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, Gemfile.lock, and go.sum files.");
+      setError("Choose a supported dependency file such as package-lock.json, deno.lock, or requirements.txt.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -92,7 +92,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form?.get("lockfile");
     const projectName = String(form?.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) { setError("Choose a dependency file before updating the local database."); return; }
-    if (!dependencyFileNames.has(file.name)) { setError("KAVACH currently supports package-lock.json, npm-shrinkwrap.json, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, Gemfile.lock, and go.sum files."); return; }
+    if (!dependencyFileNames.has(file.name)) { setError("Choose a supported dependency file such as package-lock.json, deno.lock, or requirements.txt."); return; }
     if (file.size > MAX_FILE_BYTES) { setError("This dependency file is larger than the 8 MiB limit."); return; }
     if (!projectName) { setError("Add a project label before updating the local database."); return; }
     setBusy(true);
@@ -110,7 +110,8 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
       const recordSummary = refreshedStatus
         ? `${refreshedStatus.entries} exact Go package/version records available${refreshedStatus.updatedAt ? ` · ${new Date(refreshedStatus.updatedAt).toLocaleString()}` : ""}`
         : `${result.entries ?? 0} package/version records available${result.updatedAt ? ` · ${new Date(result.updatedAt).toLocaleString()}` : ""}`;
-      setNotice(`Local database updated from ${result.report?.dataSource ?? "online advisory sources"}. ${recordSummary}.`);
+      const coverage = result.report?.status === "incomplete" ? result.report.providerErrors?.join(" ") : undefined;
+      setNotice(`Local database updated from ${result.report?.dataSource ?? "online advisory sources"}. ${recordSummary}.` + (coverage ? ` ${coverage}` : ""));
       router.refresh();
     } catch { setError("Could not reach the local KAVACH server."); }
     finally { setBusy(false); }
@@ -137,7 +138,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
         </label>
         {mode === "file" ? <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
-          <span><strong>Select a dependency file</strong><small>npm lockfile/shrinkwrap v2/v3, NuGet packages.lock.json, PHP composer.lock, Pipenv Pipfile.lock, exact PyPI pins, Cargo.lock v3/v4, Ruby Gemfile.lock, or Go go.sum · up to 8 MiB</small></span>
+          <span><strong>Select a dependency file</strong><small>npm lockfile/shrinkwrap, Deno npm pins, NuGet packages.lock.json, PHP composer.lock, Pipenv Pipfile.lock, exact PyPI pins, Cargo.lock v3/v4, Ruby Gemfile.lock, or Go go.sum · up to 8 MiB</small></span>
           <input name="lockfile" type="file" accept=".json,.txt,.lock,.sum,application/json,text/plain" required />
         </label> : <>
           <label className="lockfile-picker"><span><strong>Select a project folder</strong>

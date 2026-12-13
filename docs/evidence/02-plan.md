@@ -92,12 +92,14 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **Expand targeted migrations and project fixtures.** Propose the minimatch v10 named import for the supported older versions and copy bounded SQL and GraphQL fixtures into offline Docker checks.
 - [ ] Deepen npm workspace trial support and runtime versus development dependency impact.
 - [x] **Move the historical compatibility estimate into Advanced.** Put the estimate and its sample-size explanation in a collapsed disclosure on saved Docker and CLI trial views.
-- [ ] Finish and verify the BlogHub Next.js CI preset.
+- [x] Add a Next.js hosted trial preset for single-package npm projects. It builds the project and starts the production server on loopback for the same browser and optional API checks used for Vite.
+- [ ] Verify the Next.js preset in a hosted BlogHub trial with disposable data.
 - [ ] Verify live GitHub rerun history, a scheduled run, and the GitLab template on a real runner.
 - [x] Verify footer touch interaction in Chrome with Pixel 7 emulation. The first tap opens both profile links and an outside tap closes the preview.
 - [x] The owner verified the footer card opens on the first tap, both profile links work, and an outside tap dismisses the card on a physical phone.
 - [x] The owner verified the tap-to-ignite animation on a physical phone after the touch-input fallback was updated.
-- [ ] Expand dependency formats, targeted migration rules, and upgrade verification across project types.
+- [x] Add read-only deno.lock v4/v5 npm scans and propose the rimraf v6 named import for the supported v4 migration.
+- [ ] Expand dependency formats, targeted migration rules, and upgrade verification across additional project types.
 
 ## Super optional
 

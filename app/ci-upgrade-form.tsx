@@ -228,7 +228,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
     targetVerified: comparison?.to === run.to,
     verdict, commit: status.commit, attempt: status.runAttempt, runUrl, duration,
     lockfiles: comparison?.lockfiles,
-    checkConfiguration: { page: run.page, ready: run.ready, click: run.click, expected: run.expected,
+    checkConfiguration: { framework: run.framework ?? "vite", page: run.page, ready: run.ready, click: run.click, expected: run.expected,
       scripts: run.scripts, apiPath: run.apiPath, apiExpected: run.apiExpected },
     checks: status.checks.map(check => ({
       phase: check.phase === "baseline" ? "Before upgrade" : "After upgrade", name: ciCheckLabel(check.check, run.checkTitle),
@@ -358,7 +358,10 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
       <fieldset disabled={Boolean(busyOrWaiting)}>
         <label className="project-name-field">GitHub repository<input name="repo" required placeholder="owner/repository" defaultValue={defaults?.repo} /></label>
         <label className="project-name-field">Branch or tag<input name="ref" required defaultValue={defaults?.ref ?? "main"} /></label>
-        <label className="project-name-field trial-folder">Vite project path in repository<input name="project" required defaultValue={defaults?.project ?? "."} /><small>Use a dot for the repository root or a path such as platform/frontend.</small></label>
+        <label className="project-name-field">Framework<select name="framework" defaultValue={defaults?.framework ?? "vite"} onChange={() => setApproved(false)}>
+          <option value="vite">Vite</option><option value="next">Next.js</option>
+        </select></label>
+        <label className="project-name-field trial-folder">Project path in repository<input name="project" required defaultValue={defaults?.project ?? "."} /><small>Use a dot for the repository root or a path such as platform/frontend.</small></label>
         <label className="project-name-field">Direct npm dependency<input name="name" required defaultValue={parentSelection?.name ?? saved?.name ?? suggestion?.name} /></label>
         <label className="project-name-field">Target version<input name="to" required defaultValue={parentSelection?.to ?? saved?.to ?? suggestion?.to} /></label>
         {targetedCheck && <label className="project-name-field trial-folder">Check name<input ref={checkTitleInput} name="checkTitle" required maxLength={80}
@@ -376,7 +379,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
             <input type="checkbox" name="requiredScript" value={script} defaultChecked={defaults?.scripts?.split(",").includes(script)} /> npm run {script}
           </label>)}
           <label className="project-name-field">Local preview API path (optional)<input name="apiPath" maxLength={200} placeholder="/api/health" defaultValue={defaults?.apiPath} />
-            <small>Requires HTTP 2xx from the Vite preview on both versions. Use a local endpoint that needs no credentials.</small></label>
+            <small>Requires HTTP 2xx from the loopback server on both versions. Use a local endpoint that needs no credentials.</small></label>
           <label className="project-name-field">Expected response text (optional)<input name="apiExpected" maxLength={160} defaultValue={defaults?.apiExpected} /></label>
         </fieldset>
         <label className="trial-consent"><input type="checkbox" name="approved" required checked={approved} onChange={event => setApproved(event.currentTarget.checked)} />

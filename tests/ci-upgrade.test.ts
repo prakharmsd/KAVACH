@@ -4,6 +4,12 @@ import { ciInputs, ciChecks, ciProgress, ciDuration, ciAttemptUrl, githubCliErro
 const request = { repo: "owner/repo", ref: "main", project: "apps/frontend", name: "vite", to: "6.4.4",
   page: "/", ready: "main", click: "button", expected: ".success", approved: true };
 
+it("makes the Next.js preset explicit while accepting old Vite requests", () => {
+  expect(ciInputs(request)?.framework).toBeUndefined();
+  expect(ciInputs({ ...request, framework: "next" })?.framework).toBe("next");
+  expect(ciInputs({ ...request, framework: "custom server" })).toBeNull();
+});
+
 it("allows only repository-relative projects and loopback-relative smoke pages", () => {
   expect(ciInputs(request)).toMatchObject({ name: "vite", page: "/", click: "button" });
   expect(ciInputs({ ...request, project: "../other" })).toBeNull();

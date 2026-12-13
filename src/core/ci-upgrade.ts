@@ -12,7 +12,9 @@ export function requiredCiChecks(scripts?: string, apiPath?: string) {
 }
 
 export function ciInputs(input: Record<string, unknown>) {
-  const { repo, ref, project, name, to, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected } = input;
+  const { repo, ref, project, name, to, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected, framework } = input;
+  if (framework !== undefined && framework !== "vite" && framework !== "next") return null;
+  const frameworkOption: { framework?: "next" | "vite" } = framework ? { framework } : {};
   if ((scripts !== undefined && (typeof scripts !== "string" || scripts.split(",").some(script => !Object.hasOwn(requiredScriptSteps, script)))) ||
     (apiPath !== undefined && (typeof apiPath !== "string" || apiPath.length > 200 || !/^\/(?!\/)[^\\\s#]*$/.test(apiPath))) ||
     (apiExpected !== undefined && (!apiPath || typeof apiExpected !== "string" || apiExpected.length > 160 || /[\u0000-\u001f\u007f]/.test(apiExpected)))) return null;
@@ -29,6 +31,7 @@ export function ciInputs(input: Record<string, unknown>) {
     ...(typeof checkTitle === "string" ? { checkTitle: checkTitle.trim() } : {}),
     ...(typeof scripts === "string" ? { scripts: [...new Set(scripts.split(","))].sort().join(",") } : {}),
     ...(typeof apiPath === "string" ? { apiPath, apiExpected: typeof apiExpected === "string" ? apiExpected : "" } : {}),
+    ...frameworkOption,
   };
 }
 
@@ -40,7 +43,7 @@ export function ciChecks(jobs: { name: string; steps?: { name: string; conclusio
 }
 
 export type CiRun = NonNullable<ReturnType<typeof ciInputs>> & { id: number; findingPath?: string };
-export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected" | "checkTitle" | "scripts" | "apiPath" | "apiExpected">;
+export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected" | "checkTitle" | "scripts" | "apiPath" | "apiExpected" | "framework">;
 export type CiRunRecord = CiRun & {
   recordedAt: number;
   previous: (CiRun & { recordedAt: number })[];

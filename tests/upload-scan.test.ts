@@ -36,6 +36,22 @@ const pipfile = {
   develop: { "example-lib": { version: "==1.2.3", index: "pypi" }, pytest: { version: "==8.3.4" } },
 };
 
+it("scans deno.lock npm pins but keeps mixed-source coverage incomplete", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(jsonResponse({ results: [{ vulns: [{ id: "TEST-1" }] }] }))
+    .mockResolvedValueOnce(jsonResponse({ id: "TEST-1", summary: "Recorded test advisory" }));
+  const lock = { version: "5", npm: { "demo-package@1.2.3": {} }, jsr: { "@std/assert@1.0.0": {} } };
+  const report = await scanDependencyFileText("deno.lock", JSON.stringify(lock), "deno-app", {
+    fetcher, cacheFilePath: path.join(directory, "advisory-cache.json"),
+  });
+  expect(report).toMatchObject({ status: "incomplete", packagesScanned: 1, vulnerablePackages: 1, ecosystem: "npm" });
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+    queries: [{ package: { name: "demo-package", ecosystem: "npm" }, version: "1.2.3" }],
+  });
+});
+
 it("scans pinned Pipenv dependencies from all groups with coordinate-only OSV queries", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
   temporaryDirectories.push(directory);

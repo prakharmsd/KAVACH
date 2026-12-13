@@ -12,6 +12,7 @@ import { scanGoSumText } from "./go-scan.ts";
 import { parsePipfileLock } from "./pipfile-lock.ts";
 import { parseGemfileLock } from "./gemfile-lock.ts";
 import { npmFindingGuidance } from "./upgrade-suggestions.ts";
+import { parseDenoLock } from "./deno-lock.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -100,6 +101,23 @@ export async function scanDependencyFileText(
   targetName: string,
   options: UploadedLockScanOptions = {},
 ): Promise<AuditReport> {
+  if (fileName === "deno.lock") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("deno.lock exceeds the maximum size");
+    try {
+      const { packages, unsupportedSources } = parseDenoLock(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
+      if (!packages.length) return buildIncompleteReport(targetName, 0, "No supported npm coordinates were present.", undefined, fileName, undefined, "npm");
+      const report = await scanWithAdvisoryFallback(packages, targetName, options);
+      if (report.dataSource) report.dataSource += " · deno.lock npm coordinates";
+      if (unsupportedSources) {
+        report.status = "incomplete";
+        report.providerErrors = [...(report.providerErrors ?? []), "JSR and remote imports were outside this npm advisory scan."];
+      }
+      return report;
+    } catch (error) {
+      if (/package limit/.test(readableError(error))) throw new LockfileInputError(readableError(error));
+      return buildIncompleteReport(targetName, 0, readableError(error), undefined, fileName, undefined, "npm");
+    }
+  }
   if (fileName === "Gemfile.lock") {
     if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("Gemfile.lock exceeds the maximum size");
     try {
