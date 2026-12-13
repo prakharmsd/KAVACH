@@ -13,6 +13,16 @@ it("identifies a hoisted workspace dependency without making it eligible for a r
   expect(result?.[finding.package.path]).toMatchObject({ workspaceDirect: ["packages/client"], parents: [] });
 });
 
+it("distinguishes runtime, development-only and optional npm lockfile records", () => {
+  const entries = { runtime: {}, dev: { dev: true }, optional: { devOptional: true } };
+  const packages = { "": {}, ...Object.fromEntries(Object.entries(entries).map(([name, entry]) => [`node_modules/${name}`, entry])) };
+  const findings = Object.keys(entries).map(name => ({
+    package: { name, version: "1.0.0", path: `node_modules/${name}` }, vulnerabilities: [{ id: "DEMO" }],
+  }));
+  expect(Object.values(npmFindingGuidance({ lockfileVersion: 3, packages }, findings) ?? {}).map(item => item.usage))
+    .toEqual(["runtime", "development", "optional"]);
+});
+
 it("traces nested, hoisted and peer packages while excluding unrelated siblings", () => {
   const lock = { packages: {
     "node_modules/parent": { dependencies: { nested: "1", hoisted: "1" }, peerDependencies: { peer: "1" } },

@@ -29,7 +29,7 @@ on:
         description: Optional CSS selector to find after clicking
         default: ""
       required_checks:
-        description: Optional JSON configuration for framework, npm scripts and a local API check
+        description: Optional JSON configuration for framework, workspace, npm scripts and a local API check
         default: "{}"
 
 permissions:
@@ -90,29 +90,59 @@ jobs:
           }
           const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           const lock = JSON.parse(source);
-          if (manifest.workspaces || ![2, 3].includes(lock.lockfileVersion) || !manifest.scripts?.build?.trim()) {
-            throw new Error('Use a single-package npm project with a build script and a v2/v3 lockfile');
+          const { scripts = '', apiPath = '', apiExpected = '', framework = 'vite', workspace = '' } = JSON.parse(process.env.REQUIRED_CHECKS);
+          if (typeof workspace !== 'string' || workspace.length > 200 ||
+            (workspace && !workspace.split('/').every(part => /^[a-z\d_-][a-z\d_.-]*$/i.test(part) && part.toLowerCase() !== 'node_modules'))) {
+            throw new Error('Choose a workspace path relative to the lockfile directory');
           }
+          let trialManifest = manifest;
+          if (workspace) {
+            const directory = path.resolve(project, workspace);
+            if (fs.realpathSync(directory) !== directory || !fs.lstatSync(path.join(directory, 'package.json')).isFile()) {
+              throw new Error('Choose a workspace with a regular package.json inside the project');
+            }
+            trialManifest = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
+            const link = lock.packages?.['node_modules/' + trialManifest.name];
+            if (!manifest.workspaces || link?.link !== true || link.resolved !== workspace || !lock.packages?.[workspace]) {
+              throw new Error('The workspace is not linked from the scanned root lockfile');
+            }
+            require('node:child_process').execFileSync('npm', ['pkg', 'get', 'name', '--workspace=./' + workspace], { stdio: 'pipe', timeout: 10000 });
+          }
+          if ((!workspace && manifest.workspaces) || ![2, 3].includes(lock.lockfileVersion) || !trialManifest.scripts?.build?.trim()) {
+            throw new Error('Use an npm project or a selected workspace with a build script and a v2/v3 root lockfile');
+          }
+          function resolvedLocation(packages, name, workspace) {
+            const segments = workspace.split('/').filter(Boolean);
+            while (true) {
+              const location = [...segments, 'node_modules', name].join('/');
+              if (Object.hasOwn(packages, location)) return location;
+              if (!segments.length) return undefined;
+              segments.pop();
+            }
+          }
+          const location = lock.packages && resolvedLocation(lock.packages, PACKAGE, workspace);
           if (!/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(PACKAGE) ||
             !/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(TARGET) ||
-            !(Object.hasOwn(manifest.dependencies ?? {}, PACKAGE) || Object.hasOwn(manifest.devDependencies ?? {}, PACKAGE)) ||
-            !lock.packages?.['node_modules/' + PACKAGE]?.version) {
+            !(Object.hasOwn(trialManifest.dependencies ?? {}, PACKAGE) || Object.hasOwn(trialManifest.devDependencies ?? {}, PACKAGE)) ||
+            !location || !lock.packages[location]?.version || lock.packages[location].link) {
             throw new Error('Choose an exact version for a locked direct dependency');
           }
           if (!/^\/(?!\/)[^\\\u0000-\u001f]*$/.test(SMOKE_PAGE) || !SMOKE_READY.trim() ||
             Boolean(SMOKE_CLICK.trim()) !== Boolean(SMOKE_EXPECTED.trim())) throw new Error('Invalid smoke check configuration');
-          const { scripts = '', apiPath = '', apiExpected = '', framework = 'vite' } = JSON.parse(process.env.REQUIRED_CHECKS);
           if (!['vite', 'next'].includes(framework)) throw new Error('Choose the Vite or Next.js framework preset');
           if (typeof scripts !== 'string' || (scripts && !scripts.split(',').every(name => ['test', 'typecheck', 'lint'].includes(name))) ||
             typeof apiPath !== 'string' || (apiPath && (apiPath.length > 200 || !/^\/(?!\/)[^\\\s#]*$/.test(apiPath))) ||
             typeof apiExpected !== 'string' || apiExpected.length > 160 || (apiExpected && !apiPath)) {
             throw new Error('Invalid required check configuration');
           }
-          require('node:fs').appendFileSync(process.env.GITHUB_ENV, [
+          fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'kavach-resolve.cjs'), 'module.exports = ' + resolvedLocation.toString());
+          fs.appendFileSync(process.env.GITHUB_ENV, [
             'REQUIRE_TEST=' + scripts.split(',').includes('test'),
             'REQUIRE_TYPECHECK=' + scripts.split(',').includes('typecheck'),
             'REQUIRE_LINT=' + scripts.split(',').includes('lint'),
             'PREVIEW_FRAMEWORK=' + framework,
+            'TRIAL_WORKSPACE=' + workspace,
+            'TRIAL_DIRECTORY=' + (workspace || '.'),
           ].join('\n') + '\n');
           NODE
       - name: Install dependencies
@@ -122,13 +152,13 @@ jobs:
           if [ "$PHASE" = upgrade ]; then
             node <<'NODE'
           const fs = require('node:fs');
-          const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const manifestPath = require('node:path').join(process.env.TRIAL_DIRECTORY, 'package.json');
+          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
           const section = Object.hasOwn(manifest.dependencies ?? {}, process.env.PACKAGE) ? 'dependencies' : 'devDependencies';
           manifest[section][process.env.PACKAGE] = process.env.TARGET;
-          fs.writeFileSync('package.json', JSON.stringify(manifest, null, 2) + '\n');
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
           NODE
             npm install --ignore-scripts --no-audit --no-fund
-            node -e 'const v=require("./package-lock.json").packages["node_modules/"+process.env.PACKAGE]?.version; if(v!==process.env.TARGET) throw Error("Dependency resolved to "+v)'
           else
             npm ci --ignore-scripts --no-audit --no-fund
           fi
@@ -142,7 +172,10 @@ jobs:
           const env = process.env;
           const text = fs.readFileSync('package-lock.json', 'utf8');
           if (Buffer.byteLength(text) > 8 * 1024 * 1024) throw new Error('Resolved lockfile exceeds the KAVACH size limit');
-          const version = JSON.parse(text.replace(/^\uFEFF/, '')).packages['node_modules/' + env.PACKAGE]?.version;
+          const packages = JSON.parse(text.replace(/^\uFEFF/, '')).packages;
+          const resolveLocked = require(path.join(env.RUNNER_TEMP, 'kavach-resolve.cjs'));
+          const location = resolveLocked(packages, env.PACKAGE, env.TRIAL_WORKSPACE);
+          const version = packages[location]?.version;
           if (!version || (env.PHASE === 'upgrade' && version !== env.TARGET)) throw new Error('Resolved version does not match the trial');
           const evidence = path.join(env.RUNNER_TEMP, 'kavach-lockfile');
           fs.mkdirSync(evidence, { recursive: true });
@@ -150,6 +183,7 @@ jobs:
           fs.writeFileSync(path.join(evidence, 'evidence.json'), JSON.stringify({
             runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, commit: env.GITHUB_SHA,
             phase: env.PHASE, baselineDigest: env.LOCK_DIGEST, name: env.PACKAGE, version,
+            ...(env.TRIAL_WORKSPACE ? { workspace: env.TRIAL_WORKSPACE, location } : {}),
             digest: createHash('sha256').update(text).digest('hex'),
           }));
           NODE
@@ -161,7 +195,9 @@ jobs:
           if-no-files-found: error
       - name: Build frontend
         working-directory: ${{ inputs.project }}
-        run: npm --ignore-scripts run build
+        run: |
+          cd -- "$TRIAL_DIRECTORY"
+          npm --ignore-scripts run build
       - name: Browser smoke check
         id: browser
         working-directory: ${{ inputs.project }}
@@ -169,9 +205,15 @@ jobs:
         run: |
           google-chrome --version
           npm install --prefix "$RUNNER_TEMP/kavach-browser" --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 playwright@1.65.0
+          project_root="$PWD"
+          cd -- "$TRIAL_DIRECTORY"
+          bin_dir="$PWD"
+          while [ ! -x "$bin_dir/node_modules/.bin/$PREVIEW_FRAMEWORK" ] && [ "$bin_dir" != "$project_root" ]; do
+            bin_dir="$(dirname "$bin_dir")"
+          done
           case "$PREVIEW_FRAMEWORK" in
-            vite) preview_command=(./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort) ;;
-            next) preview_command=(./node_modules/.bin/next start --hostname 127.0.0.1 --port 4173) ;;
+            vite) preview_command=("$bin_dir/node_modules/.bin/vite" preview --host 127.0.0.1 --port 4173 --strictPort) ;;
+            next) preview_command=("$bin_dir/node_modules/.bin/next" start --hostname 127.0.0.1 --port 4173) ;;
             *) echo 'Unknown preview framework' >&2; exit 1 ;;
           esac
           test -x "${preview_command[0]}"
@@ -255,17 +297,23 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' && env.REQUIRE_TEST == 'true' }}
         working-directory: ${{ inputs.project }}
         timeout-minutes: 3
-        run: npm --ignore-scripts run test
+        run: |
+          cd -- "$TRIAL_DIRECTORY"
+          npm --ignore-scripts run test
       - name: Required npm typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' && env.REQUIRE_TYPECHECK == 'true' }}
         working-directory: ${{ inputs.project }}
         timeout-minutes: 3
-        run: npm --ignore-scripts run typecheck
+        run: |
+          cd -- "$TRIAL_DIRECTORY"
+          npm --ignore-scripts run typecheck
       - name: Required npm lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' && env.REQUIRE_LINT == 'true' }}
         working-directory: ${{ inputs.project }}
         timeout-minutes: 3
-        run: npm --ignore-scripts run lint
+        run: |
+          cd -- "$TRIAL_DIRECTORY"
+          npm --ignore-scripts run lint
       - name: Verify installed dependency tree
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: ${{ inputs.project }}

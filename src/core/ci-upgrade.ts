@@ -12,7 +12,9 @@ export function requiredCiChecks(scripts?: string, apiPath?: string) {
 }
 
 export function ciInputs(input: Record<string, unknown>) {
-  const { repo, ref, project, name, to, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected, framework } = input;
+  const { repo, ref, project, name, to, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected, framework, workspace } = input;
+  if (workspace !== undefined && (typeof workspace !== "string" || workspace.length > 200 ||
+    !workspace.split("/").every(part => /^[a-z\d_-][a-z\d_.-]*$/i.test(part) && part.toLowerCase() !== "node_modules"))) return null;
   if (framework !== undefined && framework !== "vite" && framework !== "next") return null;
   const frameworkOption: { framework?: "next" | "vite" } = framework ? { framework } : {};
   if ((scripts !== undefined && (typeof scripts !== "string" || scripts.split(",").some(script => !Object.hasOwn(requiredScriptSteps, script)))) ||
@@ -32,6 +34,7 @@ export function ciInputs(input: Record<string, unknown>) {
     ...(typeof scripts === "string" ? { scripts: [...new Set(scripts.split(","))].sort().join(",") } : {}),
     ...(typeof apiPath === "string" ? { apiPath, apiExpected: typeof apiExpected === "string" ? apiExpected : "" } : {}),
     ...frameworkOption,
+    ...(typeof workspace === "string" ? { workspace } : {}),
   };
 }
 
@@ -43,7 +46,7 @@ export function ciChecks(jobs: { name: string; steps?: { name: string; conclusio
 }
 
 export type CiRun = NonNullable<ReturnType<typeof ciInputs>> & { id: number; findingPath?: string };
-export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected" | "checkTitle" | "scripts" | "apiPath" | "apiExpected" | "framework">;
+export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected" | "checkTitle" | "scripts" | "apiPath" | "apiExpected" | "framework" | "workspace">;
 export type CiRunRecord = CiRun & {
   recordedAt: number;
   previous: (CiRun & { recordedAt: number })[];

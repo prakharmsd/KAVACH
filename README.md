@@ -86,7 +86,7 @@ With Google Chrome installed, run `npm run build` and `npm run test:browser` to 
 
 From a completed upgrade trial, **Download upgrade evidence (JSON)** exports versioned results and the saved diff. Lockfile fingerprints are included when the installed files were verified. Under **What would change this verdict?**, **Find source references for this scan** inspects the matching local project folder and lists static imports that can guide your next check.
 
-Read-only scans also accept legacy npm v1 lockfiles with exact public registry tarballs. npm v2/v3 workspace reports identify packages declared directly by linked workspaces. Upgrade trials still require a supported v2/v3 single-project lockfile. Isolated npm checks can include SQL and GraphQL fixture files, and migration proposals now cover the named import for upgrades from older default-import versions of minimatch to v10.
+Read-only scans also accept legacy npm v1 lockfiles with exact public registry tarballs. npm v2/v3 workspace reports identify packages declared directly by linked workspaces and show whether an installed package belongs to the runtime tree, is development-only, or has optional or mixed scope. These labels describe the installation tree. Check actual runtime usage and deployment separately. Isolated npm checks can include SQL and GraphQL fixture files, and migration proposals cover the named import for upgrades from older default-import versions of minimatch to v10.
 
 ## Offline Go and local upgrade proposals
 
@@ -116,12 +116,14 @@ The dashboard detects `test`, `build`, and `typecheck` scripts in the matching p
 
 Use `--run-project-build` or `--run-project-typecheck` with the project trial CLI to select either check.
 
-Vulnerability scanning works without Docker. Local automated trials use Linux Docker. For single-package Vite and Next.js projects, **Run on GitHub Actions without local Docker** runs the build and browser checks on a hosted runner:
+Vulnerability scanning works without Docker. Local automated trials use Linux Docker. For Vite and Next.js projects, **Run on GitHub Actions without local Docker** runs the build and browser checks on a hosted runner:
 
 1. Copy [kavach-frontend.yml](.github/workflows/kavach-frontend.yml) to `.github/workflows/` on your project's default branch. The ref you choose for the trial must also contain the workflow and the scanned npm lockfile.
 2. Sign in with `gh auth login` on the machine running KAVACH and use an account with Actions write access to the target repository.
 3. Open the saved npm scan, choose the GitHub Actions option, and enter the repository, ref, project path, dependency and target version. Choose **Vite** for its preview server or **Next.js** for `next start` after the production build. Set the page route and a CSS selector that is visible once it loads. To check an interaction, provide a click selector and a selector that should be visible afterward.
 4. Approve the run. KAVACH polls GitHub and shows separate baseline and upgrade build and Chromium smoke results, with a link to the logs.
+
+For an npm workspace trial, scan the monorepo's root `package-lock.json` and set **Project path in repository** to its directory. Enter a declared workspace path relative to that directory and choose a dependency declared by that workspace. The runner installs from the root, updates only the selected workspace's manifest, records the workspace's actual locked version, and runs its checks. Advisory comparisons cover the whole root lockfile, including other workspaces. Local Docker workspace trials remain outside this workflow.
 
 With the updated workflow, **Additional required checks** can require the project's `test`, `typecheck`, or `lint` scripts and a GET against a path on the loopback server. The API assertion requires HTTP 2xx and can match short response text. KAVACH runs the same approved checks before and after, and reports a missing required result as inconclusive. Use an endpoint that works with disposable data and needs no credentials. Workflow logs include the npm dependency-tree check for invalid or missing dependencies, including peers.
 

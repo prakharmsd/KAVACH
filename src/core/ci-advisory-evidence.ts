@@ -71,7 +71,8 @@ export async function checkCiAdvisories(scanId: string, target: string, digest: 
       if (saved?.status === "complete" && saved.runId === run.id && saved.attempt === attempt && saved.commit === commit &&
         saved.hasDiff && await access(diffFile).then(() => true, () => false)) return saved;
     }
-    const binding = { runId: String(run.id), attempt: String(attempt), commit, baselineDigest: digest, name: run.name };
+    const binding = { runId: String(run.id), attempt: String(attempt), commit, baselineDigest: digest, name: run.name,
+      ...(run.workspace ? { workspace: run.workspace } : {}) };
     const locks = await Promise.allSettled([
       installedLockfile(run, { ...binding, phase: "baseline" }),
       installedLockfile(run, { ...binding, phase: "upgrade", version: run.to }),
@@ -88,8 +89,8 @@ export async function checkCiAdvisories(scanId: string, target: string, digest: 
     const newLock: unknown = JSON.parse(afterText);
     const oldPackages = parseNpmLock(oldLock);
     const newPackages = parseNpmLock(newLock);
-    const beforeScope = installedDependencyScope(oldLock, run.name);
-    const afterScope = installedDependencyScope(newLock, run.name);
+    const beforeScope = installedDependencyScope(oldLock, run.name, run.workspace);
+    const afterScope = installedDependencyScope(newLock, run.name, run.workspace);
     const outside = beforeScope && afterScope ? dependencyDiff(
       oldPackages.filter(pkg => !beforeScope.has(pkg.path) && !afterScope.has(pkg.path)),
       newPackages.filter(pkg => !beforeScope.has(pkg.path) && !afterScope.has(pkg.path)),
