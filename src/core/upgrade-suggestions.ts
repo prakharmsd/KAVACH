@@ -1,4 +1,5 @@
 import semver from "semver";
+import { workspaceDependencyLocation } from "./npm-lock.ts";
 import { fixedVersionsFor } from "./report.ts";
 import type { PackageScan } from "./types.ts";
 import type { StoredScanRecord } from "./scan-history.ts";
@@ -11,6 +12,7 @@ export interface FindingGuidance {
   registryParents?: Record<string, string>;
   chains?: DependencyStep[][];
   workspaceDirect?: string[];
+  usage?: "runtime" | "development" | "optional";
 }
 
 export interface ParentTrialQuery { finding?: string | string[]; parent?: string | string[]; target?: string | string[] }
@@ -64,10 +66,10 @@ function resolvedDependency(packages: Record<string, unknown>, from: string, nam
   }
 }
 
-export function installedDependencyScope(lock: unknown, target: string) {
+export function installedDependencyScope(lock: unknown, target: string, workspace?: string) {
   const packages = record(record(lock).packages);
-  const root = `node_modules/${target}`;
-  const visited = new Set(Object.hasOwn(packages, root) ? [root] : []);
+  const root = workspaceDependencyLocation(packages, target, workspace);
+  const visited = new Set(root ? [root] : []);
   const pending = [...visited];
   let edges = 0;
   for (let index = 0; index < pending.length; index++) {
@@ -132,7 +134,7 @@ export function npmFindingGuidance(lock: unknown, findings: PackageScan[]): Reco
     for (const location of locations) {
       for (const name of new Set(names(packages[location], ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]))) {
         if (++workspaceEdges > 100_000) break;
-        const installed = resolvedDependency(packages, location, name);
+        const installed = workspaceDependencyLocation(packages, name, location);
         if (!installed) continue;
         const owners = workspaceOwners.get(installed) ?? new Set<string>();
         owners.add(location);
@@ -167,7 +169,11 @@ export function npmFindingGuidance(lock: unknown, findings: PackageScan[]): Reco
   return Object.fromEntries(findings.map(({ package: pkg }) => {
     const workspaceDirect = [...(workspaceOwners.get(pkg.path) ?? [])].sort().slice(0, 20);
     const ownership = workspaceDirect.length ? { workspaceDirect } : {};
-    if (direct.has(pkg.path)) return [pkg.path, { relationship: "direct", parents: [], ...ownership } satisfies FindingGuidance];
+    const metadata = record(packages[pkg.path]);
+    const version = record(lock).lockfileVersion;
+    const usage: FindingGuidance["usage"] = version !== 2 && version !== 3 ? undefined
+      : metadata.dev === true ? "development" : metadata.optional === true || metadata.devOptional === true ? "optional" : "runtime";
+    if (direct.has(pkg.path)) return [pkg.path, { relationship: "direct", parents: [], ...ownership, ...(usage ? { usage } : {}) } satisfies FindingGuidance];
     const parents = new Map<string, string>();
     const queue = [pkg.path];
     const visited = new Set(queue);
@@ -186,7 +192,7 @@ export function npmFindingGuidance(lock: unknown, findings: PackageScan[]): Reco
       return chain ? [chain] : [];
     });
     const registryParents = Object.fromEntries(ordered.filter(name => publicPins.has(name)).slice(0, 8).map(name => [name, publicPins.get(name)!]));
-    return [pkg.path, { relationship: "transitive", parents: ordered, ...ownership,
+    return [pkg.path, { relationship: "transitive", parents: ordered, ...ownership, ...(usage ? { usage } : {}),
       ...(chains.length ? { chains } : {}),
       ...(Object.keys(registryParents).length ? { registryParents } : {}) } satisfies FindingGuidance];
   }));

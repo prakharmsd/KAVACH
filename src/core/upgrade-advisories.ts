@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { workspaceDependencyLocation } from "./npm-lock.ts";
 import type { AuditReport } from "./types.ts";
 
 interface AdvisoryChange {
@@ -83,6 +84,7 @@ export interface LockfileEvidence {
   baselineDigest: string;
   name: string;
   version?: string;
+  workspace?: string;
 }
 
 export function verifiedLockfile(metadata: Record<string, unknown>, text: string, expected: LockfileEvidence): string {
@@ -99,7 +101,9 @@ export function verifiedLockfile(metadata: Record<string, unknown>, text: string
     if (!matches) throw new Error("The baseline lockfile differs from the original scan.");
   }
   const lock = JSON.parse(text.replace(/^\uFEFF/, "")) as { packages?: Record<string, { version?: string }> };
-  const version = lock.packages?.["node_modules/" + expected.name]?.version;
+  const location = lock.packages && workspaceDependencyLocation(lock.packages, expected.name, expected.workspace);
+  const version = location ? lock.packages?.[location]?.version : undefined;
   if (!version || metadata.version !== version) throw new Error("The lockfile does not contain the reported dependency version.");
+  if (expected.workspace && metadata.location !== location) throw new Error("The evidence points to a different workspace dependency location.");
   return version;
 }

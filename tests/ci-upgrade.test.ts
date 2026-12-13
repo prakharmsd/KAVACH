@@ -4,6 +4,13 @@ import { ciInputs, ciChecks, ciProgress, ciDuration, ciAttemptUrl, githubCliErro
 const request = { repo: "owner/repo", ref: "main", project: "apps/frontend", name: "vite", to: "6.4.4",
   page: "/", ready: "main", click: "button", expected: ".success", approved: true };
 
+it("only accepts project-root-relative npm workspace paths", () => {
+  expect(ciInputs({ ...request, workspace: "packages/frontend" })?.workspace).toBe("packages/frontend");
+  for (const workspace of ["../frontend", "/frontend", "packages/node_modules/demo", "packages\\frontend", "."]) {
+    expect(ciInputs({ ...request, workspace })).toBeNull();
+  }
+});
+
 it("makes the Next.js preset explicit while accepting old Vite requests", () => {
   expect(ciInputs(request)?.framework).toBeUndefined();
   expect(ciInputs({ ...request, framework: "next" })?.framework).toBe("next");

@@ -150,6 +150,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
       const apiPath = String(fields.get("apiPath") ?? "").trim() || undefined;
       const apiExpected = String(fields.get("apiExpected") ?? "") || undefined;
       const next = await ciRequest<CiRunRecord>({ ...Object.fromEntries(fields), scripts, apiPath, apiExpected,
+        workspace: String(fields.get("workspace") ?? "").trim() || undefined,
         findingPath: parentSelection?.findingPath, action: "ci-start", scanId, approved: fields.has("approved") });
       setStatus(undefined);
       setPollError("");
@@ -223,7 +224,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
     } finally { setSourceBusy(false); }
   }
   const exportable = current === "docker" ? dockerExport : run && verdict && status?.status === "completed" ? {
-    project: run.repo + " · " + run.project, dependency: run.name, from: comparison?.from,
+    project: run.repo + " · " + run.project + (run.workspace ? " · " + run.workspace : ""), dependency: run.name, from: comparison?.from,
     to: comparison?.to ?? run.to,
     targetVerified: comparison?.to === run.to,
     verdict, commit: status.commit, attempt: status.runAttempt, runUrl, duration,
@@ -362,6 +363,10 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
           <option value="vite">Vite</option><option value="next">Next.js</option>
         </select></label>
         <label className="project-name-field trial-folder">Project path in repository<input name="project" required defaultValue={defaults?.project ?? "."} /><small>Use a dot for the repository root or a path such as platform/frontend.</small></label>
+        <label className="project-name-field trial-folder">npm workspace path (optional)
+          <input name="workspace" maxLength={200} defaultValue={defaults?.workspace} placeholder="packages/web" onChange={() => setApproved(false)} />
+          <small>For a workspace, use the folder containing the shared package-lock.json as the project path. Enter the workspace path relative to that folder.</small>
+        </label>
         <label className="project-name-field">Direct npm dependency<input name="name" required defaultValue={parentSelection?.name ?? saved?.name ?? suggestion?.name} /></label>
         <label className="project-name-field">Target version<input name="to" required defaultValue={parentSelection?.to ?? saved?.to ?? suggestion?.to} /></label>
         {targetedCheck && <label className="project-name-field trial-folder">Check name<input ref={checkTitleInput} name="checkTitle" required maxLength={80}

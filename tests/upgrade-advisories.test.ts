@@ -40,3 +40,17 @@ it("requires evidence to match the run, the exact lockfile digest and the resolv
   expect(() => verifiedLockfile(metadata, lock + " ", expected)).toThrow(/fingerprint/i);
   expect(() => verifiedLockfile(metadata, lock, { ...expected, version:"6.4.5" })).toThrow(/match/i);
 });
+
+it("binds workspace evidence to the closest installed version rather than the root version", () => {
+  const workspace = "packages/web";
+  const location = `${workspace}/node_modules/vite`;
+  const lock = JSON.stringify({ lockfileVersion: 3, packages: {
+    "node_modules/vite": { version: "5.4.21" },
+    [location]: { version: "6.4.4" },
+  } });
+  const expected = { runId: "123", attempt: "1", commit: "a".repeat(40), phase: "upgrade" as const,
+    baselineDigest: "b".repeat(64), name: "vite", version: "6.4.4", workspace };
+  const metadata = { ...expected, location, digest: createHash("sha256").update(lock).digest("hex") };
+  expect(verifiedLockfile(metadata, lock, expected)).toBe("6.4.4");
+  expect(() => verifiedLockfile({ ...metadata, location: "node_modules/vite" }, lock, expected)).toThrow(/workspace dependency location/);
+});

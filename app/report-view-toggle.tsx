@@ -8,6 +8,8 @@ import { npmFixCandidates } from "@/core/upgrade-suggestions";
 import { downloadMarkdown } from "./download-markdown";
 import { ParentUpgradeCandidates } from "./parent-upgrade-candidates";
 
+const usageLabels = { runtime: "Runtime tree", development: "Development only", optional: "Optional or mixed" } as const;
+
 function severity(vulnerability: OsvVulnerability): string {
   return vulnerability.database_specific?.severity ?? vulnerability.severity?.[0]?.score ?? "Severity not provided";
 }
@@ -56,6 +58,7 @@ export function ReportViewToggle({ report, direct, scanId }: { report: AuditRepo
             const candidates = link?.relationship === "direct" ? npmFixCandidates(item) : [];
             const registryParents = Object.keys(link?.registryParents ?? {});
             return <section className="detailed-package" key={item.package.path}><h4>{item.package.name} <code>{item.package.version}</code></h4><p className="detailed-path">Lockfile location: <code>{item.package.path}</code>{link && ` · ${link.relationship === "direct" ? "Direct dependency" : link.workspaceDirect?.length ? "Direct workspace dependency" : "Transitive dependency"}`}</p>
+            {link?.usage && <p>npm lockfile scope · <strong>{usageLabels[link.usage]}</strong>. Check build and deployment usage separately.</p>}
             {link?.workspaceDirect?.length ? <p>Declared directly by workspace {link.workspaceDirect.map(owner => <code key={owner}>{owner} </code>)}</p> : null}
             {link?.chains?.length ? <div className="dependency-chains"><h5>Dependency chains to this installed version</h5>
               <ul>{link.chains.map((chain, index) => <li key={index}>Project
@@ -87,7 +90,7 @@ export function ReportViewToggle({ report, direct, scanId }: { report: AuditRepo
       <p>These exact versions matched published security advisories. Review the fix suggestion and update safely.</p>
       {report.findings.map((item) => {
         const link = relationship(report, item, direct);
-        return <div className="simple-finding" key={item.package.path}><strong>{item.package.name}</strong><span>Installed version: {item.package.version}{link && ` · ${link.relationship === "direct" ? "Direct" : "Transitive"}`}</span>
+        return <div className="simple-finding" key={item.package.path}><strong>{item.package.name}</strong><span>Installed version: {item.package.version}{link && ` · ${link.relationship === "direct" ? "Direct" : link.workspaceDirect?.length ? "Direct workspace dependency" : "Transitive"}`}{link?.usage && ` · ${usageLabels[link.usage]}`}</span>
           {link?.relationship === "transitive" && <p>{transitiveAction(item, link.parents)}</p>}
           <ul>{item.vulnerabilities.map((v) => { const ecosystem = item.package.ecosystem ?? report.ecosystem ?? "npm"; const fixed = fixedVersionsFor(v, item.package.name, item.package.version, ecosystem); return <li key={v.id}>{v.summary ?? v.id}{fixed.length > 0 ? ` · Advisory fix: ${fixed.join(", ")}` : " · No fix version recorded"}</li>; })}</ul></div>;
       })}

@@ -90,7 +90,8 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **Export portable verification evidence.** Versioned upgrade JSON includes check settings and results, advisory changes, commit and lockfile digests when verified, and the saved diff. It omits dashboard-local paths and URLs.
 - [x] **Expand read-only npm coverage.** Scan public registry npm v1 lockfiles and show direct workspace ownership for v2/v3 findings. Trials still require v2/v3 evidence and workspace trials remain future work.
 - [x] **Expand targeted migrations and project fixtures.** Propose the minimatch v10 named import for the supported older versions and copy bounded SQL and GraphQL fixtures into offline Docker checks.
-- [ ] Deepen npm workspace trial support and runtime versus development dependency impact.
+- [x] Add hosted npm workspace trials and runtime versus development dependency labels. Trials bind the selected workspace and its resolved package location to the verified root lockfiles. Findings use npm lockfile scope labels to distinguish runtime, development-only, and optional or mixed entries.
+- [ ] Verify that workspace upgrade flow on a live hosted target. Local Docker workspace trials and deployed runtime reachability remain follow-up work.
 - [x] **Move the historical compatibility estimate into Advanced.** Put the estimate and its sample-size explanation in a collapsed disclosure on saved Docker and CLI trial views.
 - [x] Add a Next.js hosted trial preset for single-package npm projects. It builds the project and starts the production server on loopback for the same browser and optional API checks used for Vite.
 - [ ] Verify the Next.js preset in a hosted BlogHub trial with disposable data.

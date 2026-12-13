@@ -24,6 +24,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function workspaceDependencyLocation(packages: Record<string, unknown>, name: string, workspace = "") {
+  const segments = workspace.split("/").filter(Boolean);
+  while (true) {
+    const location = [...segments, "node_modules", name].join("/");
+    if (Object.hasOwn(packages, location)) return location;
+    if (!segments.length) return undefined;
+    segments.pop();
+  }
+}
+
 function nameFromNodeModulesPath(packagePath: string): string | undefined {
   const parts = packagePath.split("/");
   const marker = parts.lastIndexOf("node_modules");
