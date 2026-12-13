@@ -72,7 +72,7 @@ export function ciCandidate(run: CiRun & { recordedAt: number }, status: CiStatu
     recordedAt: Number.isFinite(time) ? time : run.recordedAt, source: "GitHub Actions",
     context: `${run.repo} · ${run.project} · ${commitLabel} · attempt ${status.runAttempt}`,
     contextKey: status.commit && JSON.stringify(["ci", run.repo, run.project, status.commit, run.page, run.ready, run.click, run.expected,
-      run.scripts, run.apiPath, run.apiExpected, run.findingPath]),
+      run.scripts, run.apiPath, run.apiExpected, run.findingPath, run.framework ?? "vite"]),
     transitiveFixVerified: advisory?.transitiveFinding?.status === "cleared",
     verdict: verdict.tone === "ready" && run.findingPath && advisory?.transitiveFinding?.status !== "cleared"
       ? { ...verdict, tone: "inconclusive", title: "Inconclusive", reason: "Clearance of the selected transitive finding is unverified or the finding remains." }

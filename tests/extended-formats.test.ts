@@ -2,6 +2,19 @@ import { it, expect } from "vitest";
 import { parseNuget } from "../src/core/nuget-lock";
 import { migrateLodash } from "../src/core/lodash-migration";
 import { parseGemfileLock } from "../src/core/gemfile-lock";
+import { parseDenoLock } from "../src/core/deno-lock";
+
+it("extracts resolved public npm coordinates from Deno v4 and v5, including peer contexts", () => {
+  for (const version of ["4", "5"]) {
+    const lock = { version, npm: { "react-dom@18.3.1_react@18.3.1": {}, "@scope/tool@1.2.3": {} } };
+    expect(parseDenoLock(JSON.stringify(lock), 2)).toMatchObject({
+      unsupportedSources: false, packages: [{ name: "react-dom", version: "18.3.1" }, { name: "@scope/tool", version: "1.2.3" }],
+    });
+    expect(parseDenoLock(JSON.stringify({ ...lock, jsr: { "@std/assert@1.0.0": {} } }), 2).unsupportedSources).toBe(true);
+    expect(() => parseDenoLock(JSON.stringify(lock), 1)).toThrow(/package limit/);
+  }
+  expect(() => parseDenoLock('{"version":"5","npm":{"tool@latest":{}}}', 2)).toThrow(/exact npm version/);
+});
 it("deduplicates exact NuGet dependencies across frameworks", () => {
   const framework = { "Example.Lib": { type: "Direct", resolved: "1.2.3" } };
   expect(parseNuget(JSON.stringify({version:1, dependencies:{net8:framework,net9:framework}}), 2)).toEqual([

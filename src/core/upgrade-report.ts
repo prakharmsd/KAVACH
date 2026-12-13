@@ -21,7 +21,7 @@ export interface UpgradeReport {
   dependencyDiff?: string;
   diffNote?: string;
   lockfiles?: { before: string; after: string };
-  checkConfiguration?: { page?: string; ready?: string; click?: string; expected?: string; scripts?: string; apiPath?: string; apiExpected?: string };
+  checkConfiguration?: { framework?: "vite" | "next"; page?: string; ready?: string; click?: string; expected?: string; scripts?: string; apiPath?: string; apiExpected?: string };
 }
 
 export function formatUpgradeEvidence(report: UpgradeReport): string {

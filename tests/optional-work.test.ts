@@ -48,6 +48,7 @@ it("proposes a mkdirp 1 → 3 runtime import migration while preserving the loca
 
 it("limits the rimraf named-import migration to a version pair with the promise-based API", () => {
   expect(namedMigrationExport("rimraf", 4, 5)).toBe("rimraf");
+  expect(namedMigrationExport("rimraf", 4, 6)).toBe("rimraf");
   expect(namedMigrationExport("rimraf", 3, 5)).toBeUndefined();
   expect(migrateDefaultImport("import remove from 'rimraf';", "rimraf", "rimraf")).toBe("import { rimraf as remove } from 'rimraf';");
 });

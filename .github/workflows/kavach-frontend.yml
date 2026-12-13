@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       project:
-        description: Repository-relative Vite project directory
+        description: Repository-relative npm project directory
         required: true
         default: .
       name:
@@ -29,7 +29,7 @@ on:
         description: Optional CSS selector to find after clicking
         default: ""
       required_checks:
-        description: Optional JSON configuration for required npm scripts and a local API check
+        description: Optional JSON configuration for framework, npm scripts and a local API check
         default: "{}"
 
 permissions:
@@ -57,6 +57,7 @@ jobs:
       SMOKE_EXPECTED: ${{ inputs.expected }}
       REQUIRED_CHECKS: ${{ inputs.required_checks }}
       CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -100,7 +101,8 @@ jobs:
           }
           if (!/^\/(?!\/)[^\\\u0000-\u001f]*$/.test(SMOKE_PAGE) || !SMOKE_READY.trim() ||
             Boolean(SMOKE_CLICK.trim()) !== Boolean(SMOKE_EXPECTED.trim())) throw new Error('Invalid smoke check configuration');
-          const { scripts = '', apiPath = '', apiExpected = '' } = JSON.parse(process.env.REQUIRED_CHECKS);
+          const { scripts = '', apiPath = '', apiExpected = '', framework = 'vite' } = JSON.parse(process.env.REQUIRED_CHECKS);
+          if (!['vite', 'next'].includes(framework)) throw new Error('Choose the Vite or Next.js framework preset');
           if (typeof scripts !== 'string' || (scripts && !scripts.split(',').every(name => ['test', 'typecheck', 'lint'].includes(name))) ||
             typeof apiPath !== 'string' || (apiPath && (apiPath.length > 200 || !/^\/(?!\/)[^\\\s#]*$/.test(apiPath))) ||
             typeof apiExpected !== 'string' || apiExpected.length > 160 || (apiExpected && !apiPath)) {
@@ -110,6 +112,7 @@ jobs:
             'REQUIRE_TEST=' + scripts.split(',').includes('test'),
             'REQUIRE_TYPECHECK=' + scripts.split(',').includes('typecheck'),
             'REQUIRE_LINT=' + scripts.split(',').includes('lint'),
+            'PREVIEW_FRAMEWORK=' + framework,
           ].join('\n') + '\n');
           NODE
       - name: Install dependencies
@@ -166,8 +169,13 @@ jobs:
         run: |
           google-chrome --version
           npm install --prefix "$RUNNER_TEMP/kavach-browser" --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 playwright@1.65.0
-          test -x ./node_modules/.bin/vite
-          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          case "$PREVIEW_FRAMEWORK" in
+            vite) preview_command=(./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort) ;;
+            next) preview_command=(./node_modules/.bin/next start --hostname 127.0.0.1 --port 4173) ;;
+            *) echo 'Unknown preview framework' >&2; exit 1 ;;
+          esac
+          test -x "${preview_command[0]}"
+          "${preview_command[@]}" &
           preview=$!
           trap 'kill "$preview" 2>/dev/null || true' EXIT
           node <<'NODE'

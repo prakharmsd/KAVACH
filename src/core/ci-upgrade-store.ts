@@ -45,8 +45,8 @@ export async function loadCiProjectSettings(digest: string, excluding: string): 
   }));
   const latest = records.filter(record => record !== null).sort((left, right) => right.recordedAt - left.recordedAt)[0];
   if (!latest) return null;
-  const { repo, ref, project, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected } = latest;
-  return { repo, ref, project, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected };
+  const { repo, ref, project, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected, framework } = latest;
+  return { repo, ref, project, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected, framework };
 }
 
 export async function dispatchCiRun(scanId: string, digest: string, input: Omit<CiRun, "id">): Promise<CiRunRecord> {
@@ -55,9 +55,9 @@ export async function dispatchCiRun(scanId: string, digest: string, input: Omit<
   const target = recordPath(scanId);
   const temporary = target + "." + randomUUID();
   try {
-    const { repo, ref, project, name, to, page, ready, click, expected, scripts, apiPath, apiExpected } = input;
+    const { repo, ref, project, name, to, page, ready, click, expected, scripts, apiPath, apiExpected, framework } = input;
     const fields = { project, name, to, page, ready, click, expected,
-      ...(scripts || apiPath ? { required_checks: JSON.stringify({ scripts, apiPath, apiExpected }) } : {}) };
+      ...(scripts || apiPath || framework === "next" ? { required_checks: JSON.stringify({ scripts, apiPath, apiExpected, framework }) } : {}) };
     const response = await gh<{ workflow_run_id: number }>(`repos/${repo}/actions/workflows/kavach-frontend.yml/dispatches`, [
       "--method", "POST", "-f", `ref=${ref}`, "-F", "return_run_details=true",
       ...Object.entries({ ...fields, digest }).flatMap(([key, value]) => ["-f", `inputs[${key}]=${value}`]),
