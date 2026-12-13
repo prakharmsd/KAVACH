@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareUpgradeAdvisories, verifiedLockfile } from "../src/core/upgrade-advisories";
+import { compareUpgradeAdvisories, transitiveAdvisoryResult, verifiedLockfile } from "../src/core/upgrade-advisories";
 import type { AuditReport } from "../src/core/types";
 import { createHash } from "node:crypto";
 
@@ -19,6 +19,15 @@ it("does not infer cleared findings from incomplete scans or different advisory 
   const upgraded = audit("6.4.4", []);
   expect(compareUpgradeAdvisories(baseline, { ...upgraded, status:"incomplete" })).toMatchObject({status:"incomplete"});
   expect(compareUpgradeAdvisories(baseline, { ...upgraded, dataSource:"npm Registry" })).toMatchObject({status:"incomplete"});
+});
+
+it("requires the selected advisory to be gone at every install location", () => {
+  const before = audit("5.4.21", ["selected"]);
+  const shifted = audit("5.4.21", ["selected"]);
+  shifted.findings[0].package.path = "node_modules/parent/node_modules/vite";
+  expect(transitiveAdvisoryResult(before, "node_modules/vite", compareUpgradeAdvisories(before, shifted)).status).toBe("remaining");
+  expect(transitiveAdvisoryResult(before, "node_modules/vite", compareUpgradeAdvisories(before, audit("6.4.4", []))).status).toBe("cleared");
+  expect(transitiveAdvisoryResult(before, "node_modules/vite", { status: "incomplete", reason: "Offline" }).status).toBe("unverified");
 });
 
 it("requires evidence to match the run, the exact lockfile digest and the resolved package version", () => {

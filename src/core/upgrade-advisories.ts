@@ -66,6 +66,15 @@ export function compareUpgradeAdvisories(before: AuditReport, after: AuditReport
   return comparison;
 }
 
+export function transitiveAdvisoryResult(before: AuditReport, findingPath: string, comparison: AdvisoryComparison) {
+  const finding = before.findings.find(item => item.package.path === findingPath);
+  const packageName = finding?.package.name ?? findingPath;
+  const advisoryIds = [...new Set(finding?.vulnerabilities.map(item => item.id))];
+  const status = comparison.status !== "complete" || !advisoryIds.length ? "unverified" :
+    advisoryIds.every(id => comparison.cleared.some(item => item.name === packageName && item.id === id)) ? "cleared" : "remaining";
+  return { packageName, advisoryIds, status } as const;
+}
+
 export interface LockfileEvidence {
   runId: string;
   attempt: string;

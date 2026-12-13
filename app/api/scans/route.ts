@@ -87,8 +87,9 @@ export async function POST(request: Request): Promise<Response> {
     const report = fileName === "go.sum" && request.headers.get("x-go-offline") === "true"
       ? await offlineGo(lockText, targetName)
       : await scanDependencyFileText(fileName, lockText, targetName);
-    const digest = fileName === "package-lock.json" ? createHash("sha256").update(lockText).digest("hex") : undefined;
-    const root = digest ? JSON.parse(lockText)?.packages?.[""] : undefined;
+    const lock = fileName === "package-lock.json" ? JSON.parse(lockText) : undefined;
+    const digest = lock && [2, 3].includes(lock.lockfileVersion) ? createHash("sha256").update(lockText).digest("hex") : undefined;
+    const root = digest ? lock.packages?.[""] : undefined;
     const direct = root ? [...new Set([...Object.keys(root.dependencies ?? {}), ...Object.keys(root.devDependencies ?? {})])] : undefined;
     const record = await saveScanRecord(report, fileName, undefined, digest, direct);
     return Response.json(record, { status: 201 });

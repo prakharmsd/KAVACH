@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseNpmLock } from "../src/core/npm-lock";
+import { parseLegacyNpmLock, parseNpmLock } from "../src/core/npm-lock";
 
 describe("parseNpmLock", () => {
   it("reads v3 lockfiles and resolves scoped names from package paths", () => {
@@ -43,4 +43,13 @@ describe("parseNpmLock", () => {
       /packages object/,
     );
   });
+});
+
+it("scans exact public-registry v1 entries without treating them as trial lockfiles", () => {
+  const entry = (name: string) => ({ version: "1.0.0", resolved: `https://registry.npmjs.org/${name}/-/${name}-1.0.0.tgz` });
+  const lock = { lockfileVersion: 1, dependencies: { parent: { ...entry("parent"), dependencies: { child: entry("child") } } } };
+  expect(parseLegacyNpmLock(lock, 5).map(pkg => pkg.path)).toEqual(["node_modules/parent", "node_modules/parent/node_modules/child"]);
+  expect(() => parseLegacyNpmLock(lock, 1)).toThrow(/package limit/);
+  expect(() => parseLegacyNpmLock({ ...lock, dependencies: { parent: { ...entry("parent"), resolved: "file:../parent" } } }, 5)).toThrow(/public registry/);
+  expect(() => parseNpmLock(lock)).toThrow(/lockfileVersion 2 or 3/);
 });

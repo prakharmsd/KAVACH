@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { ciVerdict, dockerVerdict, preferredTrial } from "../src/core/upgrade-verdict";
 import type { CiStatus } from "../src/core/ci-upgrade";
+import { requiredCiChecks } from "../src/core/ci-upgrade";
 
 const checks = ["Verify scanned lockfile", "Install dependencies", "Build frontend", "Browser smoke check"];
 const successful: CiStatus = {
@@ -17,6 +18,16 @@ it("requires complete, passing CI evidence for a ready verdict", () => {
   expect(ciVerdict(successful, "/").title).toBe("Ready for review");
   expect(ciVerdict({ ...successful, checks: [] }, "/").title).toBe("Inconclusive");
   expect(ciVerdict({ ...successful, status: "in_progress" }, "/").title).toBe("Checks in progress");
+});
+
+it("blocks a verdict when a selected check is missing and identifies an API regression", () => {
+  const required = requiredCiChecks("test", "/api/health");
+  expect(ciVerdict(successful, "/", false, false, undefined, required).title).toBe("Inconclusive");
+  const results = ["baseline", "upgrade"].flatMap(phase => required.map(check => ({
+    phase, check, result: phase === "upgrade" && check === "Required API check" ? "failure" : "success",
+  })));
+  expect(ciVerdict({ ...successful, conclusion: "failure", checks: [...successful.checks, ...results] },
+    "/", false, false, undefined, required).firstFailure).toEqual({ category: "Post-upgrade regression", step: "Required API check" });
 });
 
 it("distinguishes a build regression from baseline, setup, and ambiguous browser failures", () => {

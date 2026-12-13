@@ -1,13 +1,16 @@
 import type { AdvisoryComparison } from "@/core/upgrade-advisories";
+import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
 import { advisoryVerdict, type CheckPair } from "@/core/unified-verdict";
 
-export function UnifiedUpgradeEvidence({ requested, installed, comparison, advisoryNote, checks, retry }: {
+export function UnifiedUpgradeEvidence({ requested, installed, comparison, advisoryNote, checks, retry, outsideDependencyScope, transitiveFinding }: {
   requested: string;
   installed?: string;
   comparison?: AdvisoryComparison;
   advisoryNote?: string;
   checks: readonly CheckPair[];
   retry?: () => void;
+  outsideDependencyScope?: CiAdvisoryEvidence["outsideDependencyScope"];
+  transitiveFinding?: CiAdvisoryEvidence["transitiveFinding"];
 }) {
   return <div className="unified-evidence">
     <section aria-label="Advisory fix">
@@ -23,6 +26,13 @@ export function UnifiedUpgradeEvidence({ requested, installed, comparison, advis
             </li>)}</ul>
           </details> : <p key={label}>{label} (0)</p>)}
       </> : <p>{advisoryNote}</p>}
+      {transitiveFinding && <p>Selected transitive finding · <strong>{transitiveFinding.status}</strong> · {transitiveFinding.packageName}
+        {transitiveFinding.advisoryIds.length > 0 && ` · ${transitiveFinding.advisoryIds.join(", ")}`}</p>}
+      {outsideDependencyScope && (outsideDependencyScope.count ? <details>
+        <summary>{outsideDependencyScope.count} lockfile changes outside the upgraded dependency tree</summary>
+        <p>Review these resolved package changes in the dependency diff.</p>
+        <ul>{outsideDependencyScope.examples.map(line => <li key={line}><code>{line}</code></li>)}</ul>
+      </details> : <p>No resolved package changes outside the upgraded dependency tree.</p>)}
       {retry && <button type="button" className="secondary-button" onClick={retry}>Recheck advisories</button>}
     </section>
     <section aria-label="Project checks">

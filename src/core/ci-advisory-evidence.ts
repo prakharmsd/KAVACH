@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { access, mkdtemp, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,9 +8,10 @@ import type { CiRun } from "./ci-upgrade.ts";
 import { readCiStatus } from "./ci-upgrade-store.ts";
 import { readProjectFile } from "./project-check.ts";
 import { MAX_LOCKFILE_BYTES, scanNpmLockText } from "./upload-scan.ts";
-import { compareUpgradeAdvisories, verifiedLockfile, type AdvisoryComparison, type LockfileEvidence } from "./upgrade-advisories.ts";
+import { compareUpgradeAdvisories, transitiveAdvisoryResult, verifiedLockfile, type AdvisoryComparison, type LockfileEvidence } from "./upgrade-advisories.ts";
 import { dependencyDiff } from "./dependency-diff.ts";
 import { parseNpmLock } from "./npm-lock.ts";
+import { installedDependencyScope } from "./upgrade-suggestions.ts";
 
 const exec = promisify(execFile);
 const checking = new Map<string, Promise<CiAdvisoryEvidence>>();
@@ -22,6 +23,9 @@ export type CiAdvisoryEvidence = AdvisoryComparison & {
   from?: string;
   to?: string;
   hasDiff?: boolean;
+  lockfiles?: { before: string; after: string };
+  outsideDependencyScope?: { count: number; examples: string[] };
+  transitiveFinding?: ReturnType<typeof transitiveAdvisoryResult>;
 };
 
 export function ciDiffFile(scanId: string, runId: number, attempt: number) {
@@ -79,12 +83,27 @@ export async function checkCiAdvisories(scanId: string, target: string, digest: 
     const afterText = after.value.text.replace(/^\uFEFF/, "");
     const baseline = await scanNpmLockText(beforeText, target);
     const upgraded = await scanNpmLockText(afterText, target);
-    const evidence = { ...compareUpgradeAdvisories(baseline, upgraded), runId: run.id, attempt, commit,
-      from: before.value.version, to: after.value.version, hasDiff: true };
+    const comparison = compareUpgradeAdvisories(baseline, upgraded);
+    const oldLock: unknown = JSON.parse(beforeText);
+    const newLock: unknown = JSON.parse(afterText);
+    const oldPackages = parseNpmLock(oldLock);
+    const newPackages = parseNpmLock(newLock);
+    const beforeScope = installedDependencyScope(oldLock, run.name);
+    const afterScope = installedDependencyScope(newLock, run.name);
+    const outside = beforeScope && afterScope ? dependencyDiff(
+      oldPackages.filter(pkg => !beforeScope.has(pkg.path) && !afterScope.has(pkg.path)),
+      newPackages.filter(pkg => !beforeScope.has(pkg.path) && !afterScope.has(pkg.path)),
+    ).split("\n").filter(line => /^[+~-] /.test(line)) : undefined;
+    const evidence: CiAdvisoryEvidence = { ...comparison, runId: run.id, attempt, commit,
+      from: before.value.version, to: after.value.version, hasDiff: true,
+      lockfiles: { before: createHash("sha256").update(before.value.text).digest("hex"),
+        after: createHash("sha256").update(after.value.text).digest("hex") },
+      outsideDependencyScope: outside && { count: outside.length, examples: outside.slice(0, 20) },
+      transitiveFinding: run.findingPath ? transitiveAdvisoryResult(baseline, run.findingPath, comparison) : undefined };
     const temporary = file + "." + randomUUID();
     const temporaryDiff = diffFile + "." + randomUUID();
     try {
-      await writeFile(temporaryDiff, dependencyDiff(parseNpmLock(JSON.parse(beforeText)), parseNpmLock(JSON.parse(afterText))), { flag: "wx" });
+      await writeFile(temporaryDiff, dependencyDiff(oldPackages, newPackages), { flag: "wx" });
       await writeFile(temporary, JSON.stringify(evidence), { flag: "wx" });
       await rename(temporaryDiff, diffFile);
       await rename(temporary, file);

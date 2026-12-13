@@ -4,17 +4,32 @@ import { useEffect, useRef, useState } from "react";
 
 export function MakerProfile() {
   const profileRef = useRef<HTMLDivElement>(null);
+  const touchPress = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [isIgniting, setIsIgniting] = useState(false);
+
+  useEffect(() => {
+    if (!isIgniting) return;
+    const timer = window.setTimeout(() => {
+      setIsIgniting(false);
+      setIsOpen(true);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [isIgniting]);
 
   useEffect(() => {
     function closeOnOutside(event: PointerEvent) {
       if (profileRef.current && !profileRef.current.contains(event.target as Node)) {
         setIsOpen(false);
+        setIsIgniting(false);
       }
     }
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsOpen(false);
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        setIsIgniting(false);
+      }
     }
 
     document.addEventListener("pointerdown", closeOnOutside);
@@ -26,7 +41,7 @@ export function MakerProfile() {
   }, []);
 
   return (
-    <div className="maker-profile" ref={profileRef}>
+    <div className="maker-profile" ref={profileRef} data-igniting={isIgniting || undefined}>
       <input
         className="maker-toggle"
         id="maker-profile-toggle"
@@ -37,7 +52,18 @@ export function MakerProfile() {
         aria-label="Show Prakhar's profile links"
         aria-controls="maker-profile-preview"
       />
-      <label className="maker-credit" htmlFor="maker-profile-toggle">
+      <label className="maker-credit" htmlFor="maker-profile-toggle"
+        onPointerDown={event => { touchPress.current = event.pointerType === "touch"; }}
+        onPointerCancel={() => { touchPress.current = false; }}
+        onClick={event => {
+          const pointerType = "pointerType" in event.nativeEvent ? event.nativeEvent.pointerType : undefined;
+          const touch = touchPress.current || pointerType === "touch" ||
+            (!pointerType && event.detail > 0 && window.matchMedia("(any-pointer: coarse)").matches);
+          touchPress.current = false;
+          if (!touch || isOpen || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          event.preventDefault();
+          setIsIgniting(value => !value);
+        }}>
         <span className="maker-spark" aria-hidden="true">✳</span>
         <span>Made by <strong>prakharmsd</strong></span>
         <span className="maker-arrow" aria-hidden="true">↗</span>

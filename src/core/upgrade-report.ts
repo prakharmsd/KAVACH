@@ -20,6 +20,13 @@ export interface UpgradeReport {
   diffUrl?: string;
   dependencyDiff?: string;
   diffNote?: string;
+  lockfiles?: { before: string; after: string };
+  checkConfiguration?: { page?: string; ready?: string; click?: string; expected?: string; scripts?: string; apiPath?: string; apiExpected?: string };
+}
+
+export function formatUpgradeEvidence(report: UpgradeReport): string {
+  const { localEvidence: _localEvidence, localDiff: _localDiff, diffUrl: _diffUrl, ...portable } = report;
+  return JSON.stringify({ schemaVersion: 1, kind: "kavach-upgrade-evidence", report: portable }, null, 2) + "\n";
 }
 
 function safeDiffUrl(value: string | undefined) {

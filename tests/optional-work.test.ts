@@ -1,6 +1,9 @@
 import { it, expect, vi } from "vitest";
 import { migrateDefaultImport, namedMigrationExport } from "../src/core/default-import-migration";
-import { testPhase } from "../src/core/container-tests";
+import { collectTestFiles, testPhase } from "../src/core/container-tests";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { publishReviewed } from "../src/core/draft-publication";
 import { availableProjectChecks } from "../src/core/project-check";
 import { dockerVerdict } from "../src/core/upgrade-verdict";
@@ -8,6 +11,20 @@ import { proposalActionArgs, type ProposalPullRequest } from "../src/core/propos
 it("rewrites only the matching runtime default import", () => {
   expect(migrateDefaultImport("import match from 'minimatch';", "minimatch", "minimatch")).toBe("import { minimatch as match } from 'minimatch';");
   expect(migrateDefaultImport("import type Cache from 'lru-cache';", "lru-cache", "LRUCache")).toContain("import type Cache");
+});
+
+it("proposes the minimatch v10 named import and packs offline API integration fixtures", async () => {
+  expect(namedMigrationExport("minimatch", 5, 10)).toBe("minimatch");
+  const folder = await mkdtemp(path.join(tmpdir(), "kavach-integration-fixture-"));
+  try {
+    await writeFile(path.join(folder, "seed.sql"), "SELECT 1");
+    await writeFile(path.join(folder, "query.graphql"), "query { status }");
+    await writeFile(path.join(folder, ".env"), "IGNORED=1");
+    expect(await collectTestFiles(folder)).toEqual({
+      "seed.sql": { base64: Buffer.from("SELECT 1").toString("base64") },
+      "query.graphql": { base64: Buffer.from("query { status }").toString("base64") },
+    });
+  } finally { await rm(folder, { recursive: true, force: true }); }
 });
 
 it("binds auto-merge and draft rollback to the reviewed KAVACH pull request commits", () => {

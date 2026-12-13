@@ -12,6 +12,14 @@ it("allows only repository-relative projects and loopback-relative smoke pages",
   expect(ciInputs({ ...request, approved: false })).toBeNull();
 });
 
+it("validates opt-in script names and a local API assertion", () => {
+  expect(ciInputs({ ...request, scripts: "typecheck,test,test", apiPath: "/api/health", apiExpected: "healthy" }))
+    .toMatchObject({ scripts: "test,typecheck", apiPath: "/api/health", apiExpected: "healthy" });
+  expect(ciInputs({ ...request, scripts: "test,custom" })).toBeNull();
+  expect(ciInputs({ ...request, apiPath: "//external.test/api" })).toBeNull();
+  expect(ciInputs({ ...request, apiExpected: "healthy" })).toBeNull();
+});
+
 it("links an attempt to its own logs and rejects an invalid reference", () => {
   expect(ciAttemptUrl("owner/repo", 123, 2)).toBe("https://github.com/owner/repo/actions/runs/123/attempts/2");
   expect(ciAttemptUrl("../repo", 123, 2)).toBeUndefined();

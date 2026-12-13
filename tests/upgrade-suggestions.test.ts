@@ -1,5 +1,30 @@
 import { expect, it } from "vitest";
-import { npmFindingGuidance, npmParentCandidates, parentTrialChoice, upgradeSuggestions } from "../src/core/upgrade-suggestions";
+import { installedDependencyScope, npmFindingGuidance, npmParentCandidates, parentTrialChoice, upgradeSuggestions } from "../src/core/upgrade-suggestions";
+
+it("identifies a hoisted workspace dependency without making it eligible for a root trial", () => {
+  const lock = { packages: {
+    "": { workspaces: ["packages/*"] },
+    "packages/client": { dependencies: { vulnerable: "1.0.0" } },
+    "node_modules/client": { link: true, resolved: "packages/client" },
+    "node_modules/vulnerable": { version: "1.0.0" },
+  } };
+  const finding = { package: { name: "vulnerable", path: "node_modules/vulnerable", version: "1.0.0" }, vulnerabilities: [{ id: "DEMO" }] };
+  const result = npmFindingGuidance(lock, [finding]);
+  expect(result?.[finding.package.path]).toMatchObject({ workspaceDirect: ["packages/client"], parents: [] });
+});
+
+it("traces nested, hoisted and peer packages while excluding unrelated siblings", () => {
+  const lock = { packages: {
+    "node_modules/parent": { dependencies: { nested: "1", hoisted: "1" }, peerDependencies: { peer: "1" } },
+    "node_modules/parent/node_modules/nested": {},
+    "node_modules/hoisted": { dependencies: { parent: "1" } },
+    "node_modules/peer": {},
+    "node_modules/unrelated": {},
+  } };
+  expect(installedDependencyScope(lock, "parent")).toEqual(new Set([
+    "node_modules/parent", "node_modules/parent/node_modules/nested", "node_modules/hoisted", "node_modules/peer",
+  ]));
+});
 
 it("prioritizes a direct dependency with a newer advisory fix and excludes a hoisted transitive package", () => {
   const findings = ["transitive","direct"].map(name => ({
@@ -42,7 +67,7 @@ it("prefills a newer exact version only for a verified public direct parent of t
   const scan = { fileName: "package-lock.json", lockDigest: "a".repeat(64), directPackages: ["@scope/app"],
     report: { npmGuidance: { "node_modules/leaf": { relationship: "transitive" as const, parents: ["@scope/app"], registryParents: { "@scope/app": "1.2.0" } } } } };
   const query = { finding: "node_modules/leaf", parent: "@scope/app", target: "1.3.0" };
-  expect(parentTrialChoice(scan, query)).toEqual({ name: "@scope/app", to: "1.3.0" });
+  expect(parentTrialChoice(scan, query)).toEqual({ name: "@scope/app", to: "1.3.0", findingPath: query.finding });
   expect(parentTrialChoice(scan, { ...query, target: "1.1.0" })).toBeUndefined();
   expect(parentTrialChoice(scan, { ...query, parent: "other" })).toBeUndefined();
   expect(parentTrialChoice(scan, { ...query, finding: "__proto__" })).toBeUndefined();
