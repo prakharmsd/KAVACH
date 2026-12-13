@@ -170,10 +170,10 @@ h1 span{color:#8d9bad}
 @keyframes maker-energy{0%,100%{border-color:#354532;box-shadow:0 15px 45px rgba(0,0,0,.52),0 0 18px rgba(156,251,85,.07)}50%{border-color:#52754b;box-shadow:0 15px 45px rgba(0,0,0,.52),0 0 25px rgba(156,251,85,.17),0 0 8px rgba(115,229,210,.12)}}
 @media(max-width:680px){.maker-profile{justify-content:flex-start}.maker-preview{left:0;right:auto;transform-origin:bottom left}.maker-preview:after{left:19px;right:auto}}
 .maker-ignition { display: none; }
+.maker-profile { --maker-ignition-duration: 1000ms; }
+.maker-profile[data-igniting] .maker-preview { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .maker-profile { --maker-ignition-duration: 1000ms; }
-
   .maker-profile:hover .maker-toggle:not(:checked) ~ .maker-preview {
     transition-delay: var(--maker-ignition-duration);
   }
@@ -183,13 +183,16 @@ h1 span{color:#8d9bad}
   .maker-profile:hover .maker-toggle:not(:checked) ~ .maker-preview .maker-hud-overlay {
     animation-delay: var(--maker-ignition-duration);
   }
+  .maker-profile:hover .maker-toggle:not(:checked) ~ .maker-ignition { display: grid; }
+}
 
-  .maker-profile:hover .maker-toggle:not(:checked) ~ .maker-ignition {
+@media (prefers-reduced-motion: no-preference) {
+  .maker-profile[data-igniting] .maker-ignition { display: grid; }
+  .maker-ignition {
     position: absolute;
     inset-block-end: calc(100% + 12px);
     inset-inline-end: 4px;
     z-index: 3;
-    display: grid;
     place-items: center;
     width: 86px;
     aspect-ratio: 1;
@@ -231,8 +234,12 @@ h1 span{color:#8d9bad}
   }
 
   @media (max-width: 680px) {
-    .maker-profile:hover .maker-toggle:not(:checked) ~ .maker-ignition { inset-inline: 4px auto; }
+    .maker-ignition { inset-inline: 4px auto; }
   }
+}
+
+@media (hover: none) {
+  .maker-profile .maker-toggle:not(:checked) ~ .maker-preview { visibility: hidden; opacity: 0; pointer-events: none; }
 }
 
 @keyframes maker-ignition {

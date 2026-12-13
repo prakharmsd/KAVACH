@@ -92,7 +92,8 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [ ] Finish and verify the BlogHub Next.js CI preset.
 - [ ] Verify live GitHub rerun history, a scheduled run, and the GitLab template on a real runner.
 - [x] Verify footer touch interaction in Chrome with Pixel 7 emulation. The first tap opens both profile links and an outside tap closes the preview.
-- [ ] Verify footer touch interaction on a physical phone.
+- [x] The owner verified the footer card opens on the first tap, both profile links work, and an outside tap dismisses the card on a physical phone.
+- [x] The owner verified the tap-to-ignite animation on a physical phone after the touch-input fallback was updated.
 - [ ] Expand dependency formats, targeted migration rules, and upgrade verification across project types.
 
 ## Super optional
