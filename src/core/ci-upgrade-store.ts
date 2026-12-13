@@ -57,7 +57,7 @@ export async function dispatchCiRun(scanId: string, digest: string, input: Omit<
   try {
     const { repo, ref, project, name, to, page, ready, click, expected, scripts, apiPath, apiExpected, framework, workspace } = input;
     const fields = { project, name, to, page, ready, click, expected,
-      ...(scripts || apiPath || framework === "next" || workspace ? { required_checks: JSON.stringify({ scripts, apiPath, apiExpected, framework, workspace }) } : {}) };
+      ...(scripts || apiPath || (framework && framework !== "vite") || workspace ? { required_checks: JSON.stringify({ scripts, apiPath, apiExpected, framework, workspace }) } : {}) };
     const response = await gh<{ workflow_run_id: number }>(`repos/${repo}/actions/workflows/kavach-frontend.yml/dispatches`, [
       "--method", "POST", "-f", `ref=${ref}`, "-F", "return_run_details=true",
       ...Object.entries({ ...fields, digest }).flatMap(([key, value]) => ["-f", `inputs[${key}]=${value}`]),

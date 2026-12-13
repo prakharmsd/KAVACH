@@ -116,7 +116,7 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
     </section>}
     {scan.fileName === "package-lock.json" && <div className="scan-file-choice">
       <strong>Choose where to run the upgrade checks</strong>
-      <span>Automatic upgrade checks require Docker for local trials. A configured GitHub Actions workflow can run Vite or Next.js builds and browser checks remotely. Vulnerability scanning works without Docker.</span>
+      <span>Docker runs local upgrade trials. GitHub Actions can run builds and browser checks for Vite, Next.js, and SvelteKit projects. Vulnerability scanning works without Docker.</span>
     </div>}
     {scan.fileName === "package-lock.json" && (scan.verifiedInput && scan.id ?
       <details><summary>Run an automated Docker trial</summary>

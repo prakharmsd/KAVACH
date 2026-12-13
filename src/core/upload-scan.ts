@@ -13,6 +13,7 @@ import { parsePipfileLock } from "./pipfile-lock.ts";
 import { parseGemfileLock } from "./gemfile-lock.ts";
 import { npmFindingGuidance } from "./upgrade-suggestions.ts";
 import { parseDenoLock } from "./deno-lock.ts";
+import { parseYarnClassicLock } from "./yarn-classic-lock.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -101,16 +102,19 @@ export async function scanDependencyFileText(
   targetName: string,
   options: UploadedLockScanOptions = {},
 ): Promise<AuditReport> {
-  if (fileName === "deno.lock") {
-    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("deno.lock exceeds the maximum size");
+  if (fileName === "deno.lock" || fileName === "yarn.lock") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError(`${fileName} exceeds the maximum size`);
     try {
-      const { packages, unsupportedSources } = parseDenoLock(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
+      const parse = fileName === "deno.lock" ? parseDenoLock : parseYarnClassicLock;
+      const { packages, unsupportedSources } = parse(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
       if (!packages.length) return buildIncompleteReport(targetName, 0, "No supported npm coordinates were present.", undefined, fileName, undefined, "npm");
       const report = await scanWithAdvisoryFallback(packages, targetName, options);
-      if (report.dataSource) report.dataSource += " · deno.lock npm coordinates";
+      if (report.dataSource) report.dataSource += ` · ${fileName} npm coordinates`;
       if (unsupportedSources) {
         report.status = "incomplete";
-        report.providerErrors = [...(report.providerErrors ?? []), "JSR and remote imports were outside this npm advisory scan."];
+        const note = fileName === "deno.lock" ? "JSR and remote imports were outside this npm advisory scan."
+          : "Some Yarn entries were outside the supported public npm registry scan.";
+        report.providerErrors = [...(report.providerErrors ?? []), note];
       }
       return report;
     } catch (error) {

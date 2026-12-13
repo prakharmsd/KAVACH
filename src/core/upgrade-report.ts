@@ -1,4 +1,5 @@
 import type { AdvisoryComparison } from "./upgrade-advisories.ts";
+import type { CiFramework } from "./ci-upgrade.ts";
 import type { UpgradeVerdict } from "./upgrade-verdict.ts";
 
 export interface UpgradeReport {
@@ -21,7 +22,7 @@ export interface UpgradeReport {
   dependencyDiff?: string;
   diffNote?: string;
   lockfiles?: { before: string; after: string };
-  checkConfiguration?: { framework?: "vite" | "next"; page?: string; ready?: string; click?: string; expected?: string; scripts?: string; apiPath?: string; apiExpected?: string };
+  checkConfiguration?: { framework?: CiFramework; page?: string; ready?: string; click?: string; expected?: string; scripts?: string; apiPath?: string; apiExpected?: string };
 }
 
 export function formatUpgradeEvidence(report: UpgradeReport): string {

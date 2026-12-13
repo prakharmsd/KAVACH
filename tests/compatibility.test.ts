@@ -7,7 +7,8 @@ it("offers an explicitly approved trial on a fingerprinted npm scan", async () =
   const html = renderToStaticMarkup(await CompatibilityPanel({ scan: { id:"example", verifiedInput:true, fileName:"package-lock.json", project:"shop", ecosystem:"npm" } }));
   expect(html).toContain("Run Docker trial");
   expect(html).toContain("Local project folder");
-  expect(html).toContain("Automatic upgrade checks require Docker");
+  expect(html).toContain("Docker runs local upgrade trials");
+  expect(html).toContain("SvelteKit (Node adapter)");
   expect(html).toContain("Vulnerability scanning works without Docker");
   expect(html).not.toContain("Verify locally without Docker");
 });
