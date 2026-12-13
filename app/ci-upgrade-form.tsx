@@ -361,6 +361,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
         <label className="project-name-field">Branch or tag<input name="ref" required defaultValue={defaults?.ref ?? "main"} /></label>
         <label className="project-name-field">Framework<select name="framework" defaultValue={defaults?.framework ?? "vite"} onChange={() => setApproved(false)}>
           <option value="vite">Vite</option><option value="next">Next.js</option><option value="sveltekit">SvelteKit (Node adapter)</option>
+          <option value="astro">Astro (standalone Node adapter)</option>
         </select></label>
         <label className="project-name-field trial-folder">Project path in repository<input name="project" required defaultValue={defaults?.project ?? "."} /><small>Use a dot for the repository root or a path such as platform/frontend.</small></label>
         <label className="project-name-field trial-folder">npm workspace path (optional)

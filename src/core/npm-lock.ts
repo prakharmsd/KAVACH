@@ -1,6 +1,6 @@
 import semver from "semver";
 
-export type PackageEcosystem = "npm" | "PyPI" | "crates.io" | "Go" | "NuGet" | "Packagist" | "RubyGems";
+export type PackageEcosystem = "npm" | "PyPI" | "crates.io" | "Go" | "NuGet" | "Packagist" | "RubyGems" | "Maven";
 
 export interface NpmLockedPackage {
   name: string;

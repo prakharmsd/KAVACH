@@ -4,6 +4,16 @@ import { migrateLodash } from "../src/core/lodash-migration";
 import { parseGemfileLock } from "../src/core/gemfile-lock";
 import { parseDenoLock } from "../src/core/deno-lock";
 import { parseYarnClassicLock } from "../src/core/yarn-classic-lock";
+import { parseGradleLock } from "../src/core/gradle-lock";
+
+it("deduplicates Gradle Maven coordinates and flags changing or unsupported records", () => {
+  const lock = "# Gradle dependency locking\nexample:lib:2.4.1=runtimeClasspath, testRuntimeClasspath\nexample:lib:2.4.1=compileClasspath\nexample:test:3.0-SNAPSHOT=testRuntimeClasspath\nempty=annotationProcessor\n";
+  expect(parseGradleLock(lock, 3)).toEqual({
+    packages: [{ name: "example:lib", version: "2.4.1", ecosystem: "Maven", path: "example:lib:2.4.1" }],
+    skipped: 1,
+  });
+  expect(() => parseGradleLock(lock, 2)).toThrow(/package limit/);
+});
 
 it("deduplicates Yarn Classic selectors and skips git and alternate registry sources", () => {
   const lock = [

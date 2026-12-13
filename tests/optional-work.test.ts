@@ -16,6 +16,7 @@ it("rewrites only the matching runtime default import", () => {
 
 it("proposes the minimatch v10 named import and packs offline API integration fixtures", async () => {
   expect(namedMigrationExport("minimatch", 5, 10)).toBe("minimatch");
+  expect(namedMigrationExport("minimatch", 5, 11)).toBe("minimatch");
   const folder = await mkdtemp(path.join(tmpdir(), "kavach-integration-fixture-"));
   try {
     await writeFile(path.join(folder, "seed.sql"), "SELECT 1");

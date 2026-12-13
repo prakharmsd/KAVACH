@@ -4,7 +4,7 @@ export const browserSmokeStep = "Browser smoke check";
 export const browserOutcomeStep = "Confirm browser check outcome";
 export const dependencyTreeStep = "Verify installed dependency tree";
 export const apiOutcomeStep = "Required API check";
-export type CiFramework = "vite" | "next" | "sveltekit";
+export type CiFramework = "vite" | "next" | "sveltekit" | "astro";
 export const requiredScriptSteps = { test: "Required npm test", typecheck: "Required npm typecheck", lint: "Required npm lint" } as const;
 
 export function requiredCiChecks(scripts?: string, apiPath?: string) {
@@ -16,7 +16,7 @@ export function ciInputs(input: Record<string, unknown>) {
   const { repo, ref, project, name, to, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected, framework, workspace } = input;
   if (workspace !== undefined && (typeof workspace !== "string" || workspace.length > 200 ||
     !workspace.split("/").every(part => /^[a-z\d_-][a-z\d_.-]*$/i.test(part) && part.toLowerCase() !== "node_modules"))) return null;
-  if (framework !== undefined && framework !== "vite" && framework !== "next" && framework !== "sveltekit") return null;
+  if (framework !== undefined && framework !== "vite" && framework !== "next" && framework !== "sveltekit" && framework !== "astro") return null;
   const frameworkOption: { framework?: CiFramework } = framework ? { framework } : {};
   if ((scripts !== undefined && (typeof scripts !== "string" || scripts.split(",").some(script => !Object.hasOwn(requiredScriptSteps, script)))) ||
     (apiPath !== undefined && (typeof apiPath !== "string" || apiPath.length > 200 || !/^\/(?!\/)[^\\\s#]*$/.test(apiPath))) ||

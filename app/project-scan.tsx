@@ -42,7 +42,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form.get("lockfile");
     const projectName = String(form.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) {
-      setError("Choose package-lock.json, npm-shrinkwrap.json, deno.lock, yarn.lock, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum to scan.");
+      setError("Choose package-lock.json, npm-shrinkwrap.json, deno.lock, yarn.lock, gradle.lockfile, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum to scan.");
       return;
     }
     if (!dependencyFileNames.has(file.name)) {
@@ -138,8 +138,8 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
         </label>
         {mode === "file" ? <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
-          <span><strong>Select a dependency file</strong><small>npm lockfile/shrinkwrap, Yarn Classic, Deno npm pins, NuGet packages.lock.json, PHP composer.lock, Pipenv Pipfile.lock, exact PyPI pins, Cargo.lock v3/v4, Ruby Gemfile.lock, or Go go.sum · up to 8 MiB</small></span>
-          <input name="lockfile" type="file" accept=".json,.txt,.lock,.sum,application/json,text/plain" required />
+          <span><strong>Select a dependency file</strong><small>npm, Yarn Classic, Deno npm pins, Gradle, NuGet, Composer, Pipenv, exact PyPI pins, Cargo, Bundler, or Go · up to 8 MiB</small></span>
+          <input name="lockfile" type="file" accept=".json,.txt,.lock,.lockfile,.sum,application/json,text/plain" required />
         </label> : <>
           <label className="lockfile-picker"><span><strong>Select a project folder</strong>
             <small>Choose the project folder that contains your dependency file, such as package-lock.json. KAVACH also checks its subfolders.</small></span>

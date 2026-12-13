@@ -52,6 +52,19 @@ it("scans deno.lock npm pins but keeps mixed-source coverage incomplete", async 
   });
 });
 
+it("queries exact Gradle coordinates as Maven and keeps coverage incomplete for skipped entries", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(jsonResponse({ results: [{}] }));
+  const lock = "example:lib:1.2.3=runtimeClasspath\nexample:changing:1.0-SNAPSHOT=testClasspath\nempty=annotationProcessor\n";
+  const report = await scanDependencyFileText("gradle.lockfile", lock, "gradle-app", { fetcher,
+    cacheFilePath: path.join(directory, "advisory-cache.json") });
+  expect(report).toMatchObject({ status: "incomplete", packagesScanned: 1, ecosystem: "Maven" });
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+    queries: [{ package: { name: "example:lib", ecosystem: "Maven" }, version: "1.2.3" }],
+  });
+});
+
 it("keeps public Yarn findings while skipping alternate sources", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
   temporaryDirectories.push(directory);
