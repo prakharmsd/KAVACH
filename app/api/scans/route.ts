@@ -78,7 +78,7 @@ export async function POST(request: Request): Promise<Response> {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
   const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
   if (!contentType || contentType !== dependencyFileContentType(fileName)) {
-    return Response.json({ error: "Send npm, Deno, Composer, NuGet and Pipenv lockfiles as JSON, or requirements.txt, Cargo.lock, Gemfile.lock, or go.sum as plain text" }, { status: 415 });
+    return Response.json({ error: "Send npm, Deno, Composer, NuGet and Pipenv lockfiles as JSON, or Yarn Classic, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum as plain text" }, { status: 415 });
   }
 
   try {

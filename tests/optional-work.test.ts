@@ -11,6 +11,7 @@ import { proposalActionArgs, type ProposalPullRequest } from "../src/core/propos
 it("rewrites only the matching runtime default import", () => {
   expect(migrateDefaultImport("import match from 'minimatch';", "minimatch", "minimatch")).toBe("import { minimatch as match } from 'minimatch';");
   expect(migrateDefaultImport("import type Cache from 'lru-cache';", "lru-cache", "LRUCache")).toContain("import type Cache");
+  expect(namedMigrationExport("lru-cache", 6, 11)).toBe("LRUCache");
 });
 
 it("proposes the minimatch v10 named import and packs offline API integration fixtures", async () => {

@@ -52,6 +52,22 @@ it("scans deno.lock npm pins but keeps mixed-source coverage incomplete", async 
   });
 });
 
+it("keeps public Yarn findings while skipping alternate sources", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(jsonResponse({ results: [{ vulns: [{ id: "TEST-1" }] }] }))
+    .mockResolvedValueOnce(jsonResponse({ id: "TEST-1", summary: "Recorded test advisory" }));
+  const lock = '# yarn lockfile v1\npublic-lib@^1.0.0:\n  version "1.0.0"\n  resolved "https://registry.yarnpkg.com/public-lib/-/public-lib-1.0.0.tgz"\nprivate-lib@2.0.0:\n  version "2.0.0"\n  resolved "https://example.test/private-lib.tgz"\n';
+  const report = await scanDependencyFileText("yarn.lock", lock, "yarn-app", {
+    fetcher, cacheFilePath: path.join(directory, "advisory-cache.json"),
+  });
+  expect(report).toMatchObject({ status: "incomplete", packagesScanned: 1, vulnerablePackages: 1, ecosystem: "npm" });
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
+    queries: [{ package: { name: "public-lib", ecosystem: "npm" }, version: "1.0.0" }],
+  });
+});
+
 it("scans pinned Pipenv dependencies from all groups with coordinate-only OSV queries", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
   temporaryDirectories.push(directory);

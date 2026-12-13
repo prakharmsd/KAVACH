@@ -100,6 +100,8 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] The owner verified the footer card opens on the first tap, both profile links work, and an outside tap dismisses the card on a physical phone.
 - [x] The owner verified the tap-to-ignite animation on a physical phone after the touch-input fallback was updated.
 - [x] Add read-only deno.lock v4/v5 npm scans and propose the rimraf v6 named import for the supported v4 migration.
+- [x] Add Yarn Classic v1 public-registry scans, lru-cache v6-to-v11 named import proposals, and a SvelteKit Node-adapter preset.
+- [ ] Verify the SvelteKit preset on a hosted target project.
 - [ ] Expand dependency formats, targeted migration rules, and upgrade verification across additional project types.
 
 ## Super optional

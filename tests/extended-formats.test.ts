@@ -3,6 +3,24 @@ import { parseNuget } from "../src/core/nuget-lock";
 import { migrateLodash } from "../src/core/lodash-migration";
 import { parseGemfileLock } from "../src/core/gemfile-lock";
 import { parseDenoLock } from "../src/core/deno-lock";
+import { parseYarnClassicLock } from "../src/core/yarn-classic-lock";
+
+it("deduplicates Yarn Classic selectors and skips git and alternate registry sources", () => {
+  const lock = [
+    "# yarn lockfile v1",
+    '"@scope/demo@^1.0.0", "@scope/demo@~1.2.0":',
+    '  version "1.2.3"',
+    '  resolved "https://registry.yarnpkg.com/@scope/demo/-/demo-1.2.3.tgz#example"',
+    '"other@git+https://example.test/repo":',
+    '  version "2.0.0"',
+    '  resolved "https://example.test/repo#abc"',
+  ].join("\n");
+  expect(parseYarnClassicLock(lock, 3)).toMatchObject({
+    packages: [{ name: "@scope/demo", version: "1.2.3" }], unsupportedSources: true,
+  });
+  expect(() => parseYarnClassicLock(lock, 1)).toThrow(/package limit/);
+  expect(() => parseYarnClassicLock('__metadata:\n  version: 8\n', 3)).toThrow(/Yarn Classic/);
+});
 
 it("extracts resolved public npm coordinates from Deno v4 and v5, including peer contexts", () => {
   for (const version of ["4", "5"]) {

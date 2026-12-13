@@ -14,6 +14,7 @@ it("only accepts project-root-relative npm workspace paths", () => {
 it("makes the Next.js preset explicit while accepting old Vite requests", () => {
   expect(ciInputs(request)?.framework).toBeUndefined();
   expect(ciInputs({ ...request, framework: "next" })?.framework).toBe("next");
+  expect(ciInputs({ ...request, framework: "sveltekit" })?.framework).toBe("sveltekit");
   expect(ciInputs({ ...request, framework: "custom server" })).toBeNull();
 });
 
