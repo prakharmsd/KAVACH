@@ -8,7 +8,7 @@ interface ImportNode {
 }
 
 export function namedMigrationExport(name: string, fromMajor: number, toMajor: number): string | undefined {
-  if (name === "minimatch" && fromMajor <= 5 && (toMajor === 9 || toMajor === 10)) return "minimatch";
+  if (name === "minimatch" && fromMajor <= 5 && (toMajor === 9 || toMajor === 10 || toMajor === 11)) return "minimatch";
   if (name === "lru-cache" && fromMajor === 6 && (toMajor === 10 || toMajor === 11)) return "LRUCache";
   if (name === "mkdirp" && fromMajor === 1 && toMajor === 3) return "mkdirp";
   if (name === "rimraf" && fromMajor === 4 && (toMajor === 5 || toMajor === 6)) return "rimraf";

@@ -102,6 +102,8 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] Add read-only deno.lock v4/v5 npm scans and propose the rimraf v6 named import for the supported v4 migration.
 - [x] Add Yarn Classic v1 public-registry scans, lru-cache v6-to-v11 named import proposals, and a SvelteKit Node-adapter preset.
 - [ ] Verify the SvelteKit preset on a hosted target project.
+- [x] Add read-only Gradle Maven-coordinate scans, minimatch v11 named import proposals, and an Astro standalone Node-adapter preset.
+- [ ] Verify the Astro preset on a hosted target project.
 - [ ] Expand dependency formats, targeted migration rules, and upgrade verification across additional project types.
 
 ## Super optional

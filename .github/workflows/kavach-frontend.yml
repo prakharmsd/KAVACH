@@ -129,7 +129,7 @@ jobs:
           }
           if (!/^\/(?!\/)[^\\\u0000-\u001f]*$/.test(SMOKE_PAGE) || !SMOKE_READY.trim() ||
             Boolean(SMOKE_CLICK.trim()) !== Boolean(SMOKE_EXPECTED.trim())) throw new Error('Invalid smoke check configuration');
-          if (!['vite', 'next', 'sveltekit'].includes(framework)) throw new Error('Choose the Vite, Next.js, or SvelteKit preset');
+          if (!['vite', 'next', 'sveltekit', 'astro'].includes(framework)) throw new Error('Choose the Vite, Next.js, SvelteKit, or Astro preset');
           if (typeof scripts !== 'string' || (scripts && !scripts.split(',').every(name => ['test', 'typecheck', 'lint'].includes(name))) ||
             typeof apiPath !== 'string' || (apiPath && (apiPath.length > 200 || !/^\/(?!\/)[^\\\s#]*$/.test(apiPath))) ||
             typeof apiExpected !== 'string' || apiExpected.length > 160 || (apiExpected && !apiPath)) {
@@ -208,7 +208,7 @@ jobs:
           project_root="$PWD"
           cd -- "$TRIAL_DIRECTORY"
           bin_dir="$PWD"
-          if [ "$PREVIEW_FRAMEWORK" != sveltekit ]; then
+          if [ "$PREVIEW_FRAMEWORK" = vite ] || [ "$PREVIEW_FRAMEWORK" = next ]; then
             while [ ! -x "$bin_dir/node_modules/.bin/$PREVIEW_FRAMEWORK" ] && [ "$bin_dir" != "$project_root" ]; do
               bin_dir="$(dirname "$bin_dir")"
             done
@@ -220,6 +220,10 @@ jobs:
               test -f build/index.js
               export HOST=127.0.0.1 PORT=4173 ORIGIN=http://127.0.0.1:4173
               preview_command=(node build/index.js) ;;
+            astro)
+              test -f dist/server/entry.mjs
+              export HOST=127.0.0.1 PORT=4173
+              preview_command=(node dist/server/entry.mjs) ;;
             *) echo 'Unknown preview framework' >&2; exit 1 ;;
           esac
           command -v "${preview_command[0]}" >/dev/null

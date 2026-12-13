@@ -14,6 +14,7 @@ import { parseGemfileLock } from "./gemfile-lock.ts";
 import { npmFindingGuidance } from "./upgrade-suggestions.ts";
 import { parseDenoLock } from "./deno-lock.ts";
 import { parseYarnClassicLock } from "./yarn-classic-lock.ts";
+import { parseGradleLock } from "./gradle-lock.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -102,6 +103,23 @@ export async function scanDependencyFileText(
   targetName: string,
   options: UploadedLockScanOptions = {},
 ): Promise<AuditReport> {
+  if (fileName === "gradle.lockfile") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("gradle.lockfile exceeds the maximum size");
+    let lock: ReturnType<typeof parseGradleLock>;
+    try {
+      lock = parseGradleLock(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
+    } catch (error) {
+      throw new LockfileInputError(readableError(error));
+    }
+    if (!lock.packages.length) return buildIncompleteReport(targetName, 0, "No supported Maven coordinates were present.", undefined, fileName, undefined, "Maven");
+    const report = await scanWithAdvisoryFallback(lock.packages, targetName, options);
+    if (report.dataSource) report.dataSource += " · locked Gradle coordinates treated as Maven Central artifacts";
+    if (lock.skipped) {
+      report.status = "incomplete";
+      report.providerErrors = [...(report.providerErrors ?? []), `Skipped ${lock.skipped} changing or unsupported Gradle lockfile entries.`];
+    }
+    return report;
+  }
   if (fileName === "deno.lock" || fileName === "yarn.lock") {
     if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError(`${fileName} exceeds the maximum size`);
     try {

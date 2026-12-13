@@ -55,11 +55,11 @@ export async function POST(request: Request): Promise<Response> {
   }
   const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
-  if (!contentType || contentType !== dependencyFileContentType(fileName)) return Response.json({ error: "Send npm, Deno, Composer, NuGet and Pipenv lockfiles as JSON, or Yarn Classic, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum as plain text" }, { status: 415 });
+  if (!contentType || contentType !== dependencyFileContentType(fileName)) return Response.json({ error: "Send npm, Deno, Composer, NuGet and Pipenv lockfiles as JSON, or Yarn Classic, Gradle, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum as plain text" }, { status: 415 });
   try {
     const name = (request.headers.get("x-project-name") ?? "uploaded-project").trim().slice(0, 80) || "uploaded-project";
     const report = await scanDependencyFileText(fileName, await readLockfile(request), name);
-    const partialRegistryRefresh = (fileName === "deno.lock" || fileName === "yarn.lock") && report.cacheUpdatedAt;
+    const partialRegistryRefresh = ["deno.lock", "yarn.lock", "gradle.lockfile"].includes(fileName) && report.cacheUpdatedAt;
     if ((report.status === "incomplete" && !partialRegistryRefresh) || report.dataSource?.startsWith("Local advisory cache")) {
       const cache = await advisoryCacheStatus();
       const diagnostics = [...(report.providerErrors ?? [report.error ?? "Online advisory lookup failed."])];
