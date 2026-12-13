@@ -74,9 +74,10 @@ Draft-only characterization-test proposals are available for the controlled vuln
 ## Supporting checks
 
 - [ ] **Critical user flow.** Use disposable data to verify that signing in opens the Land Acquisition project list before and after the upgrade. Show when sign-in was unverified, including build-only trials.
-- [ ] **API or integration check.** Verify the response status and expected data for a relevant endpoint in both phases.
-- [ ] **Dependency resolution and lockfile check.** Confirm the exact installed version, surface peer-dependency conflicts and unexpected tree changes, and confirm that a parent upgrade removes the affected transitive version.
-- [ ] **Project-defined required checks.** Let maintainers approve a suite such as typecheck, build, and a browser flow, including for projects without a test script. Run the same required checks against both versions. Report passed, failed, skipped, and timed-out checks, and mark missing required evidence inconclusive.
+- [x] **API or integration check.** The updated Vite workflow verifies HTTP 2xx and optional response text on the local preview in both phases. The workflow script passed a local success and expected-text failure test.
+- [x] **Dependency resolution and lockfile check.** The hosted workflow checks the installed npm tree, including peer dependency problems. The dashboard flags changes outside the upgraded dependency tree and verifies clearance of a selected transitive advisory across the installed lockfiles.
+- [x] **Project-defined required checks.** The GitHub Actions trial can require the project's test, typecheck, or lint scripts and a local API assertion alongside its build and browser checks. Missing required evidence is inconclusive.
+- [ ] Run the updated workflow on a real target project with a required API assertion and a parent-upgrade trial.
 
 ## On hold until approved
 
@@ -85,9 +86,11 @@ Draft-only characterization-test proposals are available for the controlled vuln
 
 ## Optional follow-on work
 
-- [ ] **Explain suggested checks.** Link a suggestion to relevant source references from the existing impact analysis and explain why that behavior matters.
-- [ ] **Export portable verification evidence.** Add versioned JSON with the commit, both lockfile digests, check settings, and results for use in CI and offline replay.
-- [ ] **Deepen npm support.** Test workspaces, peer dependency layouts, and runtime versus development dependency impact.
+- [x] **Explain suggested checks.** The dashboard can read a fingerprint-matched local folder and list static source references to vulnerable dependencies so maintainers can select an affected behavior to check.
+- [x] **Export portable verification evidence.** Versioned upgrade JSON includes check settings and results, advisory changes, commit and lockfile digests when verified, and the saved diff. It omits dashboard-local paths and URLs.
+- [x] **Expand read-only npm coverage.** Scan public registry npm v1 lockfiles and show direct workspace ownership for v2/v3 findings. Trials still require v2/v3 evidence and workspace trials remain future work.
+- [x] **Expand targeted migrations and project fixtures.** Propose the minimatch v10 named import for the supported older versions and copy bounded SQL and GraphQL fixtures into offline Docker checks.
+- [ ] Deepen npm workspace trial support and runtime versus development dependency impact.
 - [x] **Move the historical compatibility estimate into Advanced.** Put the estimate and its sample-size explanation in a collapsed disclosure on saved Docker and CLI trial views.
 - [ ] Finish and verify the BlogHub Next.js CI preset.
 - [ ] Verify live GitHub rerun history, a scheduled run, and the GitLab template on a real runner.

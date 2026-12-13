@@ -1,3 +1,4 @@
+import { requiredCiChecks } from "./ci-upgrade.ts";
 import { randomUUID } from "node:crypto";
 import { lstat, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -104,7 +105,7 @@ export async function loadSavedCiEvidence(scanId: string, runId: number, dir = d
 async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, run: CiRun & { recordedAt: number }, dir: string, savedFiles?: string[]): Promise<HistoryReport> {
   const { attempts, advisories } = await loadSavedCiEvidence(scan.id, run.id, dir, savedFiles);
   const latest = attempts[0];
-  const assessment = latest && ciVerdict(latest, run.page, Boolean(run.click), false, run.checkTitle);
+  const assessment = latest && ciVerdict(latest, run.page, Boolean(run.click), false, run.checkTitle, requiredCiChecks(run.scripts, run.apiPath));
   const advisory = advisories.find(item => item.attempt === latest?.runAttempt && item.status === "complete");
   const needsReview = assessment?.tone === "ready" && advisory?.status === "complete" &&
     (advisory.introduced.length > 0 || advisory.remaining.some(item => item.name === run.name));

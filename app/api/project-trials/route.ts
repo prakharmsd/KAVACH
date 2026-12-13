@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 import { loadStoredScan } from "@/core/scan-history";
 import { availableProjectChecks, matchingLockfile, projectCheckFlags, projectCheckScripts, readProjectFile } from "@/core/project-check";
 import { ciInputs } from "@/core/ci-upgrade";
+import { parentTrialChoice } from "@/core/upgrade-suggestions";
+import { analyzeVulnerablePackageImports } from "@/core/impact-analysis";
 import { dispatchCiRun, loadCiRun, readAndSaveCiStatus } from "@/core/ci-upgrade-store";
 import { recordDockerTrial } from "@/core/dashboard-trial";
 import { checkCiAdvisories } from "@/core/ci-advisory-evidence";
@@ -47,18 +49,30 @@ export async function POST(request: Request) {
       }
       const input = ciInputs(data);
       if (!input) return fail("Check the repository, project path, dependency, version and smoke check fields. Approve the CI run before starting it.", 400);
-      return Response.json(await dispatchCiRun(scan.id, scan.lockDigest, input));
+      const parent = parentTrialChoice(scan, { finding: data.findingPath, parent: input.name, target: input.to });
+      return Response.json(await dispatchCiRun(scan.id, scan.lockDigest, { ...input, findingPath: parent?.findingPath }));
     } catch (error) {
       return fail(error instanceof Error ? error.message : "Could not access the CI trial.", 502);
     }
   }
-  if (data?.action !== undefined && data.action !== "inspect") return fail("Unsupported trial action.", 400);
+  if (data?.action !== undefined && data.action !== "inspect" && data.action !== "inspect-impact") return fail("Unsupported trial action.", 400);
   if (![data?.scanId, data?.folder].every(v => typeof v === "string" && v.trim()))
     return fail("Choose a project folder and saved scan.", 400);
   if (!path.isAbsolute(data.folder) || /^(?:[\\/]{2}|\\)/.test(data.folder))
     return fail("Enter an absolute local project folder path.", 400);
   const scan = await loadStoredScan(data.scanId);
   if (!scan?.lockDigest || scan.fileName !== "package-lock.json") return fail("Scan this project's package-lock.json again before starting a trial.", 400);
+  if (data.action === "inspect-impact") {
+    try {
+      await matchingLockfile(data.folder, scan.lockDigest);
+      const analysis = await analyzeVulnerablePackageImports(data.folder, scan.report, scan.id);
+      return Response.json({ status: analysis.analysisStatus, packages: analysis.packages.filter(item => item.referenceCount > 0)
+        .slice(0, 20).map(item => ({ ...item, sourceFiles: item.sourceFiles.slice(0, 8) })) });
+    } catch (error) {
+      return fail(error instanceof Error && error.message.includes("differs from the saved scan") ? error.message :
+        "Choose a readable local folder with the matching package-lock.json.", 400);
+    }
+  }
   if (data.action === "inspect") {
     try {
       await matchingLockfile(data.folder, scan.lockDigest);

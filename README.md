@@ -82,6 +82,10 @@ The eight lifecycle artifacts are being built under `docs/evidence/`. Current va
 
 With Google Chrome installed, run `npm run build` and `npm run test:browser` to exercise saved scan history, the candidate ranking, regression evidence, and Markdown download. The test runs on loopback port 3100 and cleans up its synthetic reports.
 
+From a completed upgrade trial, **Download upgrade evidence (JSON)** exports versioned results and the saved diff. Lockfile fingerprints are included when the installed files were verified. Under **What would change this verdict?**, **Find source references for this scan** inspects the matching local project folder and lists static imports that can guide your next check.
+
+Read-only scans also accept legacy npm v1 lockfiles with exact public registry tarballs. npm v2/v3 workspace reports identify packages declared directly by linked workspaces. Upgrade trials still require a supported v2/v3 single-project lockfile. Isolated npm checks can include SQL and GraphQL fixture files, and migration proposals now cover the named import for upgrades from older default-import versions of minimatch to v10.
+
 ## Offline Go and local upgrade proposals
 
 Run `npm run db:go` with Python 3.9+ and internet access to download the [OSV Go ecosystem archive](https://google.github.io/osv.dev/data/). The updater builds a separate local module index and replaces it after the archive has been read successfully. Scan with `npm run scan:go -- --offline <directory>` or select the offline Go checkbox when uploading a go.sum. This mode checks previously unseen versions against explicit versions and semantic version ranges without sending package coordinates. Reports identify the archive timestamp. Missing, unsupported, or over-seven-day-old data yields an incomplete scan. Refresh the archive manually.
@@ -116,6 +120,10 @@ Vulnerability scanning works without Docker. Local automated trials use Linux Do
 2. Sign in with `gh auth login` on the machine running KAVACH and use an account with Actions write access to the target repository.
 3. Open the saved npm scan, choose the GitHub Actions option, and enter the repository, ref, project path, dependency and target version. Set the page route and a CSS selector that is visible once it loads. To check an interaction, provide a click selector and a selector that should be visible afterward.
 4. Approve the run. KAVACH polls GitHub and shows separate baseline and upgrade build and Chromium smoke results, with a link to the logs.
+
+With the updated workflow, **Additional required checks** can require the project's `test`, `typecheck`, or `lint` scripts and a GET against a path served by the local Vite preview. The API assertion requires HTTP 2xx and can match short response text. KAVACH runs the same approved checks before and after, and reports a missing required result as inconclusive. Use an endpoint that works with disposable data and needs no credentials. Workflow logs include the npm dependency-tree check for invalid or missing dependencies, including peers.
+
+The advisory card flags resolved package changes outside the upgraded dependency tree for review. Starting from **Find parent upgrades** also records whether the selected transitive advisory cleared across the verified lockfiles. The full dependency diff remains available.
 
 The runner starts from the committed lockfile and modifies dependency files in its checkout. Browser requests stay on the Vite preview's loopback origin, so choose a page or interaction that works without external services. These checks provide build and browser evidence. The compatibility percentage still uses project test trials and recorded outcomes.
 

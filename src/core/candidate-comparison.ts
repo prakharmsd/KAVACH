@@ -1,3 +1,4 @@
+import { requiredCiChecks } from "./ci-upgrade.ts";
 import { ciCheckLabel, type CiRun, type CiStatus } from "./ci-upgrade.ts";
 import type { CiAdvisoryEvidence } from "./ci-advisory-evidence.ts";
 import type { DashboardTrial } from "./dashboard-trial.ts";
@@ -12,7 +13,7 @@ export function smallestVerifiedUpgrade(candidates: readonly UpgradeCandidate[])
   if (candidates.length < 2 || !first?.contextKey || candidates.some(item => item.contextKey !== first.contextKey)) return;
   return candidates.filter(item => item.verdict.tone === "ready" && item.resolved === item.target &&
     semver.valid(item.target) && item.dependencyChanges && item.advisory?.status === "complete" &&
-    item.advisory.cleared.some(finding => finding.name === item.name) && !item.advisory.introduced.length &&
+    (item.transitiveFixVerified || item.advisory.cleared.some(finding => finding.name === item.name)) && !item.advisory.introduced.length &&
     !item.advisory.remaining.some(finding => finding.name === item.name))
     .sort((a, b) => a.dependencyChanges!.length - b.dependencyChanges!.length || semver.compare(a.target, b.target))[0];
 }
@@ -36,6 +37,7 @@ export interface UpgradeCandidate {
   source: "GitHub Actions" | "Local Docker";
   context: string;
   contextKey?: string;
+  transitiveFixVerified?: boolean;
   verdict: UpgradeVerdict;
   checks: CandidateCheck[];
   advisory?: AdvisoryComparison;
@@ -64,12 +66,18 @@ export function ciCandidate(run: CiRun & { recordedAt: number }, status: CiStatu
     evidence.commit === status.commit && evidence.to === run.to ? evidence : undefined;
   const commitLabel = status.commit?.slice(0, 12) ?? "Commit unavailable";
   const time = Date.parse(status.completedAt ?? status.createdAt ?? "");
+  const verdict = candidateVerdict(ciVerdict(status, run.page, Boolean(run.click), false, run.checkTitle, requiredCiChecks(run.scripts, run.apiPath)), run.name, advisory);
   return {
     key: `ci.${run.id}.${status.runAttempt}`, name: run.name, target: run.to, baseline: advisory?.from, resolved: advisory?.to,
     recordedAt: Number.isFinite(time) ? time : run.recordedAt, source: "GitHub Actions",
     context: `${run.repo} · ${run.project} · ${commitLabel} · attempt ${status.runAttempt}`,
-    contextKey: status.commit && JSON.stringify(["ci", run.repo, run.project, status.commit, run.page, run.ready, run.click, run.expected]),
-    verdict: candidateVerdict(ciVerdict(status, run.page, Boolean(run.click), false, run.checkTitle), run.name, advisory), advisory,
+    contextKey: status.commit && JSON.stringify(["ci", run.repo, run.project, status.commit, run.page, run.ready, run.click, run.expected,
+      run.scripts, run.apiPath, run.apiExpected, run.findingPath]),
+    transitiveFixVerified: advisory?.transitiveFinding?.status === "cleared",
+    verdict: verdict.tone === "ready" && run.findingPath && advisory?.transitiveFinding?.status !== "cleared"
+      ? { ...verdict, tone: "inconclusive", title: "Inconclusive", reason: "Clearance of the selected transitive finding is unverified or the finding remains." }
+      : verdict,
+    advisory,
     checks: status.checks.map(check => ({ name: ciCheckLabel(check.check, run.checkTitle), phase: check.phase === "baseline" ? "Before" : "After", result: labels[check.result] ?? check.result })),
     reportHref: `/history/ci.${scanId}.${run.id}`,
   };

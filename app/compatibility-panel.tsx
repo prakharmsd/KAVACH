@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { compatibilityCopy } from "@/core/compatibility-copy";
 import { savedDashboardTrial, savedLocalVerification } from "@/core/dashboard-trial";
 import { ProjectTrialForm } from "./project-trial-form";
@@ -38,12 +39,12 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
   if (saved) {
     const { report, id } = saved;
     const evidenceFolder = `reports/project-trials/${id}`;
-    const diff = report.changes.includes("package-lock.json") ? await Promise.all(["before", "after"].map(async side => {
+    const lockEvidence = report.changes.includes("package-lock.json") ? await Promise.all(["before", "after"].map(async side => {
       const contents = await readProjectFile(path.resolve(evidenceFolder, side, "package-lock.json"), 8 * 1024 * 1024);
-      return parseNpmLock(JSON.parse(contents.replace(/^\uFEFF/, "")));
+      return { packages: parseNpmLock(JSON.parse(contents.replace(/^\uFEFF/, ""))), digest: createHash("sha256").update(contents).digest("hex") };
     })).then(([before, after]) => {
-      dockerInstalled = after.find(item => item.path === `node_modules/${report.name}` && item.name === report.name)?.version;
-      return dependencyDiff(before, after);
+      dockerInstalled = after.packages.find(item => item.path === `node_modules/${report.name}` && item.name === report.name)?.version;
+      return { diff: dependencyDiff(before.packages, after.packages), digests: { before: before.digest, after: after.digest } };
     }).catch(() => undefined) : undefined;
     const verdict = dockerVerdict(report);
     dockerExport = {
@@ -55,7 +56,9 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
         name: check.name.replace(/^(baseline|upgrade) /, ""),
         result: check.exit === 0 ? "Passed" : check.exit === null ? "No exit status" : "Failed",
       })),
-      dependencyDiff: diff,
+      dependencyDiff: lockEvidence?.diff,
+      lockfiles: lockEvidence?.digests,
+      checkConfiguration: report.checkScript ? { scripts: report.checkScript } : undefined,
       advisoryNote: "This Docker trial did not record a before-and-after advisory comparison.",
     };
   }

@@ -1,3 +1,5 @@
+import semver from "semver";
+
 export type PackageEcosystem = "npm" | "PyPI" | "crates.io" | "Go" | "NuGet" | "Packagist" | "RubyGems";
 
 export interface NpmLockedPackage {
@@ -64,4 +66,31 @@ export function parseNpmLock(input: unknown): NpmLockedPackage[] {
   }
 
   return result;
+}
+
+/** The legacy dependency tree is scan-only and restricted to public npm tarballs. */
+export function parseLegacyNpmLock(input: unknown, maxPackages: number): NpmLockedPackage[] {
+  if (!isRecord(input) || input.lockfileVersion !== 1 || !isRecord(input.dependencies)) {
+    throw new Error("Expected a v1 npm lockfile with a dependencies object");
+  }
+  const packages: NpmLockedPackage[] = [];
+  const pending = [{ prefix: "", entries: Object.entries(input.dependencies) }];
+  for (const { prefix, entries } of pending) {
+    for (const [name, entry] of entries) {
+      if (packages.length >= maxPackages) throw new Error("Legacy npm lockfile exceeds the package limit");
+      if (!/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(name) ||
+        !isRecord(entry) || typeof entry.version !== "string" || semver.valid(entry.version) !== entry.version ||
+        typeof entry.resolved !== "string" || !entry.resolved.startsWith(`https://registry.npmjs.org/${name}/-/`)) {
+        throw new Error("Legacy npm lockfile contains an entry without a verified public registry version");
+      }
+      const location = `${prefix}node_modules/${name}`;
+      if (location.length > 4096) throw new Error("Legacy npm lockfile nesting exceeds the supported path length");
+      packages.push({ name, version: entry.version, path: location });
+      if (entry.dependencies !== undefined) {
+        if (!isRecord(entry.dependencies)) throw new Error("Invalid nested dependency entries in legacy npm lockfile");
+        pending.push({ prefix: location + "/", entries: Object.entries(entry.dependencies) });
+      }
+    }
+  }
+  return packages;
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatUpgradeReport } from "../src/core/upgrade-report";
+import { formatUpgradeReport, formatUpgradeEvidence } from "../src/core/upgrade-report";
 import { dependencyDiff } from "../src/core/dependency-diff";
 
 const report = {
@@ -10,6 +10,15 @@ const report = {
   verdict: { tone: "inconclusive" as const, title: "Inconclusive", reason: "Security findings need review.", coverage: "Build and landing-page check." },
   checks: [{ phase: "After upgrade", name: "Build frontend", result: "Passed" }],
 };
+
+it("exports versioned portable evidence without local paths or loopback links", () => {
+  const evidence = JSON.parse(formatUpgradeEvidence({ ...report, localEvidence: "C:/private", diffUrl: "http://localhost/api/project-trials/diff",
+    lockfiles: { before: "a".repeat(64), after: "b".repeat(64) }, dependencyDiff: "~ vite 5 → 6" }));
+  expect(evidence).toMatchObject({ schemaVersion: 1, report: { checks: report.checks, dependencyDiff: "~ vite 5 → 6" } });
+  expect(evidence.report.lockfiles.after).toHaveLength(64);
+  expect(evidence.report).not.toHaveProperty("localEvidence");
+  expect(evidence.report).not.toHaveProperty("diffUrl");
+});
 
 it("exports the recorded verdict, exact versions, verification and advisory evidence", () => {
   const markdown = formatUpgradeReport({

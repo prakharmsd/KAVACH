@@ -1,7 +1,7 @@
 import { parseComposer } from "./composer-lock.ts";
 import { parseNuget } from "./nuget-lock.ts";
 import { buildIncompleteReport } from "./report.ts";
-import { parseNpmLock } from "./npm-lock.ts";
+import { parseLegacyNpmLock, parseNpmLock } from "./npm-lock.ts";
 import { scanWithAdvisoryFallback, type AdvisoryScanOptions } from "./advisory-scan.ts";
 import type { AuditReport } from "./types.ts";
 import { parsePythonRequirements } from "./python-requirements.ts";
@@ -48,6 +48,15 @@ export async function scanNpmLockText(
   let lock: unknown;
   try {
     lock = JSON.parse(lockText);
+    if (lock && typeof lock === "object" && "lockfileVersion" in lock && lock.lockfileVersion === 1 && "dependencies" in lock) {
+      try {
+        packages = parseLegacyNpmLock(lock, maxPackages);
+      } catch (error) {
+        if (/package limit/.test(readableError(error))) throw new LockfileInputError(readableError(error));
+        return buildIncompleteReport(targetName, 0, readableError(error), undefined, "npm lockfile v1", undefined, "npm");
+      }
+      return scanWithAdvisoryFallback(packages, targetName, options);
+    }
     packages = parseNpmLock(lock);
   } catch (error) {
     const message = error instanceof SyntaxError

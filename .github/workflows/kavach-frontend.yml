@@ -28,6 +28,9 @@ on:
       expected:
         description: Optional CSS selector to find after clicking
         default: ""
+      required_checks:
+        description: Optional JSON configuration for required npm scripts and a local API check
+        default: "{}"
 
 permissions:
   contents: read
@@ -52,6 +55,7 @@ jobs:
       SMOKE_READY: ${{ inputs.ready }}
       SMOKE_CLICK: ${{ inputs.click }}
       SMOKE_EXPECTED: ${{ inputs.expected }}
+      REQUIRED_CHECKS: ${{ inputs.required_checks }}
       CI: "true"
     steps:
       - uses: actions/checkout@v7
@@ -96,8 +100,20 @@ jobs:
           }
           if (!/^\/(?!\/)[^\\\u0000-\u001f]*$/.test(SMOKE_PAGE) || !SMOKE_READY.trim() ||
             Boolean(SMOKE_CLICK.trim()) !== Boolean(SMOKE_EXPECTED.trim())) throw new Error('Invalid smoke check configuration');
+          const { scripts = '', apiPath = '', apiExpected = '' } = JSON.parse(process.env.REQUIRED_CHECKS);
+          if (typeof scripts !== 'string' || (scripts && !scripts.split(',').every(name => ['test', 'typecheck', 'lint'].includes(name))) ||
+            typeof apiPath !== 'string' || (apiPath && (apiPath.length > 200 || !/^\/(?!\/)[^\\\s#]*$/.test(apiPath))) ||
+            typeof apiExpected !== 'string' || apiExpected.length > 160 || (apiExpected && !apiPath)) {
+            throw new Error('Invalid required check configuration');
+          }
+          require('node:fs').appendFileSync(process.env.GITHUB_ENV, [
+            'REQUIRE_TEST=' + scripts.split(',').includes('test'),
+            'REQUIRE_TYPECHECK=' + scripts.split(',').includes('typecheck'),
+            'REQUIRE_LINT=' + scripts.split(',').includes('lint'),
+          ].join('\n') + '\n');
           NODE
       - name: Install dependencies
+        id: install
         working-directory: ${{ inputs.project }}
         run: |
           if [ "$PHASE" = upgrade ]; then
@@ -167,6 +183,27 @@ jobs:
               catch (error) { if (Date.now() > deadline) throw error; }
               await new Promise(resolve => setTimeout(resolve, 250));
             }
+            const { apiPath, apiExpected } = JSON.parse(process.env.REQUIRED_CHECKS);
+            if (apiPath) {
+              const response = await fetch(new URL(apiPath, origin), { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+              let passed = response.ok;
+              if (passed && apiExpected) {
+                const reader = response.body?.getReader();
+                let text = '';
+                const decoder = new TextDecoder();
+                try {
+                  while (reader && text.length < 65536 && !text.includes(apiExpected)) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    text += decoder.decode(value, { stream: true }).slice(0, 65536 - text.length);
+                  }
+                  passed = text.includes(apiExpected);
+                } finally { await reader?.cancel(); }
+              }
+              await response.body?.cancel().catch(() => {});
+              if (!passed) console.error('API check received HTTP ' + response.status + ' or lacked the expected text');
+              appendFileSync(process.env.GITHUB_OUTPUT, 'api_result=' + (passed ? 'passed' : 'assertion-failed') + '\n');
+            }
             const browser = await chromium.launch({ channel: 'chrome' });
             try {
               const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -201,3 +238,27 @@ jobs:
         env:
           SMOKE_RESULT: ${{ steps.browser.outputs.result }}
         run: test "$SMOKE_RESULT" = passed
+      - name: Required API check
+        if: ${{ !cancelled() && steps.browser.outputs.api_result != '' }}
+        env:
+          API_RESULT: ${{ steps.browser.outputs.api_result }}
+        run: test "$API_RESULT" = passed
+      - name: Required npm test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && env.REQUIRE_TEST == 'true' }}
+        working-directory: ${{ inputs.project }}
+        timeout-minutes: 3
+        run: npm --ignore-scripts run test
+      - name: Required npm typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && env.REQUIRE_TYPECHECK == 'true' }}
+        working-directory: ${{ inputs.project }}
+        timeout-minutes: 3
+        run: npm --ignore-scripts run typecheck
+      - name: Required npm lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && env.REQUIRE_LINT == 'true' }}
+        working-directory: ${{ inputs.project }}
+        timeout-minutes: 3
+        run: npm --ignore-scripts run lint
+      - name: Verify installed dependency tree
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: ${{ inputs.project }}
+        run: npm ls --all --omit=optional

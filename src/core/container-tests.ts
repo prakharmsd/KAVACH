@@ -5,6 +5,7 @@ import type { CheckScript } from "./project-check.ts";
 type Docker = (args: string[], input?: string, label?: string) => string;
 type Snapshot = Record<string, string | { base64: string }>;
 const buildAssets = /\.(?:html|css|scss|sass|less|svg|png|jpe?g|gif|webp|ico|avif|woff2?|ttf|otf)$/i;
+const integrationAssets = /\.(?:sql|graphql|gql)$/i;
 
 export async function collectTestFiles(root: string, script: CheckScript = "test") {
   const files: Snapshot = Object.create(null);
@@ -15,7 +16,7 @@ export async function collectTestFiles(root: string, script: CheckScript = "test
       if (item.name.startsWith(".") || ["node_modules","reports","dist","coverage","build"].includes(item.name)) continue;
       const file = path.join(dir,item.name);
       if (item.isDirectory()) await walk(file);
-      const asset = script === "build" && buildAssets.test(item.name);
+      const asset = (script === "build" && buildAssets.test(item.name)) || integrationAssets.test(item.name);
       if (!item.isFile() || (!asset && !/\.(?:[cm]?[jt]sx?|json)$/.test(item.name))) continue;
       const rel = path.relative(root,file).split(path.sep).join("/");
       if (["package-lock.json","package.json"].includes(rel)) continue;

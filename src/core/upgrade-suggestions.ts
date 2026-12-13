@@ -3,13 +3,14 @@ import { fixedVersionsFor } from "./report.ts";
 import type { PackageScan } from "./types.ts";
 import type { StoredScanRecord } from "./scan-history.ts";
 
-export interface UpgradeChoice { name: string; to: string }
+export interface UpgradeChoice { name: string; to: string; findingPath?: string }
 export interface DependencyStep { name: string; version?: string }
 export interface FindingGuidance {
   relationship: "direct" | "transitive";
   parents: string[];
   registryParents?: Record<string, string>;
   chains?: DependencyStep[][];
+  workspaceDirect?: string[];
 }
 
 export interface ParentTrialQuery { finding?: string | string[]; parent?: string | string[]; target?: string | string[] }
@@ -27,7 +28,7 @@ export function parentTrialChoice(scan: ParentTrialScan, { finding, parent, targ
   const guidance = reports && Object.hasOwn(reports, finding) ? reports[finding] : undefined;
   const pins = guidance?.relationship === "transitive" ? guidance.registryParents : undefined;
   const installed = pins && Object.hasOwn(pins, parent) ? pins[parent] : undefined;
-  return installed && semver.valid(installed) && semver.compare(target, installed) > 0 ? { name: parent, to: target } : undefined;
+  return installed && semver.valid(installed) && semver.compare(target, installed) > 0 ? { name: parent, to: target, findingPath: finding } : undefined;
 }
 
 export function npmFixCandidates(finding: PackageScan) {
@@ -63,6 +64,29 @@ function resolvedDependency(packages: Record<string, unknown>, from: string, nam
   }
 }
 
+export function installedDependencyScope(lock: unknown, target: string) {
+  const packages = record(record(lock).packages);
+  const root = `node_modules/${target}`;
+  const visited = new Set(Object.hasOwn(packages, root) ? [root] : []);
+  const pending = [...visited];
+  let edges = 0;
+  for (let index = 0; index < pending.length; index++) {
+    const location = pending[index];
+    const entry = record(packages[location]);
+    for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+      for (const name of Object.keys(record(entry[field]))) {
+        if (++edges > 100_000) return undefined;
+        const child = resolvedDependency(packages, field === "peerDependencies" ? parentScope(location) : location, name);
+        if (child && !visited.has(child)) {
+          visited.add(child);
+          pending.push(child);
+        }
+      }
+    }
+  }
+  return visited;
+}
+
 function resolvedChain(start: string, finding: PackageScan["package"], next: Map<string, string>, packages: Record<string, unknown>) {
   const steps: DependencyStep[] = [];
   // A limited number of full paths is more useful than truncating a path and mislabeling its endpoints.
@@ -94,6 +118,29 @@ export function npmFindingGuidance(lock: unknown, findings: PackageScan[]): Reco
   const names = (entry: unknown, fields: string[]) => fields.flatMap(field => Object.keys(record(record(entry)[field])));
   const direct = new Map(names(packages[""], ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"])
     .map(name => [`node_modules/${name}`, name]));
+  const workspaceOwners = new Map<string, Set<string>>();
+  const rootWorkspaceConfig = record(packages[""]).workspaces;
+  if (Array.isArray(rootWorkspaceConfig)) {
+    const locations = new Set(Object.entries(packages).flatMap(([key, value]) => {
+      const entry = record(value);
+      return key.startsWith("node_modules/") && entry.link === true && typeof entry.resolved === "string" &&
+        /^(?:[\w@.-]+\/)*[\w@.-]+$/.test(entry.resolved) &&
+        !entry.resolved.split("/").some(part => [".", "..", "node_modules"].includes(part)) &&
+        Object.hasOwn(packages, entry.resolved) ? [entry.resolved] : [];
+    }));
+    let workspaceEdges = 0;
+    for (const location of locations) {
+      for (const name of new Set(names(packages[location], ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]))) {
+        if (++workspaceEdges > 100_000) break;
+        const installed = resolvedDependency(packages, location, name);
+        if (!installed) continue;
+        const owners = workspaceOwners.get(installed) ?? new Set<string>();
+        owners.add(location);
+        workspaceOwners.set(installed, owners);
+      }
+      if (workspaceEdges > 100_000) break;
+    }
+  }
   const publicPins = new Map<string, string>();
   for (const [location, name] of direct) {
     const entry = record(packages[location]);
@@ -118,7 +165,9 @@ export function npmFindingGuidance(lock: unknown, findings: PackageScan[]): Reco
   }
   let visits = 0;
   return Object.fromEntries(findings.map(({ package: pkg }) => {
-    if (direct.has(pkg.path)) return [pkg.path, { relationship: "direct", parents: [] } satisfies FindingGuidance];
+    const workspaceDirect = [...(workspaceOwners.get(pkg.path) ?? [])].sort().slice(0, 20);
+    const ownership = workspaceDirect.length ? { workspaceDirect } : {};
+    if (direct.has(pkg.path)) return [pkg.path, { relationship: "direct", parents: [], ...ownership } satisfies FindingGuidance];
     const parents = new Map<string, string>();
     const queue = [pkg.path];
     const visited = new Set(queue);
@@ -137,7 +186,7 @@ export function npmFindingGuidance(lock: unknown, findings: PackageScan[]): Reco
       return chain ? [chain] : [];
     });
     const registryParents = Object.fromEntries(ordered.filter(name => publicPins.has(name)).slice(0, 8).map(name => [name, publicPins.get(name)!]));
-    return [pkg.path, { relationship: "transitive", parents: ordered,
+    return [pkg.path, { relationship: "transitive", parents: ordered, ...ownership,
       ...(chains.length ? { chains } : {}),
       ...(Object.keys(registryParents).length ? { registryParents } : {}) } satisfies FindingGuidance];
   }));

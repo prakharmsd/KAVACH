@@ -2,9 +2,20 @@ import semver from "semver";
 
 export const browserSmokeStep = "Browser smoke check";
 export const browserOutcomeStep = "Confirm browser check outcome";
+export const dependencyTreeStep = "Verify installed dependency tree";
+export const apiOutcomeStep = "Required API check";
+export const requiredScriptSteps = { test: "Required npm test", typecheck: "Required npm typecheck", lint: "Required npm lint" } as const;
+
+export function requiredCiChecks(scripts?: string, apiPath?: string) {
+  return [...Object.entries(requiredScriptSteps).filter(([name]) => scripts?.split(",").includes(name)).map(([, label]) => label),
+    ...(apiPath ? [apiOutcomeStep] : [])];
+}
 
 export function ciInputs(input: Record<string, unknown>) {
-  const { repo, ref, project, name, to, page, ready, click, expected, checkTitle } = input;
+  const { repo, ref, project, name, to, page, ready, click, expected, checkTitle, scripts, apiPath, apiExpected } = input;
+  if ((scripts !== undefined && (typeof scripts !== "string" || scripts.split(",").some(script => !Object.hasOwn(requiredScriptSteps, script)))) ||
+    (apiPath !== undefined && (typeof apiPath !== "string" || apiPath.length > 200 || !/^\/(?!\/)[^\\\s#]*$/.test(apiPath))) ||
+    (apiExpected !== undefined && (!apiPath || typeof apiExpected !== "string" || apiExpected.length > 160 || /[\u0000-\u001f\u007f]/.test(apiExpected)))) return null;
   if (input.approved !== true || typeof repo !== "string" || !/^[a-z\d-]+\/[a-z\d_.-]+$/i.test(repo)
     || typeof ref !== "string" || !/^[a-z\d][a-z\d._/-]{0,199}$/i.test(ref)
     || typeof project !== "string" || (project !== "." && !project.split("/").every(segment => /^[a-z\d_-][a-z\d_.-]*$/i.test(segment)))
@@ -16,17 +27,20 @@ export function ciInputs(input: Record<string, unknown>) {
     || (checkTitle !== undefined && (typeof checkTitle !== "string" || !checkTitle.trim() || checkTitle.length > 80 || /[\u0000-\u001f\u007f]/.test(checkTitle)))) return null;
   return { repo, ref, project, name, to, page, ready: ready.trim(), click: click.trim(), expected: expected.trim(),
     ...(typeof checkTitle === "string" ? { checkTitle: checkTitle.trim() } : {}),
+    ...(typeof scripts === "string" ? { scripts: [...new Set(scripts.split(","))].sort().join(",") } : {}),
+    ...(typeof apiPath === "string" ? { apiPath, apiExpected: typeof apiExpected === "string" ? apiExpected : "" } : {}),
   };
 }
 
 export function ciChecks(jobs: { name: string; steps?: { name: string; conclusion: string | null }[] }[]) {
   return jobs.flatMap(job => ["baseline", "upgrade"].includes(job.name) ? (job.steps ?? [])
-    .filter(step => ["Verify scanned lockfile", "Install dependencies", "Upload installed lockfile", "Build frontend", browserSmokeStep, browserOutcomeStep].includes(step.name))
+    .filter(step => ["Verify scanned lockfile", "Install dependencies", "Upload installed lockfile", "Build frontend", browserSmokeStep,
+      browserOutcomeStep, dependencyTreeStep, apiOutcomeStep, ...Object.values(requiredScriptSteps)].includes(step.name))
     .map(step => ({ phase: job.name, check: step.name, result: step.conclusion ?? "pending" })) : []);
 }
 
-export type CiRun = NonNullable<ReturnType<typeof ciInputs>> & { id: number };
-export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected" | "checkTitle">;
+export type CiRun = NonNullable<ReturnType<typeof ciInputs>> & { id: number; findingPath?: string };
+export type CiProjectSettings = Pick<CiRun, "repo" | "ref" | "project" | "page" | "ready" | "click" | "expected" | "checkTitle" | "scripts" | "apiPath" | "apiExpected">;
 export type CiRunRecord = CiRun & {
   recordedAt: number;
   previous: (CiRun & { recordedAt: number })[];

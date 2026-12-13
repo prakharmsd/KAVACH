@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { browserCheckResult, browserOutcomeStep, browserSmokeStep, ciAttemptUrl, ciCheckLabel, ciDuration, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
+import { browserCheckResult, browserOutcomeStep, browserSmokeStep, ciAttemptUrl, ciCheckLabel, ciDuration, dependencyTreeStep, requiredCiChecks, requiredScriptSteps, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
 import type { UpgradeChoice } from "@/core/upgrade-suggestions";
 import { ciVerdict, preferredTrial, type UpgradeVerdict } from "@/core/upgrade-verdict";
 import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
-import { formatUpgradeReport, type UpgradeReport } from "@/core/upgrade-report";
+import { formatUpgradeEvidence, formatUpgradeReport, type UpgradeReport } from "@/core/upgrade-report";
 import { downloadMarkdown } from "./download-markdown";
 import { RegressionEvidence } from "./regression-evidence";
+import type { PackageSourceImpact } from "@/core/impact-analysis";
 import { UnifiedUpgradeEvidence } from "./unified-upgrade-evidence";
 import { pairedChecks, type CheckPair } from "@/core/unified-verdict";
 
@@ -74,6 +75,9 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const [advisory, setAdvisory] = useState<{ key: string; result?: CiAdvisoryEvidence; error?: string }>();
   const [retryAdvisories, setRetryAdvisories] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [sourceImpact, setSourceImpact] = useState<{ status: string; packages: PackageSourceImpact[] }>();
+  const [sourceError, setSourceError] = useState("");
+  const [sourceBusy, setSourceBusy] = useState(false);
   const [checkTitle, setCheckTitle] = useState(defaults?.checkTitle ?? "");
   const [targetedCheck, setTargetedCheck] = useState(Boolean(defaults?.checkTitle));
   const [checkFields, setCheckFields] = useState({ page: defaults?.page ?? "/", ready: defaults?.ready ?? "main",
@@ -142,7 +146,11 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
     setError("");
     setBusy(true);
     try {
-      const next = await ciRequest<CiRunRecord>({ ...Object.fromEntries(fields), action: "ci-start", scanId, approved: fields.has("approved") });
+      const scripts = fields.getAll("requiredScript").join(",") || undefined;
+      const apiPath = String(fields.get("apiPath") ?? "").trim() || undefined;
+      const apiExpected = String(fields.get("apiExpected") ?? "") || undefined;
+      const next = await ciRequest<CiRunRecord>({ ...Object.fromEntries(fields), scripts, apiPath, apiExpected,
+        findingPath: parentSelection?.findingPath, action: "ci-start", scanId, approved: fields.has("approved") });
       setStatus(undefined);
       setPollError("");
       setRetryAdvisories(0);
@@ -162,8 +170,10 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const visibleAdvisory = advisory?.key === evidenceKey ? advisory : undefined;
   const comparison = visibleAdvisory?.result;
   const compared = comparison?.status === "complete" ? comparison : undefined;
-  const securityNeedsReview = Boolean(compared?.remaining.length || compared?.introduced.length);
-  let verdict = current === "ci" && run ? ciVerdict(status, run.page, Boolean(run.click), Boolean(pollError), run.checkTitle) : docker?.verdict;
+  const securityNeedsReview = Boolean(compared?.remaining.length || compared?.introduced.length ||
+    run?.findingPath && comparison?.transitiveFinding?.status !== "cleared");
+  const required = requiredCiChecks(run?.scripts, run?.apiPath);
+  let verdict = current === "ci" && run ? ciVerdict(status, run.page, Boolean(run.click), Boolean(pollError), run.checkTitle, required) : docker?.verdict;
   if (verdict?.tone === "ready" && (current === "docker" || !compared || comparison?.to !== run?.to || securityNeedsReview)) {
     verdict = { ...verdict, tone: "inconclusive", title: "Inconclusive",
       reason: securityNeedsReview && current === "ci"
@@ -172,6 +182,8 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   }
   const plannedCiChecks = ["Verify scanned lockfile", "Install dependencies", "Build frontend", browserSmokeStep];
   if (status?.checks.some(check => check.check === browserOutcomeStep)) plannedCiChecks.push(browserOutcomeStep);
+  if (status?.checks.some(check => check.check === dependencyTreeStep)) plannedCiChecks.push(dependencyTreeStep);
+  plannedCiChecks.push(...required);
   const missingCiResult = status?.status === "completed" ? "Not run" : pollError ? "Unverified" : "Pending";
   const ciResult = (name: string, phase: string) => {
     const result = status?.checks.find(check => check.check === name && check.phase === phase)?.result;
@@ -198,11 +210,26 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
     setApproved(false);
     setCheckFields(fields => ({ ...fields, [field]: value }));
   }
+  async function inspectSource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const folder = String(new FormData(event.currentTarget).get("folder") ?? "").trim();
+    setSourceBusy(true);
+    setSourceImpact(undefined);
+    setSourceError("");
+    try {
+      setSourceImpact(await ciRequest({ action: "inspect-impact", scanId, folder }));
+    } catch (error) {
+      setSourceError(error instanceof Error ? error.message : "Could not inspect local source.");
+    } finally { setSourceBusy(false); }
+  }
   const exportable = current === "docker" ? dockerExport : run && verdict && status?.status === "completed" ? {
     project: run.repo + " · " + run.project, dependency: run.name, from: comparison?.from,
     to: comparison?.to ?? run.to,
     targetVerified: comparison?.to === run.to,
     verdict, commit: status.commit, attempt: status.runAttempt, runUrl, duration,
+    lockfiles: comparison?.lockfiles,
+    checkConfiguration: { page: run.page, ready: run.ready, click: run.click, expected: run.expected,
+      scripts: run.scripts, apiPath: run.apiPath, apiExpected: run.apiExpected },
     checks: status.checks.map(check => ({
       phase: check.phase === "baseline" ? "Before upgrade" : "After upgrade", name: ciCheckLabel(check.check, run.checkTitle),
       result: check.result === "pending" ? "No result recorded" : labels[check.result] ?? check.result,
@@ -222,7 +249,8 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
           report = { ...report, diffNote: "The saved dependency diff could not be loaded when this report was exported." };
         }
       }
-      downloadMarkdown(formatUpgradeReport(report), filename);
+      if (filename.endsWith(".json")) downloadMarkdown(formatUpgradeEvidence(report), filename, "application/json;charset=utf-8");
+      else downloadMarkdown(formatUpgradeReport(report), filename);
     } finally { setExporting(false); }
   }
   return <>
@@ -235,6 +263,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
         {verdict.coverage && <p>{verdict.coverage}</p>}
         {current === "ci" && run && <UnifiedUpgradeEvidence requested={run.to} installed={comparison?.to}
           comparison={comparison} checks={ciCheckPairs}
+          outsideDependencyScope={comparison?.outsideDependencyScope} transitiveFinding={comparison?.transitiveFinding}
           advisoryNote={visibleAdvisory?.error ?? (comparison?.status === "incomplete" ? comparison.reason :
             artifactsReady ? "Checking both installed lockfiles…" : "Verified lockfiles from both phases are required.")}
           retry={artifactsReady && visibleAdvisory ? () => setRetryAdvisories(count => count + 1) : undefined} />}
@@ -253,6 +282,24 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
       <button type="button" className="secondary-button" disabled={Boolean(busyOrWaiting)} onClick={editSuggestedCheck}>
         {targetedCheck ? "Review or edit project check" : "Edit suggested project check"}
       </button>
+      <details>
+        <summary>Find source references for this scan</summary>
+        <form className="trial-form" onSubmit={inspectSource}>
+          <label className="project-name-field">Local project folder<input name="folder" required placeholder="Folder containing the scanned lockfile" /></label>
+          <button className="secondary-button" disabled={sourceBusy}>{sourceBusy ? "Reading source…" : "Find references"}</button>
+        </form>
+        {sourceError && <p role="alert">{sourceError}</p>}
+        {sourceImpact && <div aria-live="polite">
+          {sourceImpact.status === "partial" && <p>Some files could not be inspected.</p>}
+          {sourceImpact.packages.length ? <>
+            <p>Choose a behavior that uses one of these files and verify it before and after the upgrade.</p>
+            <ul>{sourceImpact.packages.map(item => <li key={item.packageName}>
+              <strong>{item.packageName}</strong> · {item.referenceCount} static references
+              <ul>{item.sourceFiles.map(file => <li key={file}><code>{file}</code></li>)}</ul>
+            </li>)}</ul>
+          </> : <p>No matching static imports were found. Indirect or runtime usage may still exist.</p>}
+        </div>}
+      </details>
     </section>}
     {current === "ci" && run?.checkTitle && <section className="local-results" aria-labelledby="approved-check-title">
       <h3 id="approved-check-title">{run.checkTitle}</h3>
@@ -265,6 +312,10 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
     {exportable && <button type="button" className="secondary-button" disabled={exporting || (current === "ci" && checkingAdvisories)}
       onClick={() => void exportDecision(exportable, `kavach-upgrade-${current === "ci" ? run?.id : scanId}.md`, current === "ci" ? diffPath : undefined)}>
       {exporting ? "Preparing report…" : current === "ci" && checkingAdvisories ? "Comparing advisories…" : "Download upgrade decision (Markdown)"}
+    </button>}
+    {exportable && <button type="button" className="secondary-button" disabled={exporting || (current === "ci" && checkingAdvisories)}
+      onClick={() => void exportDecision(exportable, `kavach-upgrade-${current === "ci" ? run?.id : scanId}.json`, current === "ci" ? diffPath : undefined)}>
+      Download upgrade evidence (JSON)
     </button>}
     {current === "ci" && diffPath && <p><a href={diffPath}>Download dependency diff</a></p>}
     {current === "ci" && status && <div className="ci-progress">
@@ -319,8 +370,17 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
           value={checkFields.click} onChange={event => editCheckField("click", event.currentTarget.value)} /></label>
         <label className="project-name-field">Element to show after click (CSS selector)<input name="expected" required={Boolean(checkFields.click.trim())}
           value={checkFields.expected} onChange={event => editCheckField("expected", event.currentTarget.value)} /></label>
+        <fieldset className="trial-folder" onChange={() => setApproved(false)}>
+          <legend>Additional required checks</legend>
+          {Object.keys(requiredScriptSteps).map(script => <label key={script} className="trial-consent">
+            <input type="checkbox" name="requiredScript" value={script} defaultChecked={defaults?.scripts?.split(",").includes(script)} /> npm run {script}
+          </label>)}
+          <label className="project-name-field">Local preview API path (optional)<input name="apiPath" maxLength={200} placeholder="/api/health" defaultValue={defaults?.apiPath} />
+            <small>Requires HTTP 2xx from the Vite preview on both versions. Use a local endpoint that needs no credentials.</small></label>
+          <label className="project-name-field">Expected response text (optional)<input name="apiExpected" maxLength={160} defaultValue={defaults?.apiExpected} /></label>
+        </fieldset>
         <label className="trial-consent"><input type="checkbox" name="approved" required checked={approved} onChange={event => setApproved(event.currentTarget.checked)} />
-          {targetedCheck ? " I approve running this check before and after the upgrade on GitHub Actions." : " Run the selected repository’s build and browser checks on GitHub Actions."}</label>
+          {" I approve running the configured checks before and after the upgrade on GitHub Actions."}</label>
         <button type="submit" className="primary-button">{busy ? "Starting CI trial…" : targetedCheck ? "Run approved check before and after" : "Run build and browser checks in CI"}</button>
       </fieldset>
       {error && <p role="alert">{error}</p>}
