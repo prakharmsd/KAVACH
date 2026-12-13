@@ -12,6 +12,7 @@ import { readProjectFile } from "@/core/project-check";
 import { parseNpmLock } from "@/core/npm-lock";
 import { dependencyDiff } from "@/core/dependency-diff";
 import { RegressionEvidence } from "./regression-evidence";
+import { HistoricalEstimate } from "./historical-estimate";
 import { pairedChecks } from "@/core/unified-verdict";
 
 interface ScanContext {
@@ -59,6 +60,7 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
     };
   }
   const script = saved?.report.checkScript ?? (saved?.report.testChecks?.planned ? "test" : undefined);
+  const historicalEstimate = !saved?.report.checkScript || script === "test";
   const command = script === "test" ? "npm test" : script ? `npm run ${script}` : undefined;
   const dockerCheck = (name: string) => {
     const step = saved?.report.checks.find(check => check.name === name);
@@ -71,8 +73,10 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
       name: command, before: dockerCheck("baseline " + command), after: dockerCheck("upgrade " + command),
     }], "Not run") : [],
     evidence: <>
-      <h3>{result.headline}</h3><p>{result.upgrade}</p>
-      <p>{result.tests} {result.basis}</p>
+      {!historicalEstimate && <h3>{result.headline}</h3>}
+      <p>{result.upgrade}</p>
+      <p>{result.tests}</p>
+      {historicalEstimate ? <HistoricalEstimate headline={result.headline} basis={result.basis} /> : <p>{result.basis}</p>}
       {saved.report.error && <p>{saved.report.error}</p>}
       <RegressionEvidence verdict={dockerVerdict(saved.report)} checks={saved.report.checks.map(check => ({
         phase: check.name.startsWith("baseline ") ? "Before" : check.name.startsWith("upgrade ") ? "After" : "Setup",
@@ -110,7 +114,6 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
     {scan.fileName === "package-lock.json" && <div className="scan-file-choice">
       <strong>Choose where to run the upgrade checks</strong>
       <span>Automatic upgrade checks require Docker for local trials. A configured GitHub Actions workflow can run Vite builds and browser checks remotely. Vulnerability scanning works without Docker.</span>
-      <span>A compatibility percentage also requires passing project tests and at least three comparable recorded upgrade outcomes.</span>
     </div>}
     {scan.fileName === "package-lock.json" && (scan.verifiedInput && scan.id ?
       <details><summary>Run an automated Docker trial</summary>

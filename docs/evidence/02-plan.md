@@ -68,8 +68,8 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **Combine the advisory and compatibility verdicts.** Show requested and verified installed versions, advisory changes, and named before-and-after check outcomes in the same card. Mark advisory clearance unverified when the runner provides no comparison.
 - [x] **Merge the unified verdict.** [PR #7](https://github.com/prakharmsd/KAVACH/pull/7) merged after hosted CI and the required Footer Credit check passed.
 - [x] **Verify the comparison on Land Acquisition.** Vite 6.4.4 and 6.4.6 passed the same build and Administrator sign-in form checks against Vite 5.4.21 on commit `abda2ce`. Verified lockfiles showed 31 dependency changes and nine cleared advisories for each. KAVACH ranked 6.4.6 first because 6.4.4 introduced an advisory. Both retained the same transitive source-map-js finding. [6.4.4 run](https://github.com/prakharmsd/Land_Acquisition_Platform/actions/runs/49015209399) · [6.4.6 run](https://github.com/prakharmsd/Land_Acquisition_Platform/actions/runs/49015212330)
-- [ ] **Add a browser test of KAVACH itself.** Reuse Playwright with offline saved fixtures. Open a scan, compare candidates, inspect the verdict and first regression, and download the report without requiring GitHub sign-in or registry access.
-- [ ] **Refresh the evidence pack and release.** Include the real comparison, History exports, offline replay, browser test, and final hosted CI. Verify the release candidate from a clean checkout, review public evidence for private data, publish a fresh tag, and verify links while signed out.
+- [x] **Add a browser test of KAVACH itself.** Playwright opens a saved fixture scan, verifies the candidate ranking and first regression, and downloads the Markdown report without GitHub sign-in or registry access.
+- [x] **Refresh the evidence pack and release.** [KAVACH v0.2.0](https://github.com/prakharmsd/KAVACH/releases/tag/v0.2.0) includes the real comparison, History exports, offline replay, and browser test. The clean checkout and [hosted CI](https://github.com/prakharmsd/KAVACH/actions/runs/49016810405) passed. The release, source ZIP, and evidence links were verified without GitHub credentials.
 
 ## Supporting checks
 
@@ -88,10 +88,11 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [ ] **Explain suggested checks.** Link a suggestion to relevant source references from the existing impact analysis and explain why that behavior matters.
 - [ ] **Export portable verification evidence.** Add versioned JSON with the commit, both lockfile digests, check settings, and results for use in CI and offline replay.
 - [ ] **Deepen npm support.** Test workspaces, peer dependency layouts, and runtime versus development dependency impact.
-- [ ] **Move the historical compatibility estimate into Advanced.** Show the sample size and what makes outcomes comparable.
+- [x] **Move the historical compatibility estimate into Advanced.** Put the estimate and its sample-size explanation in a collapsed disclosure on saved Docker and CLI trial views.
 - [ ] Finish and verify the BlogHub Next.js CI preset.
 - [ ] Verify live GitHub rerun history, a scheduled run, and the GitLab template on a real runner.
-- [ ] Finish footer touch-device verification.
+- [x] Verify footer touch interaction in Chrome with Pixel 7 emulation. The first tap opens both profile links and an outside tap closes the preview.
+- [ ] Verify footer touch interaction on a physical phone.
 - [ ] Expand dependency formats, targeted migration rules, and upgrade verification across project types.
 
 ## Super optional
