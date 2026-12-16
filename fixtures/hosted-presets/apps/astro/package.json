@@ -1,0 +1,14 @@
+{
+  "name": "kavach-hosted-astro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build"
+  },
+  "dependencies": {
+    "@astrojs/node": "9.5.1",
+    "astro": "5.18.0",
+    "is-number": "6.0.0"
+  }
+}
