@@ -93,7 +93,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **Expand targeted migrations and project fixtures.** Propose the minimatch v10 named import for the supported older versions and copy bounded SQL and GraphQL fixtures into offline Docker checks.
 - [x] Add hosted npm workspace trials and runtime versus development dependency labels. Trials bind the selected workspace and its resolved package location to the verified root lockfiles. Findings use npm lockfile scope labels to distinguish runtime, development-only, and optional or mixed entries.
 - [x] Verify the workspace upgrade flow on Docker Desktop’s Linux engine. On December 16, 2026, a disposable `packages/web` workspace passed `npm test` before and after upgrading `uuid` from 8.3.1 to 8.3.2. KAVACH returned `project-tests-passed`.
-- [ ] Verify workspace upgrade flow on a live hosted target. Deployed runtime reachability remains follow-up work.
+- [x] Verify workspace upgrade flow on GitHub Actions. The selected Vite workspace resolved `is-number` 7.0.0 and both sibling workspaces stayed on 6.0.0. Before-and-after builds, browser checks, and the required HTTP assertion passed. [Hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/49801564516)
 - [x] Add local Docker workspace selection, static runtime import traces from a project entry, Gradle buildscript lock scanning, an lru-cache v9 import proposal, and Astro, Svelte, and Vue build snapshot support.
 - [x] **Move the historical compatibility estimate into Advanced.** Put the estimate and its sample-size explanation in a collapsed disclosure on saved Docker and CLI trial views.
 - [x] Add a Next.js hosted trial preset for single-package npm projects. It builds the project and starts the production server on loopback for the same browser and optional API checks used for Vite.
@@ -104,9 +104,9 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] The owner verified the tap-to-ignite animation on a physical phone after the touch-input fallback was updated.
 - [x] Add read-only deno.lock v4/v5 npm scans and propose the rimraf v6 named import for the supported v4 migration.
 - [x] Add Yarn Classic v1 public-registry scans, lru-cache v6-to-v11 named import proposals, and a SvelteKit Node-adapter preset.
-- [ ] Verify the SvelteKit preset on a hosted target project.
+- [x] Verify the SvelteKit preset with the workspace fixture and `adapter-node` on GitHub Actions. Both builds, browser checks, and required HTTP assertions passed, and the uploaded lockfiles verified the selected workspace upgrade. [Hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/49801576483)
 - [x] Add read-only Gradle Maven-coordinate scans, minimatch v11 named import proposals, and an Astro standalone Node-adapter preset.
-- [ ] Verify the Astro preset on a hosted target project.
+- [x] Verify the Astro preset with the workspace fixture and the standalone Node adapter on GitHub Actions. Both builds, browser checks, and required HTTP assertions passed, and the uploaded lockfiles verified the selected workspace upgrade. [Hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/49801570692)
 - [ ] Expand dependency formats, targeted migration rules, and upgrade verification across additional project types.
 
 ## Super optional
