@@ -83,16 +83,35 @@ export function ciCandidate(run: CiRun & { recordedAt: number }, status: CiStatu
   };
 }
 
-export function dockerCandidate(id: string, recordedAt: number, trial: DashboardTrial): UpgradeCandidate | null {
+interface DockerCandidateEvidence {
+  resolved?: string;
+  comparison: AdvisoryComparison;
+  checks: CandidateCheck[];
+  contextKey?: string;
+}
+
+export function dockerCandidate(id: string, recordedAt: number, trial: DashboardTrial, evidence?: DockerCandidateEvidence): UpgradeCandidate | null {
   if (trial.status === "preview" || !trial.name || !trial.to || !Array.isArray(trial.checks) || !trial.checks.length) return null;
+  const advisory = evidence?.resolved === trial.to ? evidence.comparison : undefined;
+  const verdict = candidateVerdict(dockerVerdict(trial), trial.name, advisory);
+  if (evidence) {
+    verdict.coverage = (verdict.coverage ?? "") + " Administrator sign-in and the seeded project list were checked in a browser.";
+    if (verdict.tone === "ready" && evidence.checks.some(check => check.result !== "Passed")) {
+      verdict.tone = "inconclusive";
+      verdict.title = "Inconclusive";
+      verdict.reason = "A recorded browser check did not pass.";
+    }
+  }
   return {
     key: `trial.${id}`, name: trial.name, target: trial.to, baseline: trial.from || undefined,
-    resolved: trial.changes?.includes("package-lock.json") ? trial.to : undefined,
-    recordedAt, source: "Local Docker", context: `${trial.project} · ${trial.checkScript ? `npm ${trial.checkScript === "test" ? "test" : `run ${trial.checkScript}`}` : "Dependency trial"} · source revision unavailable`,
-    verdict: candidateVerdict(dockerVerdict(trial), trial.name),
-    checks: trial.checks.map(check => ({ name: check.name.replace(/^(baseline|upgrade) /, ""),
+    resolved: evidence ? evidence.resolved : trial.changes?.includes("package-lock.json") ? trial.to : undefined,
+    recordedAt, source: "Local Docker", context: `${trial.project} · ${trial.checkScript ? `npm ${trial.checkScript === "test" ? "test" : `run ${trial.checkScript}`}` : "Dependency trial"} · ${evidence?.contextKey ? "source snapshot recorded" : "source revision unavailable"}`,
+    contextKey: evidence?.contextKey,
+    advisory,
+    verdict,
+    checks: [...trial.checks.map<CandidateCheck>(check => ({ name: check.name.replace(/^(baseline|upgrade) /, ""),
       phase: check.name.startsWith("baseline ") ? "Before" : check.name.startsWith("upgrade ") ? "After" : "Setup",
-      result: check.exit === 0 ? "Passed" : check.exit === null ? "No exit status" : "Failed" })),
+      result: check.exit === 0 ? "Passed" : check.exit === null ? "No exit status" : "Failed" })), ...(evidence?.checks ?? [])],
     reportHref: `/history/trial.${id}`,
   };
 }

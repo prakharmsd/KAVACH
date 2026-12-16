@@ -1,24 +1,42 @@
 import path from "node:path";
-import { ciCandidate, compareCandidateGroups, dockerCandidate, type UpgradeCandidate } from "./candidate-comparison.ts";
+import { createHash } from "node:crypto";
+import { ciCandidate, compareCandidateGroups, dockerCandidate, type CandidateCheck, type UpgradeCandidate } from "./candidate-comparison.ts";
 import { dependencyDiff } from "./dependency-diff.ts";
 import { loadCiRun } from "./ci-upgrade-store.ts";
-import { savedDashboardTrial } from "./dashboard-trial.ts";
+import { savedDashboardTrial, type DashboardTrial } from "./dashboard-trial.ts";
 import { loadSavedCiEvidence } from "./local-history.ts";
-import { parseNpmLock } from "./npm-lock.ts";
+import { localTrialEvidence } from "./local-trial-evidence.ts";
+import { parseNpmLock, workspaceDependencyLocation } from "./npm-lock.ts";
 import { readProjectFile } from "./project-check.ts";
 import { loadStoredScan } from "./scan-history.ts";
 
 const maxLockfile = 8 * 1024 * 1024;
 const diffLines = (text: string) => text.split(/\r?\n/).filter(line => /^[+~-] /.test(line));
 
-async function addedDockerChanges(directory: string, id: string, result: UpgradeCandidate) {
-  if (!result.resolved) return result;
+async function savedDockerCandidate(directory: string, { id, recordedAt, report }: { id: string; recordedAt: number; report: DashboardTrial }) {
+  const result = dockerCandidate(id, recordedAt, report);
+  if (!result?.resolved) return result;
   const root = path.join(directory, "project-trials", id);
   try {
-    const [before, after] = await Promise.all([readProjectFile(path.join(root, "before", "package-lock.json"), maxLockfile),
-      readProjectFile(path.join(root, "after", "package-lock.json"), maxLockfile)]);
+    const [before, after, supplemental] = await Promise.all([readProjectFile(path.join(root, "before", "package-lock.json"), maxLockfile),
+      readProjectFile(path.join(root, "after", "package-lock.json"), maxLockfile), localTrialEvidence(root)]);
     const parse = (lock: string) => parseNpmLock(JSON.parse(lock.replace(/^\uFEFF/, "")));
-    return { ...result, dependencyChanges: diffLines(dependencyDiff(parse(before), parse(after))) };
+    const installed = parse(after);
+    const packages = Object.fromEntries(installed.map(pkg => [pkg.path, pkg]));
+    const location = workspaceDependencyLocation(packages, report.name, report.workspace);
+    const resolved = location && packages[location]?.name === report.name ? packages[location].version : undefined;
+    const dependencyChanges = diffLines(dependencyDiff(parse(before), installed));
+    if (!supplemental) return { ...result, resolved, dependencyChanges };
+    const checks = supplemental.checks.flatMap<CandidateCheck>(check => [
+      { name: check.name, phase: "Before", result: check.before },
+      { name: check.name, phase: "After", result: check.after },
+    ]);
+    const contextKey = /^[a-f0-9]{64}$/.test(supplemental.sourceDigest ?? "") ? JSON.stringify([
+      "local-docker", createHash("sha256").update(before).digest("hex"), supplemental.sourceDigest,
+      report.workspace, report.checkScript, supplemental.checks.map(check => check.name),
+    ]) : undefined;
+    const candidate = dockerCandidate(id, recordedAt, report, { resolved, comparison: supplemental.comparison, checks, contextKey });
+    return candidate && { ...candidate, dependencyChanges };
   } catch { return result; }
 }
 
@@ -39,10 +57,7 @@ export async function loadCandidateComparison(scanId: string, dir = path.resolve
       const diff = await readProjectFile(file, 2 * maxLockfile).catch(() => null);
       return diff ? { ...result, dependencyChanges: diffLines(diff) } : result;
     })),
-    Promise.all((docker ? [docker, ...docker.previous] : []).map(async entry => {
-      const result = dockerCandidate(entry.id, entry.recordedAt, entry.report);
-      return result ? addedDockerChanges(dir, entry.id, result) : null;
-    })),
+    Promise.all((docker ? [docker, ...docker.previous] : []).map(entry => savedDockerCandidate(dir, entry))),
   ]);
   const results = [...hostedResults, ...dockerResults].filter((item): item is UpgradeCandidate => item !== null);
   return { project: scan.report.target.name, groups: compareCandidateGroups(results),
