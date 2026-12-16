@@ -33,6 +33,16 @@ afterEach(async () => {
 });
 
 describe("read-only source import impact analysis", () => {
+  it("traces relative runtime imports while excluding type-only and disconnected references", async () => {
+    const root = await project();
+    await writeFile(path.join(root, "index.ts"), 'import "./service.js"; import type { Foo } from "@scope/tool";');
+    await writeFile(path.join(root, "service.ts"), 'export { run } from "demo-package";');
+    await writeFile(path.join(root, "unused.ts"), 'import "@scope/tool";');
+    const result = await analyzeVulnerablePackageImports(root, findings(), "scan", "index.ts");
+    expect(result.entry?.status).toBe("traced");
+    expect(result.packages.find(item => item.packageName === "demo-package")?.entryTrace).toEqual(["index.ts", "service.ts"]);
+    expect(result.packages.find(item => item.packageName === "@scope/tool")?.entryTrace).toBeUndefined();
+  });
   it("counts literal import forms and reports matching project-relative files", async () => {
     const root = await project();
     await mkdir(path.join(root, "src"), { recursive: true });

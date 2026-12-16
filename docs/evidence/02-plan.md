@@ -91,7 +91,9 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **Expand read-only npm coverage.** Scan public registry npm v1 lockfiles and show direct workspace ownership for v2/v3 findings. Trials still require v2/v3 evidence and workspace trials remain future work.
 - [x] **Expand targeted migrations and project fixtures.** Propose the minimatch v10 named import for the supported older versions and copy bounded SQL and GraphQL fixtures into offline Docker checks.
 - [x] Add hosted npm workspace trials and runtime versus development dependency labels. Trials bind the selected workspace and its resolved package location to the verified root lockfiles. Findings use npm lockfile scope labels to distinguish runtime, development-only, and optional or mixed entries.
-- [ ] Verify that workspace upgrade flow on a live hosted target. Local Docker workspace trials and deployed runtime reachability remain follow-up work.
+- [x] Verify the workspace upgrade flow on Docker Desktop’s Linux engine. On December 16, 2026, a disposable `packages/web` workspace passed `npm test` before and after upgrading `uuid` from 8.3.1 to 8.3.2. KAVACH returned `project-tests-passed`.
+- [ ] Verify workspace upgrade flow on a live hosted target. Deployed runtime reachability remains follow-up work.
+- [x] Add local Docker workspace selection, static runtime import traces from a project entry, Gradle buildscript lock scanning, an lru-cache v9 import proposal, and Astro, Svelte, and Vue build snapshot support.
 - [x] **Move the historical compatibility estimate into Advanced.** Put the estimate and its sample-size explanation in a collapsed disclosure on saved Docker and CLI trial views.
 - [x] Add a Next.js hosted trial preset for single-package npm projects. It builds the project and starts the production server on loopback for the same browser and optional API checks used for Vite.
 - [ ] Verify the Next.js preset in a hosted BlogHub trial with disposable data.

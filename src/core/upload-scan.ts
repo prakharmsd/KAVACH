@@ -103,8 +103,8 @@ export async function scanDependencyFileText(
   targetName: string,
   options: UploadedLockScanOptions = {},
 ): Promise<AuditReport> {
-  if (fileName === "gradle.lockfile") {
-    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("gradle.lockfile exceeds the maximum size");
+  if (fileName === "gradle.lockfile" || fileName === "buildscript-gradle.lockfile") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError(`${fileName} exceeds the maximum size`);
     let lock: ReturnType<typeof parseGradleLock>;
     try {
       lock = parseGradleLock(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);

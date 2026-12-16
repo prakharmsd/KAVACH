@@ -8,6 +8,7 @@ import { availableProjectChecks, matchingLockfile, projectCheckFlags, projectChe
 import { ciInputs } from "@/core/ci-upgrade";
 import { parentTrialChoice } from "@/core/upgrade-suggestions";
 import { analyzeVulnerablePackageImports } from "@/core/impact-analysis";
+import { workspaceManifests, workspacePath } from "@/core/docker-workspaces";
 import { dispatchCiRun, loadCiRun, readAndSaveCiStatus } from "@/core/ci-upgrade-store";
 import { recordDockerTrial } from "@/core/dashboard-trial";
 import { checkCiAdvisories } from "@/core/ci-advisory-evidence";
@@ -65,18 +66,25 @@ export async function POST(request: Request) {
   if (data.action === "inspect-impact") {
     try {
       await matchingLockfile(data.folder, scan.lockDigest);
-      const analysis = await analyzeVulnerablePackageImports(data.folder, scan.report, scan.id);
-      return Response.json({ status: analysis.analysisStatus, packages: analysis.packages.filter(item => item.referenceCount > 0)
+      const entry = typeof data.entry === "string" && data.entry.length <= 400 ? data.entry : undefined;
+      const analysis = await analyzeVulnerablePackageImports(data.folder, scan.report, scan.id, entry);
+      return Response.json({ status: analysis.analysisStatus, entry: analysis.entry, packages: analysis.packages.filter(item => item.referenceCount > 0)
         .slice(0, 20).map(item => ({ ...item, sourceFiles: item.sourceFiles.slice(0, 8) })) });
     } catch (error) {
       return fail(error instanceof Error && error.message.includes("differs from the saved scan") ? error.message :
         "Choose a readable local folder with the matching package-lock.json.", 400);
     }
   }
+  const workspace = data.workspace;
+  if (workspace !== undefined && (typeof workspace !== "string" || !workspacePath(workspace))) return fail("Enter a workspace path relative to the project folder.", 400);
   if (data.action === "inspect") {
     try {
-      await matchingLockfile(data.folder, scan.lockDigest);
-      const manifest = JSON.parse(await readProjectFile(path.join(data.folder, "package.json"), 1024 * 1024));
+      const lock = await matchingLockfile(data.folder, scan.lockDigest);
+      const rootManifest = JSON.parse(await readProjectFile(path.join(data.folder, "package.json"), 1024 * 1024));
+      if (rootManifest.workspaces && !workspace) return fail("Choose a workspace in this npm project.", 400);
+      const text = workspace && rootManifest.workspaces ? (await workspaceManifests(data.folder, JSON.parse(lock)))[workspace + "/package.json"] : undefined;
+      if (workspace && !text) return fail("The workspace is not linked in the scanned lockfile.", 400);
+      const manifest = text ? JSON.parse(text) : rootManifest;
       return Response.json({ checks: availableProjectChecks(manifest) });
     } catch (error) {
       const message = error instanceof Error && error.message.includes("differs from the saved scan")
@@ -93,7 +101,7 @@ export async function POST(request: Request) {
   try {
     try {
       await run(process.execPath, ["--experimental-strip-types", trialCli,
-        "run", data.folder, data.name, data.to, "--allow-container", projectCheckFlags[script]], {
+        "run", data.folder, data.name, data.to, "--allow-container", projectCheckFlags[script], ...(workspace ? ["--workspace=" + workspace] : [])], {
         env: { ...process.env, KAVACH_DASHBOARD_TRIAL_ID: id, KAVACH_SCAN_LOCK_DIGEST: scan.lockDigest },
         cwd: process.cwd(),
         windowsHide: true,

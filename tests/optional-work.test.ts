@@ -1,6 +1,8 @@
 import { it, expect, vi } from "vitest";
 import { migrateDefaultImport, namedMigrationExport } from "../src/core/default-import-migration";
 import { collectTestFiles, testPhase } from "../src/core/container-tests";
+import { checkWorkspaceManifest, workspacePath } from "../src/core/docker-workspaces";
+import { trialInput } from "../src/core/project-trial";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,6 +14,32 @@ it("rewrites only the matching runtime default import", () => {
   expect(migrateDefaultImport("import match from 'minimatch';", "minimatch", "minimatch")).toBe("import { minimatch as match } from 'minimatch';");
   expect(migrateDefaultImport("import type Cache from 'lru-cache';", "lru-cache", "LRUCache")).toContain("import type Cache");
   expect(namedMigrationExport("lru-cache", 6, 11)).toBe("LRUCache");
+  expect(namedMigrationExport("lru-cache", 6, 9)).toBe("LRUCache");
+});
+
+it("installs workspace manifests before disconnect and runs only the selected workspace script offline", () => {
+  const docker = vi.fn<(args: string[], input?: string, label?: string) => string>(() => "");
+  testPhase(docker, "baseline", "fixture", "{}", "{}", { "packages/web/Page.astro": "fixture" }, "build",
+    "packages/web", { "packages/web/package.json": "{}" });
+  const calls = docker.mock.calls;
+  expect(JSON.parse(calls[1][1] ?? "{}")).toHaveProperty(["packages/web/package.json"], "{}");
+  expect(calls.findIndex(([args]) => args[0] === "network")).toBeLessThan(
+    calls.findIndex(([args]) => args.includes("--workspace=./packages/web")));
+  expect(workspacePath("../outside")).toBe(false);
+  expect(() => checkWorkspaceManifest('{"dependencies":{"demo":"file:../other"}}')).toThrow(/public npm/);
+});
+
+it("uses the selected workspace's nested locked version for a Docker proposal", () => {
+  const workspace = "packages/web";
+  const lock = { lockfileVersion: 3, packages: {
+    [workspace]: { name: "web" },
+    "node_modules/web": { link: true, resolved: workspace },
+    "node_modules/tool": { version: "1.0.0" },
+    [workspace + "/node_modules/tool"]: { version: "2.0.0" },
+  } };
+  const manifest = { dependencies: { tool: "^2.0.0" } };
+  expect(trialInput(manifest, lock, "tool", "3.0.0", workspace, [workspace + "/package.json"]).from).toBe("2.0.0");
+  expect(() => trialInput(manifest, lock, "tool", "1.5.0", workspace, [workspace + "/package.json"])).toThrow(/newer/);
 });
 
 it("proposes the minimatch v10 named import and packs offline API integration fixtures", async () => {

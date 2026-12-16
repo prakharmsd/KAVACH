@@ -26,6 +26,7 @@ export async function savedLocalVerification(scanId: string, reportsDirectory = 
 }
 
 export interface DashboardTrial extends CompatibilitySummary {
+  workspace?: string;
   error: string;
   checks: { name: string; exit: number | null; diagnostic: string }[];
   changes: string[];

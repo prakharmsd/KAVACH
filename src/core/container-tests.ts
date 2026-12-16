@@ -4,7 +4,7 @@ import type { CheckScript } from "./project-check.ts";
 
 type Docker = (args: string[], input?: string, label?: string) => string;
 type Snapshot = Record<string, string | { base64: string }>;
-const buildAssets = /\.(?:html|css|scss|sass|less|svg|png|jpe?g|gif|webp|ico|avif|woff2?|ttf|otf)$/i;
+const buildAssets = /\.(?:astro|svelte|vue|html|css|scss|sass|less|svg|png|jpe?g|gif|webp|ico|avif|woff2?|ttf|otf)$/i;
 const integrationAssets = /\.(?:sql|graphql|gql)$/i;
 
 export async function collectTestFiles(root: string, script: CheckScript = "test") {
@@ -36,16 +36,17 @@ for(const [file,body] of Object.entries(JSON.parse(fs.readFileSync(0,"utf8")))){
 }`;
 
 // Each phase has a fresh filesystem. Project sources enter only after disconnection.
-export function testPhase(docker: Docker, phase: string, id: string, manifest: string, lock: string, files: Snapshot, script: CheckScript = "test") {
+export function testPhase(docker: Docker, phase: string, id: string, manifest: string, lock: string, files: Snapshot, script: CheckScript = "test",
+  workspace = "", manifests: Record<string, string> = {}) {
   try {
     // The project script may invoke npm binaries stored on this disposable filesystem.
     docker(["run","--detach","--name",id,"--network","bridge","--read-only","--user","1000:1000","--cap-drop=ALL","--security-opt=no-new-privileges","--pids-limit=128","--memory=1g","--cpus=1","--tmpfs","/tmp:rw,exec,nosuid,nodev,size=768m","-w","/tmp","-e","HOME=/tmp","node:24-bookworm-slim","sleep","600"]);
     const exec = ["exec","-i",id];
-    docker([...exec,"node","-e",unpack], JSON.stringify({"package.json":manifest,"package-lock.json":lock}));
+    docker([...exec,"node","-e",unpack], JSON.stringify({...manifests,"package.json":manifest,"package-lock.json":lock}));
     docker([...exec,"npm","ci","--ignore-scripts","--no-audit","--no-fund"], undefined, phase + " dependency install");
     docker(["network","disconnect","bridge",id]);
     docker([...exec,"node","-e",unpack], JSON.stringify(files));
     const command = script === "test" ? ["test"] : ["run", script];
-    docker([...exec,"npm","--ignore-scripts", ...command], undefined, phase + " npm " + command.join(" "));
+    docker([...exec,"npm","--ignore-scripts", ...(workspace ? ["--workspace=./" + workspace] : []), ...command], undefined, phase + " npm " + command.join(" "));
   } finally { docker(["rm","-f",id]); }
 }

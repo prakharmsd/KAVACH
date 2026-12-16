@@ -21,14 +21,16 @@ export function ProjectTrialForm({ scanId, digest, choices, parentSelection, con
   const [name, setName] = useState(parentSelection?.name ?? choices[0]?.name ?? "");
   const [version, setVersion] = useState(parentSelection?.to ?? choices[0]?.to ?? "");
   const [folder, setFolder] = useState("");
+  const [workspace, setWorkspace] = useState("");
   const [approved, setApproved] = useState(false);
   const [script, setScript] = useState<CheckScript>("test");
-  const [inspection, setInspection] = useState<{ folder: string; checks: CheckScript[]; error?: string }>();
+  const [inspection, setInspection] = useState<{ folder: string; workspace: string; checks: CheckScript[]; error?: string }>();
   const pathKey = "kavach:trial-folder:" + (digest ?? scanId);
   useEffect(() => {
     try { setFolder(sessionStorage.getItem(pathKey) ?? ""); } catch { /* Storage is optional. */ }
   }, [pathKey]);
   const folderPath = folder.trim().replace(/^"([^"]+)"$/, "$1");
+  const selectedWorkspace = workspace.trim();
   useEffect(() => {
     if (!folderPath) return;
     const controller = new AbortController();
@@ -36,20 +38,20 @@ export function ProjectTrialForm({ scanId, digest, choices, parentSelection, con
       try {
         const response = await fetch("/api/project-trials", {
           method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "inspect", scanId, folder: folderPath }), signal: controller.signal,
+          body: JSON.stringify({ action: "inspect", scanId, folder: folderPath, workspace: selectedWorkspace || undefined }), signal: controller.signal,
         });
         const result = await response.json() as { checks?: CheckScript[]; error?: string };
         if (controller.signal.aborted) return;
         const checks = response.ok ? result.checks ?? [] : [];
-        setInspection({ folder: folderPath, checks, error: result.error });
+        setInspection({ folder: folderPath, workspace: selectedWorkspace, checks, error: result.error });
         setScript(current => checks.includes(current) ? current : checks[0] ?? "test");
       } catch {
-        if (!controller.signal.aborted) setInspection({ folder: folderPath, checks: [], error: "Could not inspect the project folder." });
+        if (!controller.signal.aborted) setInspection({ folder: folderPath, workspace: selectedWorkspace, checks: [], error: "Could not inspect the project folder." });
       }
     }, 350);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [folderPath, scanId]);
-  const verified = inspection?.folder === folderPath ? inspection : undefined;
+  }, [folderPath, selectedWorkspace, scanId]);
+  const verified = inspection?.folder === folderPath && inspection.workspace === selectedWorkspace ? inspection : undefined;
   const canRun = verified?.checks.includes(script) ?? false;
   const selected = choices.find(choice => choice.name === name);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -60,7 +62,7 @@ export function ProjectTrialForm({ scanId, digest, choices, parentSelection, con
     setBusy(true); setMessage("Running the Docker trial. This may take several minutes.");
     try {
       const response = await fetch("/api/project-trials", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scanId, folder: folderPath, name: fields.get("name"), to: fields.get("to"), approved: fields.has("approved"), script }) });
+        body: JSON.stringify({ scanId, folder: folderPath, workspace: selectedWorkspace || undefined, name: fields.get("name"), to: fields.get("to"), approved: fields.has("approved"), script }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       setMessage("Trial finished. Its results appear in this panel.");
@@ -78,6 +80,10 @@ export function ProjectTrialForm({ scanId, digest, choices, parentSelection, con
     <p className="trial-hint">{selected?.to && version === selected.to ? "Target suggested from this scan’s advisories." : "Choose a newer exact version to test."} {!confirmed && "This older scan cannot confirm direct dependencies. Rescan to filter suggestions."}</p>
     <label className="project-name-field trial-folder">Local project folder<input name="folder" required value={folder} onChange={e => { setFolder(e.target.value); setApproved(false); }} placeholder="Paste the folder’s full path" />
       <small>In File Explorer, open the folder containing the scanned package-lock.json. Press <kbd>Alt+D</kbd>, then <kbd>Ctrl+C</kbd>, and paste the address here.</small></label>
+    <label className="project-name-field trial-folder">npm workspace path (optional)
+      <input value={workspace} maxLength={200} placeholder="packages/web" onChange={event => { setWorkspace(event.target.value); setApproved(false); }} />
+      <small>Enter a workspace path relative to the folder containing the shared lockfile.</small>
+    </label>
     {folderPath && <p className="trial-hint" role="status">{verified?.error ?? (verified
       ? verified.checks.length ? "Choose which project script to run before and after the upgrade." : "No test, build, typecheck, or lint script found in package.json."
       : "Checking package.json for available scripts…")}</p>}

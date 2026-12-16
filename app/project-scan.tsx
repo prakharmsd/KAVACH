@@ -42,7 +42,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form.get("lockfile");
     const projectName = String(form.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) {
-      setError("Choose package-lock.json, npm-shrinkwrap.json, deno.lock, yarn.lock, gradle.lockfile, packages.lock.json, composer.lock, Pipfile.lock, requirements.txt, Cargo.lock, Gemfile.lock, or go.sum to scan.");
+      setError("Choose a supported dependency file such as package-lock.json, yarn.lock, gradle.lockfile, or buildscript-gradle.lockfile.");
       return;
     }
     if (!dependencyFileNames.has(file.name)) {
