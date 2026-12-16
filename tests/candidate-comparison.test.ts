@@ -45,3 +45,18 @@ it("groups distinct targets by dependency and keeps a recorded regression as evi
   expect(compareCandidateGroups([ci, { ...ci, key: "older", recordedAt: 0 }, docker!, { ...ci, name: "other" }])
     .map(group => [group.name, group.candidates.map(candidate => candidate.target)])).toEqual([["tool", ["2.0.0", "2.1.0"]]]);
 });
+
+it("ranks local candidates only when the sign-in checks and exact installed advisory comparison support it", () => {
+  const trial = { project: "frontend", name: "tool", from: "1.0.0", to: "2.1.0", status: "project-builds-passed",
+    checkScript: "build" as const, error: "", changes: ["package-lock.json"],
+    compatibility: { count: 0, intact: 0, percent: null }, testChecks: { passed: 2, planned: 2 },
+    checks: [{ name: "baseline npm run build", exit: 0, diagnostic: "" }, { name: "upgrade npm run build", exit: 0, diagnostic: "" }] };
+  const checks = (["Before", "After"] as const).map(phase => ({ name: "Sign in", phase, result: "Passed" }));
+  const evidence = { resolved: trial.to, comparison: advisory, checks, contextKey: "same-source-and-baseline" };
+  const ready = { ...dockerCandidate("first", 1, trial, evidence)!, dependencyChanges: ["~ tool"] };
+  const introduced = { ...dockerCandidate("second", 2, { ...trial, to: "2.0.0" },
+    { ...evidence, resolved: "2.0.0", comparison: { ...advisory, introduced: advisory.cleared } })!, dependencyChanges: ["~ tool"] };
+  expect(ready.checks).toEqual(expect.arrayContaining(checks));
+  expect(smallestVerifiedUpgrade([ready, introduced])).toBe(ready);
+  expect(dockerCandidate("other", 3, trial, { ...evidence, resolved: "2.0.0" })?.verdict.tone).toBe("inconclusive");
+});

@@ -15,23 +15,8 @@ import { dependencyDiff } from "@/core/dependency-diff";
 import { RegressionEvidence } from "./regression-evidence";
 import { HistoricalEstimate } from "./historical-estimate";
 import { pairedChecks } from "@/core/unified-verdict";
-import type { AdvisoryComparison } from "@/core/upgrade-advisories";
 import { UnifiedUpgradeEvidence } from "./unified-upgrade-evidence";
-
-async function localTrialEvidence(id: string) {
-  const folder = path.resolve("reports", "project-trials", id);
-  const read = (name: string) => readProjectFile(path.join(folder, name), 256 * 1024).then(text => JSON.parse(text));
-  try {
-    const [signIn, comparison]: [{ phases: { phase: string; login: number; projects: number; visible: boolean }[] }, AdvisoryComparison] =
-      await Promise.all([read("local-sign-in.json"), read("local-advisories.json")]);
-    const before = signIn.phases.find(phase => phase.phase === "before");
-    const after = signIn.phases.find(phase => phase.phase === "after");
-    if (!before || !after) return undefined;
-    return { before, after, comparison };
-  } catch {
-    return undefined;
-  }
-}
+import { localTrialEvidence } from "@/core/local-trial-evidence";
 
 interface ScanContext {
   digest?: string;
@@ -111,7 +96,7 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
     </>,
   } : undefined;
   const supportsTrial = scan.fileName === "package-lock.json" && scan.verifiedInput && scan.id;
-  const supplemental = saved ? await localTrialEvidence(saved.id) : undefined;
+  const supplemental = saved ? await localTrialEvidence(path.resolve("reports", "project-trials", saved.id)) : undefined;
   return <section id="project-upgrade" className="panel project-scan-panel upgrade-panel" aria-labelledby="compatibility-title">
     <header className="upgrade-heading"><div><p className="section-kicker">UPGRADE TRIAL</p>
     <h2 id="compatibility-title">{scan.project}</h2></div>
@@ -126,10 +111,7 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
       <UnifiedUpgradeEvidence requested={saved.report.to} installed={dockerInstalled}
         comparison={supplemental.comparison}
         advisoryNote={supplemental.comparison.status === "incomplete" ? supplemental.comparison.reason : undefined}
-        checks={[
-          { name: "Administrator sign-in", before: supplemental.before.login === 200 ? "Passed" : "Failed", after: supplemental.after.login === 200 ? "Passed" : "Failed" },
-          { name: "Project list API and visible seeded row", before: supplemental.before.projects === 200 && supplemental.before.visible ? "Passed" : "Failed", after: supplemental.after.projects === 200 && supplemental.after.visible ? "Passed" : "Failed" },
-        ]} />
+        checks={supplemental.checks} />
     </section>}
     {supportsTrial
       ? <CiUpgradeForm key={scan.id} scanId={supportsTrial} saved={ciRun} settings={settings} suggestion={choices[0]} parentSelection={parentSelection} docker={docker} dockerExport={dockerExport}
