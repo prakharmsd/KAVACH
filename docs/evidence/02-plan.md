@@ -73,7 +73,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 
 ## Supporting checks
 
-- [ ] **Critical user flow.** Use disposable data to verify that signing in opens the Land Acquisition project list before and after the upgrade. Show when sign-in was unverified, including build-only trials.
+- [x] **Critical user flow.** On December 16, 2026, Playwright signed in against the Land Acquisition backend with a disposable SQLite database. Vite 5.4.21 and 6.4.4 both returned HTTP 200 for sign-in and project-list requests and showed the same seeded project. A fresh OSV comparison of the saved Docker lockfiles found nine cleared, two remaining, and one introduced advisory.
 - [x] **API or integration check.** The updated Vite workflow verifies HTTP 2xx and optional response text on the local preview in both phases. The workflow script passed a local success and expected-text failure test.
 - [x] **Dependency resolution and lockfile check.** The hosted workflow checks the installed npm tree, including peer dependency problems. The dashboard flags changes outside the upgraded dependency tree and verifies clearance of a selected transitive advisory across the installed lockfiles.
 - [x] **Project-defined required checks.** The GitHub Actions trial can require the project's test, typecheck, or lint scripts and a local API assertion alongside its build and browser checks. Missing required evidence is inconclusive.
