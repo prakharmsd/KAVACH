@@ -9,6 +9,9 @@ interface BabelNode {
   source?: unknown;
   argument?: unknown;
   literal?: unknown;
+  moduleReference?: { type: string; expression?: unknown };
+  quasis?: { value?: { cooked?: string | null } }[];
+  expressions?: unknown[];
   arguments?: unknown[];
   callee?: unknown;
   object?: unknown;
@@ -80,6 +83,9 @@ function sourcePackage(specifier: string): string | undefined {
 function moduleSpecifier(node: unknown): string | undefined {
   if (node === null || typeof node !== "object") return undefined;
   const literal = node as BabelNode;
+  if (literal.type === "TemplateLiteral" && literal.expressions?.length === 0 && literal.quasis?.length === 1) {
+    return literal.quasis[0].value?.cooked ?? undefined;
+  }
   return (literal.type === "StringLiteral" || literal.type === "Literal") && typeof literal.value === "string"
     ? literal.value
     : undefined;
@@ -104,6 +110,8 @@ function collectReferences(source: BabelNode, targets: Set<string>, runtimeRefer
       add(moduleSpecifier(current.source), current.importKind !== "type" && current.exportKind !== "type" && !allTypeSpecifiers);
     } else if (current.type === "ImportExpression") {
       add(moduleSpecifier(current.source));
+    } else if (current.type === "TSImportEqualsDeclaration" && current.moduleReference?.type === "TSExternalModuleReference") {
+      add(moduleSpecifier(current.moduleReference.expression), current.importKind !== "type");
     } else if (current.type === "TSImportType") {
       const argument = current.argument;
       if (argument !== null && typeof argument === "object") add(moduleSpecifier((argument as BabelNode).literal ?? argument), false);

@@ -12,6 +12,7 @@ export function namedMigrationExport(name: string, fromMajor: number, toMajor: n
   if (name === "lru-cache" && fromMajor === 6 && [9, 10, 11].includes(toMajor)) return "LRUCache";
   if (name === "mkdirp" && fromMajor === 1 && toMajor === 3) return "mkdirp";
   if (name === "rimraf" && fromMajor === 4 && (toMajor === 5 || toMajor === 6)) return "rimraf";
+  if (name === "glob" && fromMajor === 9 && toMajor === 10) return "glob";
   return undefined;
 }
 

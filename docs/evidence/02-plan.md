@@ -79,6 +79,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **Project-defined required checks.** The GitHub Actions trial can require the project's test, typecheck, or lint scripts and a local API assertion alongside its build and browser checks. Missing required evidence is inconclusive.
 - [x] Run a required API assertion on a live target. The Land Acquisition workflow authenticated against a disposable backend and checked the seeded project list before and after the Vite 5.4.21 → 6.4.6 upgrade. The full browser sign-in and project-list check also passed in both jobs. [Hosted run](https://github.com/prakharmsd/Land_Acquisition_Platform/actions/runs/49796898563)
 - [x] Verify a parent upgrade that clears a remaining transitive advisory. A Vite-scoped npm override upgraded PostCSS from 8.5.28 to 8.5.35 while holding Vite at 6.4.6. The installed `source-map-js` moved from 1.2.1 to 1.3.0 and the fresh OSV comparison cleared GHSA-68fv-2mgg-jv7q. The `semver` finding remained and no new advisory appeared. Production builds, browser sign-in, the seeded project list, and an authenticated API assertion passed locally on both versions.
+- [x] Investigate the remaining Land Acquisition `semver` finding. On top of the disposable PostCSS candidate, scoped overrides under `@babel/core` and `@babel/helper-compilation-targets` resolved `semver` at 6.3.2. OSV cleared GHSA-rfgr-cjwv-66j6 with zero remaining or introduced findings. Both production builds and the sign-in, seeded project list, and authenticated API checks passed locally.
 
 ## On hold until approved
 
@@ -98,7 +99,8 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **Move the historical compatibility estimate into Advanced.** Put the estimate and its sample-size explanation in a collapsed disclosure on saved Docker and CLI trial views.
 - [x] Add a Next.js hosted trial preset for single-package npm projects. It builds the project and starts the production server on loopback for the same browser and optional API checks used for Vite.
 - [ ] Verify the Next.js preset in a hosted BlogHub trial with disposable data.
-- [ ] Verify live GitHub rerun history, a scheduled run, and the GitLab template on a real runner.
+- [x] Verify live GitHub rerun history and scheduled CI. The hosted npm workspace trial passed on attempts 1 and 2 of the same run. The scheduled KAVACH validation job also passed. [Workspace rerun](https://github.com/prakharmsd/KAVACH/actions/runs/49801564516/attempts/2) · [Scheduled CI](https://github.com/prakharmsd/KAVACH/actions/runs/49393009928)
+- [ ] Verify the GitLab template on a Linux shell runner tagged `kavach-docker`. No configured GitLab project or runner is available in this workspace.
 - [x] Verify footer touch interaction in Chrome with Pixel 7 emulation. The first tap opens both profile links and an outside tap closes the preview.
 - [x] The owner verified the footer card opens on the first tap, both profile links work, and an outside tap dismisses the card on a physical phone.
 - [x] The owner verified the tap-to-ignite animation on a physical phone after the touch-input fallback was updated.
@@ -108,6 +110,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] Add read-only Gradle Maven-coordinate scans, minimatch v11 named import proposals, and an Astro standalone Node-adapter preset.
 - [x] Verify the Astro preset with the workspace fixture and the standalone Node adapter on GitHub Actions. Both builds, browser checks, and required HTTP assertions passed, and the uploaded lockfiles verified the selected workspace upgrade. [Hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/49801570692)
 - [ ] Expand dependency formats, targeted migration rules, and upgrade verification across additional project types.
+- [x] Accept Bundler's `gems.locked` in the scanner, propose a named import for `glob` 9 → 10, and extend static entry traces to TypeScript import-equals and dynamic imports with plain template literals.
 
 ## Super optional
 

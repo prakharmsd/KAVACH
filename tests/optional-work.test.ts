@@ -83,6 +83,12 @@ it("limits the rimraf named-import migration to a version pair with the promise-
   expect(migrateDefaultImport("import remove from 'rimraf';", "rimraf", "rimraf")).toBe("import { rimraf as remove } from 'rimraf';");
 });
 
+it("proposes the glob 9 to 10 named import while preserving its local binding", () => {
+  expect(namedMigrationExport("glob", 9, 10)).toBe("glob");
+  expect(namedMigrationExport("glob", 8, 10)).toBeUndefined();
+  expect(migrateDefaultImport("import matchFiles from 'glob';", "glob", "glob")).toBe("import { glob as matchFiles } from 'glob';");
+});
+
 it("detects and runs a typecheck-only project script after disconnecting networking", () => {
   expect(availableProjectChecks({ scripts: { typecheck: "tsc --noEmit" } })).toEqual(["typecheck"]);
   const docker = vi.fn<(args: string[], input?: string, label?: string) => string>(() => "");

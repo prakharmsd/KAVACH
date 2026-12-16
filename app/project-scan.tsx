@@ -139,7 +139,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
         {mode === "file" ? <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
           <span><strong>Select a dependency file</strong><small>npm, Yarn Classic, Deno npm pins, Gradle, NuGet, Composer, Pipenv, exact PyPI pins, Cargo, Bundler, or Go · up to 8 MiB</small></span>
-          <input name="lockfile" type="file" accept=".json,.txt,.lock,.lockfile,.sum,application/json,text/plain" required />
+          <input name="lockfile" type="file" accept=".json,.txt,.lock,.locked,.lockfile,.sum,application/json,text/plain" required />
         </label> : <>
           <label className="lockfile-picker"><span><strong>Select a project folder</strong>
             <small>Choose the project folder that contains your dependency file, such as package-lock.json. KAVACH also checks its subfolders.</small></span>
