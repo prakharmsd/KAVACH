@@ -7,6 +7,8 @@ interface SignInPhase {
   login: number;
   projects: number;
   visible: boolean;
+  api?: number;
+  build?: boolean;
 }
 
 export async function localTrialEvidence(folder: string) {
@@ -20,9 +22,15 @@ export async function localTrialEvidence(folder: string) {
     return {
       comparison, sourceDigest: signIn.sourceDigest,
       checks: [
+        ...(typeof before.build === "boolean" && typeof after.build === "boolean" ? [
+          { name: "Production build", before: before.build ? "Passed" : "Failed", after: after.build ? "Passed" : "Failed" },
+        ] : []),
         { name: "Administrator sign-in", before: before.login === 200 ? "Passed" : "Failed", after: after.login === 200 ? "Passed" : "Failed" },
         { name: "Project list API and visible seeded row", before: before.projects === 200 && before.visible ? "Passed" : "Failed",
           after: after.projects === 200 && after.visible ? "Passed" : "Failed" },
+        ...(typeof before.api === "number" && typeof after.api === "number" ? [
+          { name: "Authenticated project-list API", before: before.api === 200 ? "Passed" : "Failed", after: after.api === 200 ? "Passed" : "Failed" },
+        ] : []),
       ],
     };
   } catch {

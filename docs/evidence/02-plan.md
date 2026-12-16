@@ -77,7 +77,8 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] **API or integration check.** The updated Vite workflow verifies HTTP 2xx and optional response text on the local preview in both phases. The workflow script passed a local success and expected-text failure test.
 - [x] **Dependency resolution and lockfile check.** The hosted workflow checks the installed npm tree, including peer dependency problems. The dashboard flags changes outside the upgraded dependency tree and verifies clearance of a selected transitive advisory across the installed lockfiles.
 - [x] **Project-defined required checks.** The GitHub Actions trial can require the project's test, typecheck, or lint scripts and a local API assertion alongside its build and browser checks. Missing required evidence is inconclusive.
-- [ ] Run the updated workflow on a real target project with a required API assertion and a parent-upgrade trial.
+- [x] Run a required API assertion on a live target. The Land Acquisition workflow authenticated against a disposable backend and checked the seeded project list before and after the Vite 5.4.21 → 6.4.6 upgrade. The full browser sign-in and project-list check also passed in both jobs. [Hosted run](https://github.com/prakharmsd/Land_Acquisition_Platform/actions/runs/49796898563)
+- [x] Verify a parent upgrade that clears a remaining transitive advisory. A Vite-scoped npm override upgraded PostCSS from 8.5.28 to 8.5.35 while holding Vite at 6.4.6. The installed `source-map-js` moved from 1.2.1 to 1.3.0 and the fresh OSV comparison cleared GHSA-68fv-2mgg-jv7q. The `semver` finding remained and no new advisory appeared. Production builds, browser sign-in, the seeded project list, and an authenticated API assertion passed locally on both versions.
 
 ## On hold until approved
 

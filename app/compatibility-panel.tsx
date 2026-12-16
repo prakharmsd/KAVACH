@@ -18,6 +18,28 @@ import { pairedChecks } from "@/core/unified-verdict";
 import { UnifiedUpgradeEvidence } from "./unified-upgrade-evidence";
 import { localTrialEvidence } from "@/core/local-trial-evidence";
 
+async function savedParentComparison(trialFolder: string) {
+  const folder = path.join(trialFolder, "parent-upgrade");
+  try {
+    const [evidence, metadata, before, after] = await Promise.all([
+      localTrialEvidence(folder),
+      readProjectFile(path.join(folder, "target.json"), 4096).then(text => JSON.parse(text) as
+        { name: string; path: string; target: string; affected: string; advisory: string }),
+      ...(["before", "after"] as const).map(side =>
+        readProjectFile(path.join(folder, `${side}.package-lock.json`), 8 * 1024 * 1024)
+          .then(text => parseNpmLock(JSON.parse(text.replace(/^\uFEFF/, ""))))),
+    ]);
+    const original = before?.find(pkg => pkg.path === metadata.path && pkg.name === metadata.name);
+    const installed = after?.find(pkg => pkg.path === metadata.path && pkg.name === metadata.name);
+    if (!evidence || !original || !installed || installed.version !== metadata.target) return;
+    const cleared = evidence.comparison.status === "complete" &&
+      evidence.comparison.cleared.some(item => item.name === metadata.affected && item.id === metadata.advisory);
+    return { ...evidence, metadata, from: original.version, installed: installed.version, cleared };
+  } catch {
+    return undefined;
+  }
+}
+
 interface ScanContext {
   digest?: string;
   findings?: PackageScan[];
@@ -97,6 +119,7 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
   } : undefined;
   const supportsTrial = scan.fileName === "package-lock.json" && scan.verifiedInput && scan.id;
   const supplemental = saved ? await localTrialEvidence(path.resolve("reports", "project-trials", saved.id)) : undefined;
+  const parent = saved ? await savedParentComparison(path.resolve("reports", "project-trials", saved.id)) : undefined;
   return <section id="project-upgrade" className="panel project-scan-panel upgrade-panel" aria-labelledby="compatibility-title">
     <header className="upgrade-heading"><div><p className="section-kicker">UPGRADE TRIAL</p>
     <h2 id="compatibility-title">{scan.project}</h2></div>
@@ -105,6 +128,14 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
     {supportsTrial && parentSelection && <p className="trial-hint" role="status">
       Parent candidate selected · <code>{parentSelection.name}@{parentSelection.to}</code>. Review the settings and run a trial to see whether the transitive finding clears.
     </p>}
+    {parent && <section id="parent-upgrade-evidence" className="local-results" aria-labelledby="parent-upgrade-title">
+      <h3 id="parent-upgrade-title">Transitive advisory verification</h3>
+      <p>{parent.metadata.name} {parent.from} → {parent.installed} · Local build and Playwright checks with disposable data</p>
+      {parent.cleared && <p><strong>{parent.metadata.affected} · {parent.metadata.advisory} cleared</strong></p>}
+      <UnifiedUpgradeEvidence requested={parent.metadata.target} installed={parent.installed}
+        comparison={parent.comparison} checks={parent.checks}
+        advisoryNote={parent.comparison.status === "incomplete" ? parent.comparison.reason : undefined} />
+    </section>}
     {saved && supplemental && <section id="local-sign-in-evidence" className="local-results" aria-labelledby="local-sign-in-title">
       <h3 id="local-sign-in-title">Local sign-in and advisory verification</h3>
       <p>{saved.report.name} {saved.report.from} → {saved.report.to} · Playwright with a disposable backend database</p>
