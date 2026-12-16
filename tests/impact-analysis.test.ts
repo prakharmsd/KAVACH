@@ -33,6 +33,14 @@ afterEach(async () => {
 });
 
 describe("read-only source import impact analysis", () => {
+  it("traces TypeScript import-equals and literal template imports as possible runtime paths", async () => {
+    const root = await project();
+    await writeFile(path.join(root, "index.cts"), 'import load = require("./service.cjs"); import type Helper = require("@scope/tool");');
+    await writeFile(path.join(root, "service.cts"), 'void import(`demo-package`);');
+    const result = await analyzeVulnerablePackageImports(root, findings(), "scan", "index.cts");
+    expect(result.packages.find(item => item.packageName === "demo-package")?.entryTrace).toEqual(["index.cts", "service.cts"]);
+    expect(result.packages.find(item => item.packageName === "@scope/tool")?.entryTrace).toBeUndefined();
+  });
   it("traces relative runtime imports while excluding type-only and disconnected references", async () => {
     const root = await project();
     await writeFile(path.join(root, "index.ts"), 'import "./service.js"; import type { Foo } from "@scope/tool";');

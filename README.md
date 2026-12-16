@@ -171,9 +171,9 @@ Open **Compare candidates** from a saved npm scan after testing multiple target 
 
 On the trial panel, **First failed step** identifies a recorded setup failure, baseline failure, or post-upgrade check failure. KAVACH calls it a regression when the corresponding baseline verification supports that verdict. **Download upgrade decision (Markdown)** includes the verdict, named checks, available advisory changes, and the resolved dependency diff when captured. The file can be read away from the original dashboard.
 
-Upload [Ruby Bundler](https://guides.rubygems.org/gemfile-lock/) `Gemfile.lock` or run `npm run scan:file -- <path-to-Gemfile.lock>` to check exact versions from the public RubyGems source via OSV. Git, path and alternate registry sources produce an incomplete report. Scanning reads the lockfile without invoking Bundler or Ruby.
+Upload a [Ruby Bundler lockfile](https://guides.rubygems.org/glossary/), `Gemfile.lock` or `gems.locked`, or pass its path to `npm run scan:file --`. KAVACH checks exact versions from the public RubyGems source via OSV. Git, path and alternate registry sources produce an incomplete report. Scanning reads the lockfile without invoking Bundler or Ruby.
 
-Use `--run-project-lint` or **Run lint check** to compare a declared lint script in the Docker trial. Use a configuration supported by the project snapshot, such as `eslint.config.mjs`. The [rimraf](https://github.com/isaacs/rimraf) 4 → 5 or 6 migration proposes a named import for supported default runtime imports.
+Use `--run-project-lint` or **Run lint check** to compare a declared lint script in the Docker trial. Use a configuration supported by the project snapshot, such as `eslint.config.mjs`. The migration rules propose named imports for supported standalone default imports when upgrading rimraf 4 → 5 or 6 and glob 9 → 10. [rimraf](https://github.com/isaacs/rimraf) · [glob changelog](https://github.com/isaacs/node-glob/blob/main/changelog.md#1000)
 
 ## Scheduled and optional hosted automation
 

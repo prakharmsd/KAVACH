@@ -140,8 +140,8 @@ export async function scanDependencyFileText(
       return buildIncompleteReport(targetName, 0, readableError(error), undefined, fileName, undefined, "npm");
     }
   }
-  if (fileName === "Gemfile.lock") {
-    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("Gemfile.lock exceeds the maximum size");
+  if (fileName === "Gemfile.lock" || fileName === "gems.locked") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError(`${fileName} exceeds the maximum size`);
     try {
       const packages = parseGemfileLock(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
       return await scanWithAdvisoryFallback(packages, targetName, options);

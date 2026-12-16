@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanNpmLockText } from "../src/core/upload-scan";
 import { scanDependencyFileText } from "../src/core/upload-scan";
+import { dependencyFileContentType, folderCandidates } from "../src/core/folder-scan";
 
 const temporaryDirectories: string[] = [];
 
@@ -20,6 +21,19 @@ afterEach(async () => {
 function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 }
+
+it("recognizes Bundler's gems.locked in a folder and scans its RubyGems pins", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
+  temporaryDirectories.push(directory);
+  const entry = { name: "gems.locked", webkitRelativePath: "app/gems.locked" };
+  expect(folderCandidates([entry])).toEqual([entry]);
+  expect(dependencyFileContentType(entry.name)).toBe("text/plain");
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
+  const report = await scanDependencyFileText(entry.name, "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.1.0)\n", "ruby", {
+    fetcher, cacheFilePath: path.join(directory, "advisory-cache.json"),
+  });
+  expect(report).toMatchObject({ status: "clean", ecosystem: "RubyGems" });
+});
 
 const lockText = JSON.stringify({
   name: "user-app",
