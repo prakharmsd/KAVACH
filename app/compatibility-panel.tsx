@@ -10,7 +10,7 @@ import type { PackageScan } from "@/core/types";
 import { dockerVerdict } from "@/core/upgrade-verdict";
 import type { UpgradeReport } from "@/core/upgrade-report";
 import { readProjectFile } from "@/core/project-check";
-import { parseNpmLock } from "@/core/npm-lock";
+import { parseNpmLock, workspaceDependencyLocation } from "@/core/npm-lock";
 import { dependencyDiff } from "@/core/dependency-diff";
 import { RegressionEvidence } from "./regression-evidence";
 import { HistoricalEstimate } from "./historical-estimate";
@@ -43,12 +43,14 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
       const contents = await readProjectFile(path.resolve(evidenceFolder, side, "package-lock.json"), 8 * 1024 * 1024);
       return { packages: parseNpmLock(JSON.parse(contents.replace(/^\uFEFF/, ""))), digest: createHash("sha256").update(contents).digest("hex") };
     })).then(([before, after]) => {
-      dockerInstalled = after.packages.find(item => item.path === `node_modules/${report.name}` && item.name === report.name)?.version;
+      const packages = Object.fromEntries(after.packages.map(pkg => [pkg.path, pkg]));
+      const location = workspaceDependencyLocation(packages, report.name, report.workspace);
+      dockerInstalled = location && packages[location]?.name === report.name ? packages[location].version : undefined;
       return { diff: dependencyDiff(before.packages, after.packages), digests: { before: before.digest, after: after.digest } };
     }).catch(() => undefined) : undefined;
     const verdict = dockerVerdict(report);
     dockerExport = {
-      project: scan.project, dependency: report.name, from: report.from, to: report.to,
+      project: report.workspace ? `${scan.project} · ${report.workspace}` : scan.project, dependency: report.name, from: report.from, to: report.to,
       targetVerified: dockerInstalled === report.to,
       verdict: verdict.tone === "inconclusive" ? { ...verdict, reason: "The Docker trial did not establish a successful comparison. See the local report for diagnostics." } : verdict,
       checks: report.checks.map(check => ({
@@ -77,7 +79,7 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
     }], "Not run") : [],
     evidence: <>
       {!historicalEstimate && <h3>{result.headline}</h3>}
-      <p>{result.upgrade}</p>
+      <p>{result.upgrade}{saved.report.workspace && ` · ${saved.report.workspace}`}</p>
       <p>{result.tests}</p>
       {historicalEstimate ? <HistoricalEstimate headline={result.headline} basis={result.basis} /> : <p>{result.basis}</p>}
       {saved.report.error && <p>{saved.report.error}</p>}

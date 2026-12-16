@@ -11,13 +11,20 @@ import { trialInput } from "./core/project-trial.ts";
 import { migrateLodash } from "./core/lodash-migration.ts";
 import { migrateUuid } from "./core/uuid-migration.ts";
 import { availableProjectChecks, matchingLockfile, projectCheckFlags, projectCheckScripts, readProjectFile } from "./core/project-check.ts";
+import { checkWorkspaceManifest, workspaceManifests, workspacePath } from "./core/docker-workspaces.ts";
+import { workspaceDependencyLocation } from "./core/npm-lock.ts";
 
 const [command, project, name, to, optIn, ...extra] = process.argv.slice(2);
 const run = command === "run";
-const checkScript = run && extra.length === 1 ? projectCheckScripts.find(script => projectCheckFlags[script] === extra[0]) : undefined;
+const workspaceFlags = extra.filter(value => value.startsWith("--workspace="));
+const workspace = workspaceFlags[0]?.slice("--workspace=".length);
+const checkFlags = extra.filter(value => !value.startsWith("--workspace="));
+const checkScript = run && checkFlags.length === 1 ? projectCheckScripts.find(script => projectCheckFlags[script] === checkFlags[0]) : undefined;
 const withTests = checkScript === "test";
-if (!["run", "preview"].includes(command) || !project || !name || !to || (extra.length && !checkScript) || (run ? optIn !== "--allow-container" : optIn !== undefined)) {
-  console.error(`Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container [${Object.values(projectCheckFlags).join("|")}]`);
+if (!["run", "preview"].includes(command) || !project || !name || !to || workspaceFlags.length > 1 ||
+  (workspace !== undefined && (!run || !workspacePath(workspace))) || (checkFlags.length > 0 && !checkScript) ||
+  (run ? optIn !== "--allow-container" : optIn !== undefined)) {
+  console.error(`Usage: npm run trial:project -- preview <folder> <package> <version>\n       npm run trial:project -- run <folder> <package> <version> --allow-container [${Object.values(projectCheckFlags).join("|")}] [--workspace=packages/web]`);
   process.exit(2);
 }
 const root = path.resolve(project);
@@ -27,7 +34,7 @@ const out = path.resolve("reports", "project-trials", dashboardTrial || randomUU
 await mkdir(out, { recursive: true });
 const checks: { name: string; exit: number | null; diagnostic: string }[] = [];
 const changes: string[] = [];
-const evidence = { project: path.basename(root), name, from:"", to, mode: command, checkScript, status: "incomplete", checks, changes, error: "", cohort:"", target:"", compatibility:estimateCompatibility([]), testChecks:{passed:0, planned:checkScript ? 2 : 0, percent:null as number | null} };
+const evidence = { project: path.basename(root), workspace, name, from:"", to, mode: command, checkScript, status: "incomplete", checks, changes, error: "", cohort:"", target:"", compatibility:estimateCompatibility([]), testChecks:{passed:0, planned:checkScript ? 2 : 0, percent:null as number | null} };
 async function propose(relative: string, before: string, after: string) {
   if (before === after) return;
   for (const [side, body] of [["before", before], ["after", after]]) {
@@ -40,15 +47,21 @@ async function propose(relative: string, before: string, after: string) {
 try {
   const original = await readProjectFile(path.join(root, "package.json"), 1024 * 1024);
   const locked = await matchingLockfile(root, dashboardTrial ? process.env.KAVACH_SCAN_LOCK_DIGEST ?? "" : undefined);
-  const manifest = JSON.parse(original);
   const lock = JSON.parse(locked);
-  const selection = trialInput(manifest, lock, name, to);
+  const manifests = workspace ? await workspaceManifests(root, lock) : {};
+  const manifestFile = workspace ? workspace + "/package.json" : "package.json";
+  if (workspace && (!JSON.parse(original).workspaces || !Object.hasOwn(manifests, manifestFile))) throw new Error("Choose a linked npm workspace from the root lockfile");
+  if (workspace) checkWorkspaceManifest(original);
+  const originalTarget = workspace ? manifests[manifestFile] : original;
+  const manifest = JSON.parse(originalTarget);
+  const selection = trialInput(manifest, lock, name, to, workspace, Object.keys(manifests));
   if (checkScript && !availableProjectChecks(manifest).includes(checkScript)) throw new Error(`A package.json ${checkScript} script is required`);
-  evidence.cohort = createHash("sha256").update(JSON.stringify([root,name,semver.major(selection.from),semver.major(to),manifest.scripts?.test])).digest("hex");
+  evidence.cohort = createHash("sha256").update(JSON.stringify([workspace ? path.join(root, workspace) : root,name,semver.major(selection.from),semver.major(to),manifest.scripts?.test])).digest("hex");
   evidence.from = selection.from;
   evidence.target = selection.from + "->" + to;
   manifest[selection.section][name] = to;
-  await propose("package.json", original, JSON.stringify(manifest, null, 2) + "\n");
+  const upgradedManifest = JSON.stringify(manifest, null, 2) + "\n";
+  await propose(manifestFile, originalTarget, upgradedManifest);
   const uuidUpgrade = name === "uuid" && semver.major(selection.from) < 7 && [7, 8].includes(semver.major(to));
   const lodashUpgrade = name === "lodash" && semver.major(selection.from) === 3 && semver.major(to) === 4;
   const namedExport = namedMigrationExport(name, semver.major(selection.from), semver.major(to));
@@ -70,7 +83,7 @@ try {
         }
       }
     }
-    await walk(root);
+    await walk(workspace ? path.join(root, workspace) : root);
   }
   if (run) {
     const id = "kavach-" + randomUUID();
@@ -78,16 +91,18 @@ try {
     if (runtime.stdout?.trim() !== "linux") throw new Error("Start Docker with Linux containers to execute this trial");
     // Only dependency manifests enter the container. Source and host credentials stay outside.
     const program = `
-      const fs = require("node:fs"), cp = require("node:child_process");
-      const [manifest, lock, section, name, to] = JSON.parse(fs.readFileSync(0, "utf8"));
-      fs.writeFileSync("package.json", manifest); fs.writeFileSync("package-lock.json", lock);
+      const fs = require("node:fs"), cp = require("node:child_process"), path = require("node:path");
+      const [files, manifestFile, upgradedManifest] = JSON.parse(fs.readFileSync(0, "utf8"));
+      for (const [file, contents] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, contents);
+      }
       function check(args) {
         const r = cp.spawnSync("npm", args, {encoding:"utf8",timeout:90000});
         console.error(args.join(" "), "exit", r.status);
         if(r.status !== 0) { console.error(r.stderr); process.exit(1); }
       }
       check(["ci","--ignore-scripts","--no-audit","--no-fund"]);
-      const pkg=JSON.parse(manifest); pkg[section][name]=to; fs.writeFileSync("package.json",JSON.stringify(pkg));
+      fs.writeFileSync(manifestFile, upgradedManifest);
       check(["install","--ignore-scripts","--no-audit","--no-fund"]);
       check(["ls","--depth=0"]);
       console.log(fs.readFileSync("package-lock.json","utf8"));
@@ -96,10 +111,12 @@ try {
       const result = spawnSync("docker", ["run", "--rm", "--name", id, "-i", "--read-only", "--user", "1000:1000",
         "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=1g", "--cpus=1",
         "--tmpfs", "/tmp:rw,nosuid,nodev,size=768m", "-w", "/tmp", "-e", "HOME=/tmp", "node:24-bookworm-slim",
-        "node", "-e", program], { input: JSON.stringify([original, locked, selection.section, name, to]), encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 300000 });
+        "node", "-e", program], { input: JSON.stringify([{ ...manifests, "package.json": original, "package-lock.json": locked }, manifestFile, upgradedManifest]), encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 300000 });
       checks.push({ name: "Docker npm baseline install, upgrade install and dependency tree", exit: result.status, diagnostic: result.stderr ?? String(result.error) });
       if (result.status !== 0) throw new Error("Container trial failed. See report diagnostics.");
-      if (JSON.parse(result.stdout).packages["node_modules/" + name]?.version !== to) throw new Error("Resolved version differs from target");
+      const installed = JSON.parse(result.stdout).packages;
+      const location = workspaceDependencyLocation(installed, name, workspace);
+      if (!location || installed[location]?.version !== to) throw new Error("Resolved version differs from target");
       await propose("package-lock.json", locked, result.stdout.trimEnd() + "\n");
     } finally { spawnSync("docker", ["rm", "-f", id], { timeout: 15000 }); }
   }
@@ -113,11 +130,13 @@ try {
       if (label?.endsWith(checkCommand)) evidence.testChecks.passed++;
       return result.stdout;
     };
-    testPhase(docker,"baseline","kavach-"+randomUUID(),original,locked,source,checkScript);
+    for (const file of Object.keys(manifests)) delete source[file];
+    testPhase(docker,"baseline","kavach-"+randomUUID(),original,locked,source,checkScript,workspace,manifests);
     for (const file of changes) {
-      if (file !== "package.json" && file !== "package-lock.json") source[file.split(path.sep).join("/")] = await readFile(path.join(out,"after",file),"utf8");
+      if (file !== manifestFile && file !== "package-lock.json") source[file.split(path.sep).join("/")] = await readFile(path.join(out,"after",file),"utf8");
     }
-    testPhase(docker,"upgrade","kavach-"+randomUUID(),JSON.stringify(manifest),await readFile(path.join(out,"after/package-lock.json"),"utf8"),source,checkScript);
+    testPhase(docker,"upgrade","kavach-"+randomUUID(),workspace ? original : upgradedManifest,await readFile(path.join(out,"after/package-lock.json"),"utf8"),
+      source,checkScript,workspace,workspace ? { ...manifests, [manifestFile]: upgradedManifest } : {});
     if (withTests) evidence.compatibility = await historicalEstimate(path.dirname(out),evidence.cohort,evidence.target);
   }
   evidence.status = checkScript ? `project-${checkScript}s-passed` : run ? "dependency-checks-passed" : "preview";

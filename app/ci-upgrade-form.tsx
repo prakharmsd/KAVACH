@@ -75,7 +75,7 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const [advisory, setAdvisory] = useState<{ key: string; result?: CiAdvisoryEvidence; error?: string }>();
   const [retryAdvisories, setRetryAdvisories] = useState(0);
   const [exporting, setExporting] = useState(false);
-  const [sourceImpact, setSourceImpact] = useState<{ status: string; packages: PackageSourceImpact[] }>();
+  const [sourceImpact, setSourceImpact] = useState<{ status: string; entry?: { file: string; status: string }; packages: PackageSourceImpact[] }>();
   const [sourceError, setSourceError] = useState("");
   const [sourceBusy, setSourceBusy] = useState(false);
   const [checkTitle, setCheckTitle] = useState(defaults?.checkTitle ?? "");
@@ -213,12 +213,14 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   }
   async function inspectSource(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const folder = String(new FormData(event.currentTarget).get("folder") ?? "").trim();
+    const fields = new FormData(event.currentTarget);
+    const folder = String(fields.get("folder") ?? "").trim();
+    const entry = String(fields.get("entry") ?? "").trim();
     setSourceBusy(true);
     setSourceImpact(undefined);
     setSourceError("");
     try {
-      setSourceImpact(await ciRequest({ action: "inspect-impact", scanId, folder }));
+      setSourceImpact(await ciRequest({ action: "inspect-impact", scanId, folder, entry: entry || undefined }));
     } catch (error) {
       setSourceError(error instanceof Error ? error.message : "Could not inspect local source.");
     } finally { setSourceBusy(false); }
@@ -287,15 +289,18 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
         <summary>Find source references for this scan</summary>
         <form className="trial-form" onSubmit={inspectSource}>
           <label className="project-name-field">Local project folder<input name="folder" required placeholder="Folder containing the scanned lockfile" /></label>
+          <label className="project-name-field">Source entry file (optional)<input name="entry" maxLength={400} placeholder="src/index.ts" /></label>
           <button className="secondary-button" disabled={sourceBusy}>{sourceBusy ? "Reading source…" : "Find references"}</button>
         </form>
         {sourceError && <p role="alert">{sourceError}</p>}
         {sourceImpact && <div aria-live="polite">
           {sourceImpact.status === "partial" && <p>Some files could not be inspected.</p>}
+          {sourceImpact.entry?.status === "unavailable" && <p>The entry file was unavailable. Showing direct references only.</p>}
           {sourceImpact.packages.length ? <>
             <p>Choose a behavior that uses one of these files and verify it before and after the upgrade.</p>
             <ul>{sourceImpact.packages.map(item => <li key={item.packageName}>
               <strong>{item.packageName}</strong> · {item.referenceCount} static references
+              {item.entryTrace && <p>Static entry path · <code>{[...item.entryTrace, item.packageName].join(" → ")}</code></p>}
               <ul>{item.sourceFiles.map(file => <li key={file}><code>{file}</code></li>)}</ul>
             </li>)}</ul>
           </> : <p>No matching static imports were found. Indirect or runtime usage may still exist.</p>}

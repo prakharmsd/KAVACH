@@ -59,7 +59,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const name = (request.headers.get("x-project-name") ?? "uploaded-project").trim().slice(0, 80) || "uploaded-project";
     const report = await scanDependencyFileText(fileName, await readLockfile(request), name);
-    const partialRegistryRefresh = ["deno.lock", "yarn.lock", "gradle.lockfile"].includes(fileName) && report.cacheUpdatedAt;
+    const partialRegistryRefresh = ["deno.lock", "yarn.lock", "gradle.lockfile", "buildscript-gradle.lockfile"].includes(fileName) && report.cacheUpdatedAt;
     if ((report.status === "incomplete" && !partialRegistryRefresh) || report.dataSource?.startsWith("Local advisory cache")) {
       const cache = await advisoryCacheStatus();
       const diagnostics = [...(report.providerErrors ?? [report.error ?? "Online advisory lookup failed."])];
