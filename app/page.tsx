@@ -116,6 +116,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <div className="workspace-actions"><span className="count-pill">{findingCount} TOTAL</span>
               {selectedScan && <a className="secondary-button" href={`/history/scan.${selectedScan.id}`}>Open saved report ↗</a>}</div>
           </div>
+          {report && <p className="microcopy">Scan report for {report.target.name}</p>}
+          {!report && !scanId && <p className="microcopy">New scans appear here until the server restarts. Open History to revisit saved scans.</p>}
           <ReportViewToggle report={report} scanId={selectedScan?.id} direct={selectedScan?.directPackages} />
           <div className="panel-foot"><span>DATA SOURCE</span><strong>{report?.dataSource ?? "OSV.dev"}</strong><span className="foot-separator">/</span><span>SCAN TIME</span><strong>{report ? new Date(report.generatedAt).toLocaleString() : "Not run"}</strong>{report?.cacheUpdatedAt && <><span className="foot-separator">/</span><span>CACHE</span><strong>{new Date(report.cacheUpdatedAt).toLocaleString()}</strong></>}</div>
         </article>

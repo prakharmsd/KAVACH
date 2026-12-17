@@ -1,5 +1,5 @@
 const jsonFiles = new Set(["package-lock.json", "packages.lock.json", "composer.lock", "npm-shrinkwrap.json", "Pipfile.lock", "deno.lock"]);
-export const pythonRequirementsNames = new Set(["requirements.txt", "requirements-dev.txt", "requirements-test.txt"]);
+export const pythonRequirementsNames = new Set(["requirements.txt", "requirements-dev.txt", "requirements-test.txt", "requirements-prod.txt"]);
 const textFiles = new Set([...pythonRequirementsNames, "Cargo.lock", "go.sum", "Gemfile.lock", "gems.locked", "yarn.lock", "gradle.lockfile", "buildscript-gradle.lockfile"]);
 export const dependencyFileNames = new Set([...jsonFiles, ...textFiles]);
 
