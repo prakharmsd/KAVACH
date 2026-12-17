@@ -4,7 +4,7 @@ import { loadStoredScan } from "@/core/scan-history";
 import { ProjectScanForm } from "./project-scan";
 import { ReportViewToggle } from "./report-view-toggle";
 import { CacheAutoRefresh } from "./cache-auto-refresh";
-import { MakerProfile } from "./maker-profile";
+import { KavachFooter } from "./kavach-footer";
 import { advisoryCacheStatus } from "@/core/advisory-cache";
 import { parentTrialChoice, type ParentTrialQuery } from "@/core/upgrade-suggestions";
 
@@ -36,7 +36,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   return (
     <main className="shell">
       <CacheAutoRefresh />
-      <header className="topbar">
+      <header className="topbar dashboard-topbar">
         <a className="brand" href="/" aria-label="Kavach home">
           <span className="brand-mark">K</span>
           <span>KAVACH</span>
@@ -45,6 +45,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <a className="nav-active" href="#overview">Overview</a>
           <a href="#findings">Findings</a>
           {selectedScan ? <a href="#project-upgrade">Upgrade trial</a> : !scanId && <a href="#upgrade-trial">Bundled demos</a>}
+          <a href="/guide">Guide</a>
         </nav>
         <div className="local-pill"><span className="live-dot" /> LOCAL AUDIT</div>
       </header>
@@ -87,7 +88,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       {scanId && !selectedScan && <div className="notice notice-error"><strong>Saved scan not found</strong><span>It may have been deleted from local scan history.</span></div>}
 
       {report?.status === "incomplete" && (
-        <div className="notice notice-error"><strong>Scan incomplete</strong><span>{report.providerErrors?.join(" ") ?? report.error ?? "The scan could not finish. No clean result was inferred."}</span></div>
+        <div className="notice notice-error"><strong>Scan incomplete</strong><span>{report.providerErrors?.join(" ") ?? report.error ?? "The scan could not finish. No clean result was inferred."} <a className="dashboard-help-link" href="/guide#advisories">Why is this scan incomplete?</a></span></div>
       )}
       {report?.status !== "incomplete" && report?.providerErrors && <div className="notice notice-warning"><strong>Showing saved local advisory data</strong><span>{report.providerErrors.join(" ")}</span></div>}
       {report?.status === "clean" && (
@@ -145,7 +146,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </aside>
       </section>
 
-      <footer className="footer"><span>KAVACH <span className="footer-dot">·</span> SAFE UPGRADE EVIDENCE</span><span>Built for maintainers, reviewed by humans.</span><MakerProfile /></footer>
+      <KavachFooter />
     </main>
   );
 }

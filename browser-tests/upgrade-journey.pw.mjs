@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("opens a saved scan, ranks upgrades, shows a regression and exports evidence", async ({ page }) => {
+  test.setTimeout(60_000);
   const id = randomUUID();
   const dir = path.resolve("reports", "scans");
   const recordedAt = Date.parse("2026-01-01T00:00:00Z");
@@ -41,7 +42,43 @@ test("opens a saved scan, ranks upgrades, shows a regression and exports evidenc
     }
     await page.route("**/api/advisories/**", route => route.abort());
     await page.route("**/api/project-trials", route => route.abort());
-    await page.goto("/history?view=recent");
+    await page.goto("/guide");
+    await page.getByRole("link", { name: "Which file should I scan?" }).click();
+    await expect(page.locator("#files").getByRole("row", { name: /^npm / })).toContainText("package-lock.json");
+    await expect(page.locator("#files")).toContainText("package.json lists requested dependencies");
+    await page.getByRole("link", { name: "Choose a scan file" }).click();
+    await expect(page.getByRole("heading", { name: "Scan a file or project folder" })).toBeVisible();
+    await page.getByRole("button", { name: "Project folder", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Project folder", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Dependency file", exact: true }).click();
+    const lockfile = page.locator('input[name="lockfile"]');
+    await lockfile.setInputFiles("fixtures/vulnerable-demo-app/package-lock.json");
+    expect(await lockfile.evaluate(input => input.files[0]?.name)).toBe("package-lock.json");
+    await page.goBack();
+    await page.getByRole("row").filter({ hasText: "Ready for review" }).getByRole("link", { name: "Simple", exact: true }).click();
+    await expect(page.locator("#verdict")).toContainText("Check advisory clearance separately");
+    await page.getByRole("link", { name: "See a recorded verdict" }).click();
+    await page.getByRole("link", { name: /minimatch 3\.1\.5/ }).click();
+    await page.getByRole("link", { name: "Reveal check and verdict" }).click();
+    await expect(page.locator("#verdict")).toContainText("Ready for review");
+
+    await page.goto("/guide");
+    await page.getByRole("link", { name: "Save the evidence" }).click();
+    await expect(page.locator("#history")).toContainText("Open the saved trial");
+    await page.getByRole("link", { name: "Open local History" }).click();
+    const project = page.locator(".history-group").filter({ has: page.getByRole("heading", { name: "Browser test fixture", exact: true }) });
+    await project.getByRole("link", { name: /GitHub Actions.*1\.0\.1/ }).click();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("region", { name: "Download report" }).getByRole("link", { name: "Markdown", exact: true }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/\.md$/);
+    const markdown = await readFile(await download.path(), "utf8");
+    expect(markdown).toContain("Project · Browser test fixture");
+    expect(markdown).toContain("## Advisory comparison");
+
+    await page.getByRole("link", { name: "Back to history" }).click();
+    await page.getByRole("link", { name: "Recent scans" }).click();
     await page.getByRole("link", { name: "Open Browser test fixture report" }).click();
     await page.getByRole("link", { name: /Compare candidates/ }).click();
     await expect(page.getByText("Smallest verified upgrade · 1.0.1")).toBeVisible();
@@ -49,15 +86,6 @@ test("opens a saved scan, ranks upgrades, shows a regression and exports evidenc
     await expect(regression).toContainText("Open the project list");
     await expect(regression).toContainText("Before upgradePassed");
     await expect(regression).toContainText("After upgradeFailed");
-    await page.locator(`a[href="/history/ci.${id}.${passing.id}"]`).click();
-    const [download] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByRole("link", { name: "Markdown", exact: true }).click(),
-    ]);
-    expect(download.suggestedFilename()).toMatch(/\.md$/);
-    const markdown = await readFile(await download.path(), "utf8");
-    expect(markdown).toContain("Project · Browser test fixture");
-    expect(markdown).toContain("## Advisory comparison");
   } finally {
     await Promise.all(written.map(file => rm(file, { force: true })));
   }
