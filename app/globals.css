@@ -343,3 +343,10 @@ h1 span{color:#8d9bad}
 .local-results dd[data-outcome="failed"] { color: #ffc2c5; }
 .verdict-follow-up button{margin-top:8px}
 .regression-evidence pre{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.dashboard-help-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 680px) {
+  .dashboard-topbar { height: auto; flex-wrap: wrap; padding: 10px 0 6px; }
+  .dashboard-topbar .top-nav { order: 1; flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
+  .dashboard-topbar .top-nav a { min-height: 32px; }
+}
