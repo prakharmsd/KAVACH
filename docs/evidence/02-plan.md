@@ -100,7 +100,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] Add a Next.js hosted trial preset for single-package npm projects. It builds the project and starts the production server on loopback for the same browser and optional API checks used for Vite.
 - [ ] Verify the Next.js preset in a hosted BlogHub trial with disposable data.
 - [x] Verify live GitHub rerun history and scheduled CI. The hosted npm workspace trial passed on attempts 1 and 2 of the same run. The scheduled KAVACH validation job also passed. [Workspace rerun](https://github.com/prakharmsd/KAVACH/actions/runs/49801564516/attempts/2) · [Scheduled CI](https://github.com/prakharmsd/KAVACH/actions/runs/49393009928)
-- [ ] Verify the GitLab template on a Linux shell runner tagged `kavach-docker`. No configured GitLab project or runner is available in this workspace.
+- [x] Verify the GitLab template on a Linux shell runner tagged `kavach-docker`. A private GitLab Self-Managed pipeline and its `kavach-upgrade` job passed. GitLab published the trial report and proposal diff. [Run and artifact details](07-ship.md#gitlab-self-managed-verification)
 - [x] Verify footer touch interaction in Chrome with Pixel 7 emulation. The first tap opens both profile links and an outside tap closes the preview.
 - [x] The owner verified the footer card opens on the first tap, both profile links work, and an outside tap dismisses the card on a physical phone.
 - [x] The owner verified the tap-to-ignite animation on a physical phone after the touch-input fallback was updated.
