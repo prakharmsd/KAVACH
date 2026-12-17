@@ -39,7 +39,7 @@ The scanner sends package names and versions from the selected dependency file t
 
 `npm run test-proposals` statically parses only the bundled `fixtures/vulnerable-demo-app/index.js` and writes draft characterization-test ideas to `reports/test-proposals.json`. These are review prompts inferred from source syntax, not generated runnable tests. KAVACH does not execute source or proposed tests and does not modify fixture files. Review the expected behaviors before turning a proposal into a test.
 
-`npm run scan:pypi -- <project-directory>` reads only that directory's `requirements.txt`. It accepts exact `name==version` pins, optional extras, and SHA-256 hashes. Names are normalized per PyPI rules. Ranges, markers, URLs, included files, and pip directives are rejected because KAVACH does not resolve Python environments. This scans only the exact pins present in the supplied file; it does not resolve or claim coverage of transitive dependencies. PyPI uses OSV.dev and the local cache; the npm Registry fallback applies only to npm. Scans are read-only and never run project setup scripts.
+`npm run scan:pypi -- <project-directory>` reads only that directory's `requirements.txt`. Use the dashboard or `scan:file` for `requirements-prod.txt`, `requirements-dev.txt`, and `requirements-test.txt`. These inputs accept exact `name==version` pins, optional extras, and SHA-256 hashes. Names are normalized per PyPI rules. Ranges, markers, URLs, included files, and pip directives are rejected because KAVACH does not resolve Python environments. This scans only the exact pins present in the supplied file; it does not resolve or claim coverage of transitive dependencies. PyPI uses OSV.dev and the local cache; the npm Registry fallback applies only to npm. Scans are read-only and never run project setup scripts.
 
 For a [Pipenv spec 6 lockfile](https://pipenv.pypa.io/en/stable/pipfile.html), upload `Pipfile.lock`, select it from a project folder, or run `npm run scan:file -- <path-to-Pipfile.lock>`. KAVACH scans exact pins across all dependency groups, including development dependencies, and deduplicates package versions. It checks every recorded pin regardless of environment markers. Files with alternate indexes, Git, URL or path dependencies, or unsupported pins yield an incomplete result. Scanning requires a single HTTPS public PyPI source with TLS verification and sends only package names and versions to OSV.dev.
 
@@ -152,7 +152,17 @@ To review the latest saved CLI project test trial, select **View saved CLI trial
 
 Choose one outcome. A later successful trial estimates compatibility from the share marked intact among at least three distinct earlier version transitions at the same project path, for the same package, source and target major versions, and test command. Repeat reports for a transition count once, with any regression taking precedence. The current transition is excluded. This historical rate depends on maintainer observations and test coverage. Counts appear from the first recorded outcome. Three through nine outcomes display an early success rate.
 
-Additional import proposals support minimatch majors up to 5 moving to 9, 10, or 11, lru-cache 6 moving to 9, 10, or 11, and [mkdirp](https://github.com/isaacs/node-mkdirp) 1 moving to 3. They rewrite simple default value imports to named imports while preserving local names. A project trial checks the proposed source in the upgrade container and keeps the source checkout untouched. Review the diff and any call signatures or runtime behavior outside the selected check.
+Additional import proposals support minimatch majors up to 5 moving to 9, 10, or 11, lru-cache 6 or 7 moving to 9, 10, or 11, and [mkdirp](https://github.com/isaacs/node-mkdirp) 1 moving to 3. They rewrite simple default value imports to named imports while preserving local names. A project trial checks the proposed source in the upgrade container and keeps the source checkout untouched. Review the diff and any call signatures or runtime behavior outside the selected check.
+
+### Check a deployed route before and after an upgrade
+
+Run this command against two deployments you maintain. Use the same unauthenticated route and response text in both deployments.
+
+```sh
+npm run --silent verify:deployment -- https://baseline.example/health https://candidate.example/health "Service ready" > deployment-check.json
+```
+
+The command records each HTTP status, whether the text matched, and the verdict in JSON. It allows HTTPS and loopback HTTP, makes one GET per deployment, and does not follow redirects. Exit codes are 0 for both checks passing, 1 for a failed candidate check after a passing baseline, and 2 for an inconclusive check or invalid input. This evidence covers only the specified route. It does not verify the installed dependency version or advisory clearance.
 
 To publish a completed trial as a draft PR, use a GitHub token in GH_TOKEN with repository contents and pull-request write access. Public repository review also works anonymously. Run from the KAVACH workspace:
 

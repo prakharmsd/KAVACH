@@ -15,6 +15,7 @@
     "impact": "node --experimental-strip-types src/impact-cli.ts",
     "test-proposals": "node --experimental-strip-types src/test-proposals-cli.ts",
     "trial": "node --experimental-strip-types src/trial-cli.ts",
+    "verify:deployment": "node --experimental-strip-types src/deployed-smoke-cli.ts",
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:watch": "vitest",
