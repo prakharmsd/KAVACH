@@ -15,6 +15,7 @@ import { npmFindingGuidance } from "./upgrade-suggestions.ts";
 import { parseDenoLock } from "./deno-lock.ts";
 import { parseYarnClassicLock } from "./yarn-classic-lock.ts";
 import { parseGradleLock } from "./gradle-lock.ts";
+import { pythonRequirementsNames } from "./folder-scan.ts";
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;
@@ -171,7 +172,7 @@ export async function scanDependencyFileText(
     }
   }
   if (fileName === "package-lock.json" || fileName === "npm-shrinkwrap.json") return scanNpmLockText(text, targetName, options);
-  if (fileName === "requirements.txt") return scanRequirementsText(text, targetName, options);
+  if (pythonRequirementsNames.has(fileName)) return scanRequirementsText(text, targetName, options);
   if (fileName === "Cargo.lock") {
     const maxBytes = options.maxBytes ?? MAX_LOCKFILE_BYTES;
     const maxPackages = options.maxPackages ?? MAX_LOCKED_PACKAGES;

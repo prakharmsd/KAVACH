@@ -11,13 +11,14 @@ import type { CiAdvisoryEvidence } from "./ci-advisory-evidence.ts";
 import { ciVerdict, dockerVerdict, type UpgradeVerdict } from "./upgrade-verdict.ts";
 import { compareUpgradeAdvisories, type AdvisoryComparison } from "./upgrade-advisories.ts";
 import { historyCutoff } from "./history-cutoff.ts";
+import { gitLabJobUrl, type GitLabProvenance } from "./gitlab-import.ts";
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const positive = /^[1-9]\d{0,14}$/;
 const demoFiles = { upgrade: "trial-report.json", regression: "regression-demo.json" } as const;
 const defaultReports = () => path.resolve("reports");
 
-type HistoryKind = "Scan" | "Local trial" | "GitHub Actions" | "Upgrade demo" | "Regression demo" | "Saved CLI summary" | "User-reported checks";
+type HistoryKind = "Scan" | "Local trial" | "GitHub Actions" | "GitLab" | "Upgrade demo" | "Regression demo" | "Saved CLI summary" | "User-reported checks";
 export interface HistoryEntry {
   key: string;
   project: string;
@@ -65,10 +66,18 @@ async function localTrial(id: string, dir: string, label?: string, cutoff = 0): 
   const trial = record?.value;
   if (!trial || Date.parse(record.savedAt) <= cutoff || typeof trial.project !== "string" || typeof trial.name !== "string" || !Array.isArray(trial.checks)) return null;
   const verdict = dockerVerdict(trial);
-  return { key: `trial.${id}`, project: label ?? trial.project, kind: "Local trial", title: upgradeTitle(trial),
+  const imported = (await savedFile<GitLabProvenance>(path.join(dir, "project-trials", id, "gitlab.json")))?.value;
+  const job = gitLabJobUrl(imported?.job);
+  const provenance = job && imported && /^[a-f0-9]{64}$/.test(imported.reportSha256) ? {
+    summary: [trial.error || verdict.reason, "Job URL supplied at import. GitLab did not authenticate these uploaded artifacts.",
+      "Original report SHA-256 " + imported.reportSha256,
+      ...(imported.diffSha256 ? ["Proposal diff SHA-256 " + imported.diffSha256] : [])].join("\n"),
+    links: [{ label: "GitLab job", url: job }], raw: { report: trial, provenance: imported },
+  } : undefined;
+  return { key: `trial.${id}`, project: label ?? trial.project, kind: provenance ? "GitLab" : "Local trial", title: upgradeTitle(trial),
     status: trial.status === "preview" ? "Proposal only" : trial.status === "dependency-checks-passed" ? "Dependency checks passed" : verdict.title,
     recordedAt: record.savedAt, summary: trial.error || verdict.reason, firstFailure: verdict.firstFailure, raw: trial,
-    checks: trial.checks.map(check => ({ name: check.name, result: exitLabel(check.exit), diagnostic: check.diagnostic })) };
+    checks: trial.checks.map(check => ({ name: check.name, result: exitLabel(check.exit), diagnostic: check.diagnostic })), ...provenance };
 }
 
 async function cliSummary(dir: string): Promise<HistoryReport | null> {

@@ -6,6 +6,25 @@ import { buildIncompleteReport } from "../src/core/report";
 import { saveScanRecord } from "../src/core/scan-history";
 import { clearHistoryGroup, clearLocalHistory, deleteHistoryReport, listLocalHistory, loadHistoryReport } from "../src/core/local-history";
 import { historyDownload } from "../src/core/history-download";
+import { importGitLabTrial } from "../src/core/gitlab-import";
+
+it("keeps imported GitLab provenance visible and rejects unsafe links", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "kavach-gitlab-history-"));
+  try {
+    const input = {
+      job: "http://127.0.0.1:18929/root/test/-/jobs/1",
+      report: JSON.stringify({ project: "test", name: "tool", from: "1", to: "2", status: "project-tests-passed",
+        checks: [{ name: "baseline npm test", exit: 0, diagnostic: "" }, { name: "upgrade npm test", exit: 0, diagnostic: "" }] }),
+      diff: "diff --git a/package.json b/package.json\n",
+    };
+    await expect(importGitLabTrial({ ...input, job: "javascript:alert(1)" }, dir)).rejects.toThrow(/GitLab job URL/);
+    const key = await importGitLabTrial(input, dir);
+    const report = await loadHistoryReport(key, dir);
+    expect(report).toMatchObject({ kind: "GitLab", links: [{ url: input.job }], checks: [{ result: "Passed" }, { result: "Passed" }] });
+    expect(report?.summary).toContain("Job URL supplied at import");
+    expect(await importGitLabTrial(input, dir)).toBe(key);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
 
 it("groups all project scans and local trial checks, with examples separate", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "kavach-local-history-"));
