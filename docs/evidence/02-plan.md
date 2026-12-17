@@ -101,6 +101,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [ ] Verify the Next.js preset in a hosted BlogHub trial with disposable data.
 - [x] Verify live GitHub rerun history and scheduled CI. The hosted npm workspace trial passed on attempts 1 and 2 of the same run. The scheduled KAVACH validation job also passed. [Workspace rerun](https://github.com/prakharmsd/KAVACH/actions/runs/49801564516/attempts/2) · [Scheduled CI](https://github.com/prakharmsd/KAVACH/actions/runs/49393009928)
 - [x] Verify the GitLab template on a Linux shell runner tagged `kavach-docker`. A private GitLab Self-Managed pipeline and its `kavach-upgrade` job passed. GitLab published the trial report and proposal diff. [Run and artifact details](07-ship.md#gitlab-self-managed-verification)
+- [x] Import GitLab trial artifacts into local History with the supplied job URL and SHA-256 hashes. The dashboard identifies the result as a GitLab import and shows its recorded checks.
 - [x] Verify footer touch interaction in Chrome with Pixel 7 emulation. The first tap opens both profile links and an outside tap closes the preview.
 - [x] The owner verified the footer card opens on the first tap, both profile links work, and an outside tap dismisses the card on a physical phone.
 - [x] The owner verified the tap-to-ignite animation on a physical phone after the touch-input fallback was updated.
@@ -110,6 +111,7 @@ Draft-only characterization-test proposals are available for the controlled vuln
 - [x] Add read-only Gradle Maven-coordinate scans, minimatch v11 named import proposals, and an Astro standalone Node-adapter preset.
 - [x] Verify the Astro preset with the workspace fixture and the standalone Node adapter on GitHub Actions. Both builds, browser checks, and required HTTP assertions passed, and the uploaded lockfiles verified the selected workspace upgrade. [Hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/49801570692)
 - [ ] Expand dependency formats, targeted migration rules, and upgrade verification across additional project types.
+- [x] Scan exact pins from `requirements-dev.txt` and `requirements-test.txt` and follow emitted `.js` references to matching `.tsx` source in static entry traces.
 - [x] Accept Bundler's `gems.locked` in the scanner, propose a named import for `glob` 9 → 10, and extend static entry traces to TypeScript import-equals and dynamic imports with plain template literals.
 
 ## Super optional

@@ -264,7 +264,8 @@ export async function analyzeVulnerablePackageImports(
       for (const specifier of links.local) {
         const base = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
         const mapped = base.replace(/\.(?:js|jsx|mjs|cjs)$/, extension => extension === ".js" ? ".ts" : extension.replace("j", "t"));
-        const next = [base, mapped, ...[...SOURCE_EXTENSIONS].flatMap(ext => [base + ext, base + "/index" + ext])]
+        const tsx = base.endsWith(".js") ? base.slice(0, -3) + ".tsx" : base;
+        const next = [base, mapped, tsx, ...[...SOURCE_EXTENSIONS].flatMap(ext => [base + ext, base + "/index" + ext])]
           .find(candidate => graph.has(candidate));
         if (next && !previous.has(next)) { previous.set(next, file); queue.push(next); }
       }

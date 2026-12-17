@@ -22,6 +22,19 @@ function jsonResponse(value: unknown, status = 200): Response {
   return new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 }
 
+it("recognizes exact-pin development and test requirements lists", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
+  temporaryDirectories.push(directory);
+  for (const name of ["requirements-dev.txt", "requirements-test.txt"]) {
+    expect(dependencyFileContentType(name)).toBe("text/plain");
+    const report = await scanDependencyFileText(name, "pytest==8.3.4\n", "python", {
+      fetcher: vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] })),
+      cacheFilePath: path.join(directory, name + ".json"),
+    });
+    expect(report).toMatchObject({ status: "clean", ecosystem: "PyPI" });
+  }
+});
+
 it("recognizes Bundler's gems.locked in a folder and scans its RubyGems pins", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
   temporaryDirectories.push(directory);

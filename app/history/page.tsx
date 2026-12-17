@@ -2,6 +2,7 @@ import { listLocalHistory } from "@/core/local-history";
 import { listScanHistory } from "@/core/scan-history";
 import { ScanHistoryControls } from "../scan-history-controls";
 import { HistoryDeleteButton } from "./history-delete-button";
+import { GitLabImportForm } from "./gitlab-import-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Local history | KAVACH" };
@@ -28,6 +29,7 @@ export default async function LocalHistoryPage({ searchParams }: { searchParams:
       <a href="/history" className="secondary-button" aria-current={recent ? undefined : "page"}>All saved results</a>
       <a href="/history?view=recent" className="secondary-button" aria-current={recent ? "page" : undefined}>Recent scans</a>
     </nav>
+    {!recent && <GitLabImportForm />}
     {recent ? <section className="panel history-group" aria-labelledby="recent-scans-title">
       <header className="history-group-heading"><div><h2 id="recent-scans-title">Recent scans</h2><p>Up to 25 of the most recent scans saved on this machine.</p></div></header>
       {scans.length > 0 ? <ScanHistoryControls scans={scans} nowMs={Date.now()} /> : <p>No saved scans yet.</p>}
