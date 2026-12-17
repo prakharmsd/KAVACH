@@ -30,3 +30,14 @@ The approved fix in `3c986a6` passed the local test suite, type check, and build
 - **Offline replay.** Start the dashboard and open **Bundled examples → Pick an upgrade → Offline replay**. The packaged fixture includes before-and-after screenshots, named checks, and a caught regression.
 - **Exports.** Open **History → All saved results**, choose a report, and download PDF, Word, Markdown, or JSON. The automated browser test walks from a saved scan to the comparison, checks the ranking and regression, and downloads the Markdown report using synthetic records.
 - **Release checks.** The release tag links to the corresponding hosted validation run. The comparison evidence merged after its hosted CI and Footer Credit check passed. [Comparison evidence PR](https://github.com/prakharmsd/KAVACH/pull/8)
+
+## GitLab Self-Managed verification
+
+Pipeline 1 and job 1 succeeded in the private local `kavach-runner-smoke` project using the KAVACH template from `4a1d22e`. The dedicated GitLab Runner 19.7 Linux shell runner matched the `kavach-docker` tag. KAVACH upgraded the fixture's Lodash dependency from 4.17.20 to 4.17.21. Both dependency installs and both `npm test` checks exited successfully. The downloaded report recorded `project-tests-passed` and 2 of 2 planned checks passed.
+
+GitLab published both files under `kavach-evidence/`. I downloaded them individually and verified that the temporary runner with Docker socket access was removed afterward. The artifacts are stored locally because the pipeline is private.
+
+| Downloaded artifact | SHA-256 |
+| --- | --- |
+| `report.json` | `1c8718cdf2f4fd5610d94841d41459813b7731ef1c3033bcaa79300ca111e784` |
+| `proposal.diff` | `769623a4e5c71f1ed7d256625db99cfe04feb517ada3832bdb005b2b2a7bf995` |
