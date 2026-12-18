@@ -1,5 +1,15 @@
 # 07 — Ship
 
+## v0.3.0 release scope
+
+- Interactive Guide with Simple and Technical views, annotated screenshots, and links from verdicts to the next action.
+- Local History with Markdown, Word, PDF, and JSON exports, plus imported GitLab trial evidence.
+- Expanded read-only lockfile support, including pnpm, Yarn Berry, Bun text and binary, Poetry, uv, and standard Python lockfiles.
+- Paired deployment evidence for pnpm, Bun text, and Python. Live local fixtures passed for all three. The hosted deployment comparison still needs matching hosted baseline and candidate URLs.
+- The last product change before release preparation passed hosted validation and the footer credit check. [CI](https://github.com/prakharmsd/KAVACH/actions/runs/50323053324) · [Footer credit](https://github.com/prakharmsd/KAVACH/actions/runs/50323053375)
+
+The release page records the final commit, clean-checkout validation, and public link verification. The walkthrough recording and Google Form remain on hold.
+
 ## Submission checkpoint
 
 The offline Go archive, opt-in Docker trial and UUID migration shipped in `1781aab` on `codex/kavach-mvp`. [GitHub Actions](https://github.com/prakharmsd/KAVACH/actions/runs/47648455832) passed, including the Linux Docker dependency trial from lodash 4.17.20 to 4.17.21. The walkthrough recording and submission form remain pending.

@@ -14,17 +14,17 @@
 ### 0:25–0:55 — Scan a project lockfile
 Select the demo fixture's `package-lock.json`, enter a short label, and run **Scan project**. Explain that the file is processed locally and that only package names and versions are sent to OSV.dev or, if OSV fails, npm Registry.
 
-### 0:55–1:35 — Read the report
-Show the explicit scan state and package counts. Switch through **Simple**, **Detailed**, and **Technical**. In Detailed, point out installed and affected versions, the advisory's fix information, next steps, and upstream links. Explain that `clean` means no advisory matched the available snapshot, not a security guarantee.
+### 0:55–1:20 — Read the report and Guide
+Show the scan status and package counts. Open **Guide → What should I do next?**, choose the matching result, and show how the Simple and Technical explanations lead to the next action.
 
-### 1:35–2:00 — Local data and history
-Point out the local database refresh control and cache timestamp. Open a previous scan from local history to show that reports are retained. Explain that offline results are used only when the local cache covers every package/version; otherwise the scan stays incomplete.
+### 1:20–2:20 — Compare two upgrades
+Open **Bundled demos → Pick an upgrade → Offline replay**. Select minimatch 3.1.5 and reveal the check and verdict. Show the recorded before-and-after project list and advisory clearance. Repeat with 11.0.12. Point out that the project-list check regressed even though the advisories cleared. Identify both examples as bundled recordings.
 
-### 2:00–2:40 — Controlled upgrade evidence
-Show the recorded fixture trial: baseline finding, exact lodash change, named checks, resulting scan state, dependency diff, and PR summary. State clearly that this trial is restricted to KAVACH's bundled fixture and does not alter an uploaded project.
+### 2:20–2:45 — Open and export evidence
+Open a prepared disposable trial in **History → All saved results**, then show **Download report**. Point out the named checks, advisory comparison, and diff when available. Explain that the saved results are local.
 
-### 2:40–3:00 — Boundaries and close
-“KAVACH provides review evidence, not a promise that a change is safe. Arbitrary-project repair, broad code refactoring, ecosystems beyond npm, PyPI, and crates.io, and automatic pull requests are future scope. Characterization-test ideas are drafts for the controlled fixture only.” End on the dashboard profile preview and GitHub repository.
+### 2:45–3:00 — Codex and the release
+Show the release and the evidence pack. Explain that Codex helped implement the dashboard, add regression tests, diagnose failed trials, and document the checks. Close by reminding viewers to review the coverage and any remaining findings before merging.
 
 ## Capture checklist
 - A clean-checkout dashboard screenshot is captured at [`kavach-clean-checkout-report.png`](kavach-clean-checkout-report.png) and visually reviewed. Record the walkthrough at 1080p or higher with browser zoom set so the scan form, report, and footer are readable.
