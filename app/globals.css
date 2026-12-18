@@ -23,7 +23,7 @@ h1,h2,h3,p{margin-top:0}
 h1{font:700 clamp(34px,4vw,53px)/1.11 Manrope,sans-serif;letter-spacing:-.045em;margin-bottom:17px}
 h1 span{color:#8d9bad}
 .hero-subtitle{color:#a5afbd;font-size:14px;line-height:1.65;max-width:520px;margin-bottom:23px}
-.hero-actions{display:flex;align-items:center;gap:19px}
+.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .primary-button{background:var(--green);color:#10180e;padding:11px 15px;border-radius:5px;font-size:12px;font-weight:700;display:flex;gap:16px;align-items:center;transition:transform .15s,background .15s}
 .primary-button:hover{background:#b4ff7c;transform:translateY(-1px)}
 .hero-note{font:10px 'DM Mono',monospace;color:#738093}

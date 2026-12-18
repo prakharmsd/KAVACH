@@ -64,7 +64,7 @@ it("explains how to generate the trial when the saved report is unavailable", as
 it("plays either bundled recording without a local report and only reveals the selected pair", async () => {
   vi.mocked(loadCandidateDemo).mockResolvedValue(null);
   const initial = await screen({});
-  expect(initial).toContain("Recorded run");
+  expect(initial).toContain("Recorded demo");
   expect(initial).toContain(recording.recordedAt);
   expect(initial).not.toContain(".png");
 

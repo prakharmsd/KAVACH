@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { browserCheckResult, browserOutcomeStep, browserSmokeStep, ciAttemptUrl, ciCheckLabel, ciDuration, dependencyTreeStep, requiredCiChecks, requiredScriptSteps, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
+import { apiOutcomeStep, browserCheckResult, browserOutcomeStep, browserSmokeStep, ciAttemptUrl, ciCheckLabel, ciDuration, dependencyTreeStep, requiredCiChecks, requiredScriptSteps, type CiProjectSettings, type CiRunRecord, type CiStatus } from "@/core/ci-upgrade";
 import type { UpgradeChoice } from "@/core/upgrade-suggestions";
 import { ciVerdict, preferredTrial, type UpgradeVerdict } from "@/core/upgrade-verdict";
 import type { CiAdvisoryEvidence } from "@/core/ci-advisory-evidence";
@@ -184,15 +184,23 @@ export function CiUpgradeForm({ scanId, saved, settings, suggestion, parentSelec
   const plannedCiChecks = ["Verify scanned lockfile", "Install dependencies", "Build frontend", browserSmokeStep];
   if (status?.checks.some(check => check.check === browserOutcomeStep)) plannedCiChecks.push(browserOutcomeStep);
   if (status?.checks.some(check => check.check === dependencyTreeStep)) plannedCiChecks.push(dependencyTreeStep);
-  plannedCiChecks.push(...required);
+  if (status?.status === "completed") {
+    plannedCiChecks.push(...new Set([...required, ...Object.values(requiredScriptSteps), apiOutcomeStep]));
+  } else {
+    plannedCiChecks.push(...required);
+  }
   const missingCiResult = status?.status === "completed" ? "Not run" : pollError ? "Unverified" : "Pending";
   const ciResult = (name: string, phase: string) => {
     const result = status?.checks.find(check => check.check === name && check.phase === phase)?.result;
+    if (result === "skipped") return "Not run";
     return result && result !== "pending" ? labels[result] ?? result : undefined;
   };
   const ciCheckPairs = pairedChecks(plannedCiChecks, plannedCiChecks.map(name => ({
     name, before: ciResult(name, "baseline"), after: ciResult(name, "upgrade"),
-  })), missingCiResult).map(row => ({ ...row, name: ciCheckLabel(row.name, run?.checkTitle) }));
+  })), missingCiResult).map(row => ({
+    ...row,
+    name: required.includes(row.name) ? row.name : ciCheckLabel(row.name, run?.checkTitle).replace(/^Required /, ""),
+  }));
   const runUrl = run ? (status?.runAttempt ? ciAttemptUrl(run.repo, run.id, status.runAttempt) : undefined) ??
     `https://github.com/${run.repo}/actions/runs/${run.id}` : undefined;
   const diffPath = comparison?.hasDiff && attempt && runId

@@ -56,7 +56,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <h1>Know what changes<br /><span>before you upgrade.</span></h1>
           <p className="hero-subtitle">A project-specific view of npm, PyPI, Rust crate, and Go module vulnerabilities, proposed fixes, and the evidence behind each decision.</p>
           <div className="hero-actions">
-            <a className="primary-button" href="#findings">Review findings <span aria-hidden="true">↗</span></a>
+            <a className="primary-button" href="#project-scan-title">Scan your project <span aria-hidden="true">↗</span></a>
+            <a className="secondary-button" href="/demo/candidates?mode=replay">Try a recorded upgrade</a>
             <span className="hero-note">Read-only scan · Human-reviewed changes</span>
           </div>
         </div>

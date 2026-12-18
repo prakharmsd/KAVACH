@@ -41,7 +41,13 @@ test("opens a saved scan, ranks upgrades, shows a regression and exports evidenc
       written.push(file);
     }
     await page.route("**/api/advisories/**", route => route.abort());
-    await page.route("**/api/project-trials", route => route.abort());
+    await page.route("**/api/project-trials", route => {
+      const request = route.request().postDataJSON();
+      if (request?.action === "ci-status" && request.runId === passing.id) {
+        return route.fulfill({ json: files.get(`.${passing.id}.1.ci-status.json`) });
+      }
+      return route.abort();
+    });
     await page.goto("/guide");
     await page.getByRole("link", { name: "Which file should I scan?" }).click();
     await expect(page.locator("#files").getByRole("row", { name: /^npm / })).toContainText("package-lock.json");
@@ -86,6 +92,9 @@ test("opens a saved scan, ranks upgrades, shows a regression and exports evidenc
     await page.getByRole("link", { name: "Back to history" }).click();
     await page.getByRole("link", { name: "Recent scans" }).click();
     await page.getByRole("link", { name: "Open Browser test fixture report" }).click();
+    await expect(page.getByText("Available checks for this project")).toBeVisible();
+    await expect(page.getByRole("region", { name: "What this trial verified" })
+      .getByRole("row", { name: /^npm test/ })).toContainText("Not run");
     await page.getByRole("link", { name: /Compare candidates/ }).click();
     await expect(page.getByText("Smallest verified upgrade · 1.0.1")).toBeVisible();
     const regression = page.getByRole("cell").filter({ hasText: "First recorded regression" });
@@ -95,4 +104,20 @@ test("opens a saved scan, ranks upgrades, shows a regression and exports evidenc
   } finally {
     await Promise.all(written.map(file => rm(file, { force: true })));
   }
+});
+
+test("opens recorded evidence directly from the dashboard and downloads the sample", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Try a recorded upgrade" }).click();
+  await expect(page.getByText("Recorded demo", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /minimatch 11\.0\.12/ }).click();
+  await page.getByRole("link", { name: "Reveal check and verdict" }).click();
+  await expect(page.locator("#verdict")).toContainText("Regression detected");
+  await expect(page.getByRole("img", { name: "Project list unavailable" })).toBeVisible();
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download sample report" }).click();
+  const download = await downloadEvent;
+  const markdown = await readFile(await download.path(), "utf8");
+  expect(markdown).toContain("Recorded demo");
+  expect(markdown).toContain("Regression detected");
 });
