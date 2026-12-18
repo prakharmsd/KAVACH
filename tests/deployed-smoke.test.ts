@@ -1,6 +1,15 @@
 import { expect, it, vi } from "vitest";
 import { compareDeployments } from "../src/core/deployed-smoke.ts";
 
+it("detects an error marker even when the expected marker and HTTP 200 are present", async () => {
+  const request = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response("Active projects"))
+    .mockResolvedValueOnce(new Response("Active projects — Unable to load"));
+  const report = await compareDeployments("https://before.example/", "https://after.example/", "Active projects", request, "Unable to load");
+  expect(report.verdict).toBe("regression");
+  expect(report.after.reason).toBe("Unexpected text found.");
+});
+
 it("compares the same response marker before and after an upgrade", async () => {
   const request = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response("Service ready"))

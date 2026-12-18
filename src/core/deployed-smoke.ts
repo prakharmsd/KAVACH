@@ -17,7 +17,7 @@ function deploymentUrl(input: string): URL {
   return url;
 }
 
-async function check(url: URL, marker: string, request: typeof fetch): Promise<SmokeCheck> {
+async function check(url: URL, marker: string, request: typeof fetch, forbiddenText?: string): Promise<SmokeCheck> {
   const base = { url: url.href };
   let status: number | undefined;
   try {
@@ -48,26 +48,34 @@ async function check(url: URL, marker: string, request: typeof fetch): Promise<S
     } finally {
       await reader.cancel();
     }
-    const matched = (body + decoder.decode()).includes(marker);
+    body += decoder.decode();
+    if (forbiddenText && body.includes(forbiddenText)) {
+      return { ...base, status, outcome: "failed", reason: "Unexpected text found." };
+    }
+    const matched = body.includes(marker);
     return { ...base, status, outcome: matched ? "passed" : "failed", reason: matched ? "Expected text found." : "Expected text missing." };
   } catch {
     return { ...base, status, outcome: "unavailable", reason: "Request or response body could not be read within the check limits." };
   }
 }
 
-export async function compareDeployments(beforeUrl: string, afterUrl: string, marker: string, request = fetch) {
+export async function compareDeployments(beforeUrl: string, afterUrl: string, marker: string, request = fetch, forbiddenText?: string) {
   const baseline = deploymentUrl(beforeUrl);
   const upgrade = deploymentUrl(afterUrl);
   if (baseline.href === upgrade.href || baseline.pathname !== upgrade.pathname) {
     throw new Error("Provide two different deployment URLs for the same route.");
   }
   if (!marker.trim() || marker.length > 512) throw new Error("Provide 1–512 characters of expected response text.");
+  if (forbiddenText !== undefined && (!forbiddenText.trim() || forbiddenText.length > 512 || marker.includes(forbiddenText))) {
+    throw new Error("Provide 1–512 characters of forbidden text that do not occur in the expected response text.");
+  }
 
-  const before = await check(baseline, marker, request);
-  const after = await check(upgrade, marker, request);
+  const before = await check(baseline, marker, request, forbiddenText);
+  const after = await check(upgrade, marker, request, forbiddenText);
   let verdict: "passed" | "regression" | "inconclusive" = "inconclusive";
   if (before.outcome === "passed" && after.outcome !== "unavailable") {
     verdict = after.outcome === "passed" ? "passed" : "regression";
   }
-  return { schemaVersion: 1, generatedAt: new Date().toISOString(), expectedText: marker, verdict, before, after };
+  return { schemaVersion: 1, generatedAt: new Date().toISOString(), expectedText: marker,
+    ...(forbiddenText === undefined ? {} : { forbiddenText }), verdict, before, after };
 }

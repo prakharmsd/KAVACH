@@ -159,10 +159,12 @@ Additional import proposals support minimatch majors up to 5 moving to 9, 10, or
 Run this command against two deployments you maintain. Use the same unauthenticated route and response text in both deployments.
 
 ```sh
-npm run --silent verify:deployment -- https://baseline.example/health https://candidate.example/health "Service ready" > deployment-check.json
+npm run --silent verify:deployment -- https://baseline.example/health https://candidate.example/health "Service ready" --save
 ```
 
-The command records each HTTP status, whether the text matched, and the verdict in JSON. It allows HTTPS and loopback HTTP, makes one GET per deployment, and does not follow redirects. Exit codes are 0 for both checks passing, 1 for a failed candidate check after a passing baseline, and 2 for an inconclusive check or invalid input. This evidence covers only the specified route. It does not verify the installed dependency version or advisory clearance.
+Add `--forbid "Unable to load"` to catch a known error message even when the endpoint returns HTTP 200 and includes the expected text.
+
+The command prints each HTTP status, whether the text matched, and the verdict in JSON. With `--save`, it also replaces the latest local deployment report at `reports/deployment-smoke.json`. Open **Deployment smoke evidence** in the dashboard to see both sides. The command allows HTTPS and loopback HTTP, makes one GET per deployment, and does not follow redirects. Exit codes are 0 for both checks passing, 1 for a failed candidate check after a passing baseline, and 2 for an inconclusive check or invalid input. This evidence covers only the specified route. It does not verify the installed dependency version or advisory clearance.
 
 To publish a completed trial as a draft PR, use a GitHub token in GH_TOKEN with repository contents and pull-request write access. Public repository review also works anonymously. Run from the KAVACH workspace:
 
