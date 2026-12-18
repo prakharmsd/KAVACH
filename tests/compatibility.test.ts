@@ -7,9 +7,10 @@ it("offers an explicitly approved trial on a fingerprinted npm scan", async () =
   const html = renderToStaticMarkup(await CompatibilityPanel({ scan: { id:"example", verifiedInput:true, fileName:"package-lock.json", project:"shop", ecosystem:"npm" } }));
   expect(html).toContain("Run Docker trial");
   expect(html).toContain("Local project folder");
-  expect(html).toContain("Docker runs local upgrade trials");
+  expect(html).toContain("Available checks for this project");
+  expect(html).toContain("Local Docker");
   expect(html).toContain("SvelteKit (Node adapter)");
-  expect(html).toContain("Vulnerability scanning works without Docker");
+  expect(html).toContain("Advisory scan available");
   expect(html).not.toContain("Verify locally without Docker");
 });
 
@@ -46,4 +47,14 @@ it("shows counts immediately and an early rate after three outcomes and two pass
   const prior = {...trial,compatibility:{count:3,intact:2,percent:null}};
   expect(compatibilityCopy(prior).headline).toBe("67% early success rate");
   expect(compatibilityCopy({...prior,testChecks:{passed:1,planned:2}}).headline).toBe("Estimate pending");
+});
+
+it("explains scan-only coverage without offering a dashboard trial", async () => {
+  const html = renderToStaticMarkup(await CompatibilityPanel({
+    scan: { id: "python", fileName: "uv.lock", project: "shop", ecosystem: "PyPI" },
+  }));
+  expect(html).toContain("Advisory scan available");
+  expect(html).toContain("Live dashboard verification is unavailable for this scan");
+  expect(html).not.toContain("Run an automated Docker trial");
+  expect(html).not.toContain("Compare candidates");
 });

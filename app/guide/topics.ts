@@ -64,7 +64,7 @@ export const topics: GuideTopic[] = [
   {
     id: "trial", title: "Run before-and-after checks",
     keywords: "Docker GitHub Actions GitLab CI project tests build browser smoke API integration required checks suggested checks approval",
-    simple: ["Open a saved npm scan and choose an upgrade. Select local Docker or a configured GitHub Actions workflow. Approve the run after reviewing the dependency, version, and checks.", "Use What would change this verdict? to review or edit a suggested check. Pick a real action your project needs to keep working, such as opening its sign-in form."],
+    simple: ["Open a saved scan and read Available checks for this project. The dashboard explains which scans can start a Docker or GitHub Actions trial. Approve the run after reviewing the dependency, version, and checks.", "Use What would change this verdict? to review or edit a suggested check. Pick a real action your project needs to keep working, such as opening its sign-in form."],
     technical: ["Use a matching lockfile and the same named checks for baseline and candidate. Local Docker trials use a disposable environment. Hosted trials require the workflow, matching repository ref, and access to its run and artifacts.", "A build checks compilation. Browser, API, and required project checks add targeted behavior coverage where supported. Use npm run trial:paired for supplied pnpm, Bun text, uv, Poetry, or standard Python lockfiles and the same route on two running deployments."],
     link: { href: "/history", label: "Open a saved scan to start" },
   },
@@ -72,7 +72,7 @@ export const topics: GuideTopic[] = [
     id: "verdict", title: "Understand the upgrade verdict",
     keywords: "ready for review regression detected inconclusive baseline pass fail exact installed advisory diff compatibility percentage",
     simple: ["Ready for review means the recorded checks passed within their stated scope. Check advisory clearance separately and review any checks that did not run before deciding whether to merge.", "Regression detected means a check worked before the upgrade and failed afterward. Inconclusive means the evidence is missing, the setup failed, or the baseline needs attention.", "In the offline example, choose minimatch 3.1.5 and select Reveal check and verdict. The project list opened before and after, and the recording shows that three advisories cleared."],
-    technical: ["Read the verdict reason and coverage for the named checks. A build-only trial can be Ready for review. Check the resolved version, advisory comparison, and dependency diff separately, and note which checks were skipped or unavailable.", "Use the first failed step to distinguish environment setup, baseline failure, and candidate regression. The historical compatibility estimate requires comparable recorded outcomes and passing project tests."],
+    technical: ["Use What this trial verified to see each phase, including checks marked Not run. A required check needs a passing result in both phases for Ready for review. A build-only trial can be Ready for review. Check the resolved version, advisory comparison, and dependency diff separately, and note which checks were skipped or unavailable.", "Use the first failed step to distinguish environment setup, baseline failure, and candidate regression. Open Advanced for the historical estimate, its sample count, and the rules used to match earlier upgrades. A rate requires passing project tests and enough recorded outcomes."],
     link: { href: "/demo/candidates?mode=replay", label: "See a recorded verdict" },
   },
   {
@@ -110,7 +110,7 @@ export const topics: GuideTopic[] = [
   {
     id: "compare", title: "Compare candidates and bundled demos",
     keywords: "ranking smallest verified upgrade fixture replay regression screenshot local recording lodash try demo",
-    simple: ["Pick an upgrade lets you choose a candidate and reveal what happened to the same project check before and after. Offline replay shows recorded fixture evidence immediately.", "Open upgrade demo shows a saved controlled upgrade. Open regression demo shows a saved example of a check breaking. Those two pages can be empty until their local demos have run."],
+    simple: ["Use Try a recorded upgrade at the top of the dashboard to open the bundled replay directly. Pick an upgrade lets you choose a candidate and reveal what happened to the same project check before and after. Offline replay shows recorded fixture evidence immediately. Reveal a verdict to download its sample Markdown report.", "Open upgrade demo shows a saved controlled upgrade. Open regression demo shows a saved example of a check breaking. Those two pages can be empty until their local demos have run."],
     technical: ["Real-project comparison ranks verified candidates against a common baseline and checks. Review advisory clearance, dependency change size, and side-by-side regression evidence before choosing.", "Replay comes from a bundled recording. Generate local fixture reports with npm run trial and npm run demo:regression. Use npm run demo:candidates for a fresh local candidate recording."],
     link: { href: "/demo/candidates?mode=replay", label: "Open offline replay" },
   },

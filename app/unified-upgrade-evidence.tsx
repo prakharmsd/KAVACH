@@ -35,8 +35,9 @@ export function UnifiedUpgradeEvidence({ requested, installed, comparison, advis
       </details> : <p>No resolved package changes outside the upgraded dependency tree.</p>)}
       {retry && <button type="button" className="secondary-button" onClick={retry}>Recheck advisories</button>}
     </section>
-    <section aria-label="Project checks">
-      <h4>Project checks</h4>
+    <section aria-label="What this trial verified">
+      <h4>What this trial verified</h4>
+      <p>Review the results for each phase. A check marked Not run provides no verification for that phase.</p>
       {checks.length ? <table>
         <thead><tr><th scope="col">Check</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
         <tbody>{checks.map(({ name, before, after }) => <tr key={name}>

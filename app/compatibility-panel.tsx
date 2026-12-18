@@ -125,6 +125,18 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
     <h2 id="compatibility-title">{scan.project}</h2></div>
       {supportsTrial && <a className="secondary-button" href={`/compare/${supportsTrial}`}>Compare candidates ↗</a>}
     </header>
+    <section className="scan-file-choice" aria-labelledby="available-checks-title">
+      <strong id="available-checks-title">Available checks for this project</strong>
+      <span>Advisory scan available for <code>{scan.fileName}</code>.</span>
+      {supportsTrial ? <span>
+        <a href="#docker-trial">Local Docker</a> can run the project’s tests or build against the matched folder.
+        GitHub Actions can run build, browser, and configured API or npm script checks when the repository has a matching Vite, Next.js, SvelteKit, or Astro workflow.
+      </span> : <span>
+        Live dashboard verification is unavailable for this scan. Dashboard trials require a fingerprinted npm <code>package-lock.json</code> v2 or v3.
+        {scan.fileName === "package-lock.json" && " If this is a supported lockfile from an older scan, scan it again."}
+      </span>}
+      <a className="dashboard-help-link" href="/guide#trial">See trial requirements and CLI options</a>
+    </section>
     {supportsTrial && parentSelection && <p className="trial-hint" role="status">
       Parent candidate selected · <code>{parentSelection.name}@{parentSelection.to}</code>. Review the settings and run a trial to see whether the transitive finding clears.
     </p>}
@@ -158,15 +170,9 @@ export async function CompatibilityPanel({ scan, parentSelection }: { scan: Scan
           <div key={label}><dt>{label}</dt><dd data-outcome={outcome}>{outcome === "not run" ? "Not run" : outcome === "passed" ? "Passed" : "Failed"}</dd></div>)}
       </dl>
     </section>}
-    {scan.fileName === "package-lock.json" && <div className="scan-file-choice">
-      <strong>Choose where to run the upgrade checks</strong>
-      <span>Docker runs local upgrade trials. GitHub Actions can run builds and browser checks for Vite, Next.js, SvelteKit, and Astro projects. Vulnerability scanning works without Docker.</span>
-    </div>}
-    {scan.fileName === "package-lock.json" && (scan.verifiedInput && scan.id ?
-      <details><summary>Run an automated Docker trial</summary>
-        <ProjectTrialForm key={scan.id} scanId={scan.id} digest={scan.digest} choices={choices} parentSelection={parentSelection} confirmed={Boolean(scan.direct)} />
-      </details>
-      : <p>To enable the Docker trial here, scan this project again. Older scans lack the lockfile fingerprint used to match the project folder.</p>)}
+    {supportsTrial && <details id="docker-trial"><summary>Run an automated Docker trial</summary>
+      <ProjectTrialForm key={scan.id} scanId={supportsTrial} digest={scan.digest} choices={choices} parentSelection={parentSelection} confirmed={Boolean(scan.direct)} />
+    </details>}
     {scan.ecosystem === "npm" && <details>
       <summary>CLI instructions and percentage criteria</summary>
       <p>Choose a package and target version. From KAVACH, run a trial with the full project folder and Linux Docker available.</p>
