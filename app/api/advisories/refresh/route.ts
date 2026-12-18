@@ -1,7 +1,8 @@
+import { readDependencyUpload } from "@/core/upload-body";
 import { advisoryCacheStatus, cacheAdvisories, cachedPackageCoordinates, recordAutoRefreshAttempt, shouldAutoRefreshCache } from "@/core/advisory-cache";
 import { scanNpmRegistryPackages } from "@/core/npm-audit";
 import { scanOsvPackages } from "@/core/osv";
-import { MAX_LOCKFILE_BYTES, LockfileInputError, scanDependencyFileText } from "@/core/upload-scan";
+import { LockfileInputError, scanBunBinaryLock, scanDependencyFileText } from "@/core/upload-scan";
 import { dependencyFileContentType } from "@/core/folder-scan";
 
 export const runtime = "nodejs";
@@ -32,20 +33,7 @@ export async function GET(): Promise<Response> {
   return Response.json(await advisoryCacheStatus());
 }
 
-async function readLockfile(request: Request): Promise<string> {
-  const reader = request.body?.getReader();
-  if (!reader) throw new LockfileInputError("Choose a dependency file first");
-  const decoder = new TextDecoder(); let bytes = 0; let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read(); if (done) break;
-      bytes += value.byteLength;
-      if (bytes > MAX_LOCKFILE_BYTES) { await reader.cancel(); throw new LockfileInputError("Dependency file exceeds the 8 MiB upload limit"); }
-      text += decoder.decode(value, { stream: true });
-    }
-    return text + decoder.decode();
-  } finally { reader.releaseLock(); }
-}
+
 
 export async function POST(request: Request): Promise<Response> {
   const origin = request.headers.get("origin");
@@ -55,11 +43,13 @@ export async function POST(request: Request): Promise<Response> {
   }
   const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
-  if (!contentType || contentType !== dependencyFileContentType(fileName)) return Response.json({ error: "Send a supported dependency file as JSON or plain text. Use plain text for pnpm-lock.yaml." }, { status: 415 });
+  if (!contentType || contentType !== dependencyFileContentType(fileName)) return Response.json({ error: "Send a supported dependency file as JSON or plain text. Send bun.lockb as binary data." }, { status: 415 });
   try {
     const name = (request.headers.get("x-project-name") ?? "uploaded-project").trim().slice(0, 80) || "uploaded-project";
-    const report = await scanDependencyFileText(fileName, await readLockfile(request), name);
-    const partialRegistryRefresh = ["deno.lock", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "pylock.toml", "poetry.lock",
+    const bytes = await readDependencyUpload(request);
+    const report = fileName === "bun.lockb" ? await scanBunBinaryLock(bytes, name)
+      : await scanDependencyFileText(fileName, new TextDecoder().decode(bytes), name);
+    const partialRegistryRefresh = ["deno.lock", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "pylock.toml", "poetry.lock",
       "uv.lock", "gradle.lockfile", "buildscript-gradle.lockfile"].includes(fileName) && report.cacheUpdatedAt;
     if ((report.status === "incomplete" && !partialRegistryRefresh) || report.dataSource?.startsWith("Local advisory cache")) {
       const cache = await advisoryCacheStatus();

@@ -17,9 +17,28 @@ import { parsePnpmLock } from "./pnpm-lock.ts";
 import { parsePylock } from "./pylock.ts";
 import { parsePythonIndexLock } from "./python-index-lock.ts";
 import { parseBunLock, parseYarnBerryLock } from "./modern-js-locks.ts";
+import { parseBunLockb } from "./bun-lockb.ts";
 import { parseYarnClassicLock } from "./yarn-classic-lock.ts";
 import { parseGradleLock } from "./gradle-lock.ts";
 import { pythonRequirementsNames } from "./folder-scan.ts";
+
+export async function scanBunBinaryLock(file: Uint8Array, targetName: string, options: UploadedLockScanOptions = {}) {
+  if (file.byteLength > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("bun.lockb exceeds the maximum size");
+  try {
+    const { packages, unsupportedSources } = parseBunLockb(file, options.maxPackages ?? MAX_LOCKED_PACKAGES);
+    if (!packages.length) return buildIncompleteReport(targetName, 0, "No supported npm coordinates were present.", undefined, "bun.lockb", undefined, "npm");
+    const report = await scanWithAdvisoryFallback(packages, targetName, options);
+    if (report.dataSource) report.dataSource += " · bun.lockb npm coordinates";
+    if (unsupportedSources) {
+      report.status = "incomplete";
+      report.providerErrors = [...(report.providerErrors ?? []), "Some bun.lockb entries were outside the supported public npm registry scan."];
+    }
+    return report;
+  } catch (error) {
+    if (/package limit/.test(readableError(error))) throw new LockfileInputError(readableError(error));
+    return buildIncompleteReport(targetName, 0, readableError(error), undefined, "bun.lockb", undefined, "npm");
+  }
+}
 
 export const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 export const MAX_LOCKED_PACKAGES = 20_000;

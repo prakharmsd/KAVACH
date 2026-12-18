@@ -1,37 +1,14 @@
+import { readDependencyUpload } from "@/core/upload-body";
 import { offlineGo } from "@/core/go-offline";
 import { createHash } from "node:crypto";
 import { deleteStoredScan, listScanHistory, saveScanRecord } from "@/core/scan-history";
 import { clearLocalHistory } from "@/core/local-history";
-import { LockfileInputError, MAX_LOCKFILE_BYTES, scanDependencyFileText } from "@/core/upload-scan";
+import { LockfileInputError, scanBunBinaryLock, scanDependencyFileText } from "@/core/upload-scan";
 import { dependencyFileContentType } from "@/core/folder-scan";
 
 export const runtime = "nodejs";
 
-async function readTextWithinLimit(request: Request): Promise<string> {
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > MAX_LOCKFILE_BYTES) throw new LockfileInputError("Dependency file exceeds the 8 MiB upload limit");
-  if (!request.body) throw new LockfileInputError("No dependency file was received");
 
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let bytesRead = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytesRead += value.byteLength;
-      if (bytesRead > MAX_LOCKFILE_BYTES) {
-        await reader.cancel();
-        throw new LockfileInputError("Dependency file exceeds the 8 MiB upload limit");
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-    return text + decoder.decode();
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 function safeProjectName(value: string | null): string {
   const name = (value ?? "uploaded-project")
@@ -78,13 +55,15 @@ export async function POST(request: Request): Promise<Response> {
   const contentType = request.headers.get("content-type")?.split(";")[0].trim();
   const fileName = request.headers.get("x-input-file") ?? "package-lock.json";
   if (!contentType || contentType !== dependencyFileContentType(fileName)) {
-    return Response.json({ error: "Send a supported dependency file as JSON or plain text. Use plain text for pnpm-lock.yaml." }, { status: 415 });
+    return Response.json({ error: "Send a supported dependency file as JSON or plain text. Send bun.lockb as binary data." }, { status: 415 });
   }
 
   try {
-    const lockText = await readTextWithinLimit(request);
+    const bytes = await readDependencyUpload(request);
+    const lockText = fileName === "bun.lockb" ? "" : new TextDecoder().decode(bytes);
     const targetName = safeProjectName(request.headers.get("x-project-name"));
-    const report = fileName === "go.sum" && request.headers.get("x-go-offline") === "true"
+    const report = fileName === "bun.lockb" ? await scanBunBinaryLock(bytes, targetName)
+      : fileName === "go.sum" && request.headers.get("x-go-offline") === "true"
       ? await offlineGo(lockText, targetName)
       : await scanDependencyFileText(fileName, lockText, targetName);
     const lock = fileName === "package-lock.json" ? JSON.parse(lockText) : undefined;
