@@ -46,7 +46,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
       return;
     }
     if (!dependencyFileNames.has(file.name)) {
-      setError("Choose a supported dependency file such as package-lock.json, deno.lock, or requirements.txt.");
+      setError("Choose a supported dependency file such as package-lock.json, pnpm-lock.yaml, or requirements.txt.");
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -92,7 +92,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form?.get("lockfile");
     const projectName = String(form?.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) { setError("Choose a dependency file before updating the local database."); return; }
-    if (!dependencyFileNames.has(file.name)) { setError("Choose a supported dependency file such as package-lock.json, deno.lock, or requirements.txt."); return; }
+    if (!dependencyFileNames.has(file.name)) { setError("Choose a supported dependency file such as package-lock.json, pnpm-lock.yaml, or requirements.txt."); return; }
     if (file.size > MAX_FILE_BYTES) { setError("This dependency file is larger than the 8 MiB limit."); return; }
     if (!projectName) { setError("Add a project label before updating the local database."); return; }
     setBusy(true);
@@ -138,8 +138,8 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
         </label>
         {mode === "file" ? <label className="lockfile-picker">
           <span className="picker-icon" aria-hidden="true">↑</span>
-          <span><strong>Select a dependency file</strong><small>npm, Yarn Classic, Deno npm pins, Gradle, NuGet, Composer, Pipenv, exact PyPI pins, Cargo, Bundler, or Go · up to 8 MiB</small></span>
-          <input name="lockfile" type="file" accept=".json,.txt,.lock,.locked,.lockfile,.sum,application/json,text/plain" required />
+          <span><strong>Select a dependency file</strong><small>npm, pnpm, Yarn, Bun, Deno npm pins, Gradle, NuGet, Composer, Python, Cargo, Bundler, or Go · up to 8 MiB</small></span>
+          <input name="lockfile" type="file" accept=".json,.txt,.yaml,.toml,.lock,.locked,.lockfile,.sum,application/json,text/plain" required />
         </label> : <>
           <label className="lockfile-picker"><span><strong>Select a project folder</strong>
             <small>Choose the project folder that contains your dependency file, such as package-lock.json. KAVACH also checks its subfolders.</small></span>

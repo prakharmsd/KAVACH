@@ -13,6 +13,10 @@ import { parsePipfileLock } from "./pipfile-lock.ts";
 import { parseGemfileLock } from "./gemfile-lock.ts";
 import { npmFindingGuidance } from "./upgrade-suggestions.ts";
 import { parseDenoLock } from "./deno-lock.ts";
+import { parsePnpmLock } from "./pnpm-lock.ts";
+import { parsePylock } from "./pylock.ts";
+import { parsePythonIndexLock } from "./python-index-lock.ts";
+import { parseBunLock, parseYarnBerryLock } from "./modern-js-locks.ts";
 import { parseYarnClassicLock } from "./yarn-classic-lock.ts";
 import { parseGradleLock } from "./gradle-lock.ts";
 import { pythonRequirementsNames } from "./folder-scan.ts";
@@ -121,10 +125,16 @@ export async function scanDependencyFileText(
     }
     return report;
   }
-  if (fileName === "deno.lock" || fileName === "yarn.lock") {
+  if (fileName === "deno.lock" || fileName === "yarn.lock" || fileName === "pnpm-lock.yaml" || fileName === "bun.lock") {
     if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError(`${fileName} exceeds the maximum size`);
     try {
-      const parse = fileName === "deno.lock" ? parseDenoLock : parseYarnClassicLock;
+      const parsers = {
+        "deno.lock": parseDenoLock,
+        "pnpm-lock.yaml": parsePnpmLock,
+        "bun.lock": parseBunLock,
+        "yarn.lock": /^__metadata:\s*$/m.test(text) ? parseYarnBerryLock : parseYarnClassicLock,
+      };
+      const parse = parsers[fileName];
       const { packages, unsupportedSources } = parse(text, options.maxPackages ?? MAX_LOCKED_PACKAGES);
       if (!packages.length) return buildIncompleteReport(targetName, 0, "No supported npm coordinates were present.", undefined, fileName, undefined, "npm");
       const report = await scanWithAdvisoryFallback(packages, targetName, options);
@@ -132,7 +142,7 @@ export async function scanDependencyFileText(
       if (unsupportedSources) {
         report.status = "incomplete";
         const note = fileName === "deno.lock" ? "JSR and remote imports were outside this npm advisory scan."
-          : "Some Yarn entries were outside the supported public npm registry scan.";
+          : `Some ${fileName} entries were outside the supported npm coordinate scan.`;
         report.providerErrors = [...(report.providerErrors ?? []), note];
       }
       return report;
@@ -148,6 +158,24 @@ export async function scanDependencyFileText(
       return await scanWithAdvisoryFallback(packages, targetName, options);
     } catch (error) {
       return buildIncompleteReport(targetName, 0, readableError(error), undefined, fileName, undefined, "RubyGems");
+    }
+  }
+  if (fileName === "pylock.toml" || fileName === "poetry.lock" || fileName === "uv.lock") {
+    if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError(`${fileName} exceeds the maximum size`);
+    try {
+      const limit = options.maxPackages ?? MAX_LOCKED_PACKAGES;
+      const { packages, skipped } = fileName === "pylock.toml" ? parsePylock(text, limit) : parsePythonIndexLock(fileName, text, limit);
+      if (!packages.length) return buildIncompleteReport(targetName, 0, "No supported public PyPI pins were present.", undefined, fileName, undefined, "PyPI");
+      const report = await scanWithAdvisoryFallback(packages, targetName, options);
+      if (report.dataSource) report.dataSource += ` · ${fileName} pins across environments; markers are not evaluated`;
+      if (skipped) {
+        report.status = "incomplete";
+        report.providerErrors = [...(report.providerErrors ?? []), `Skipped ${skipped} unsupported ${fileName} entries.`];
+      }
+      return report;
+    } catch (error) {
+      if (/package limit/.test(readableError(error))) throw new LockfileInputError(readableError(error));
+      return buildIncompleteReport(targetName, 0, readableError(error), undefined, fileName, undefined, "PyPI");
     }
   }
   if (fileName === "Pipfile.lock") {

@@ -8,6 +8,115 @@ import { dependencyFileContentType, folderCandidates } from "../src/core/folder-
 
 const temporaryDirectories: string[] = [];
 
+it("scans exact pnpm v9 pins once per coordinate and reports skipped sources", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-pnpm-test-"));
+  temporaryDirectories.push(directory);
+  const file = { name: "pnpm-lock.yaml", webkitRelativePath: "app/pnpm-lock.yaml" };
+  expect(folderCandidates([file])).toEqual([file]);
+  expect(dependencyFileContentType(file.name)).toBe("text/plain");
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
+  const lock = `lockfileVersion: '9.0'
+packages:
+  '@scope/demo@1.2.3':
+    resolution: {integrity: sha512-fixture}
+  alternate@1.0.0:
+    resolution: {tarball: 'https://example.test/alternate.tgz', integrity: sha512-fixture}
+snapshots:
+  '@scope/demo@1.2.3(peer@1.0.0)': {}
+  '@scope/demo@1.2.3(peer@2.0.0)': {}
+  alternate@1.0.0: {}
+`;
+  const options = { fetcher, cacheFilePath: path.join(directory, "cache.json") };
+  const report = await scanDependencyFileText(file.name, lock, "workspace", options);
+  expect(report).toMatchObject({ status: "incomplete", ecosystem: "npm", packagesScanned: 1 });
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
+    queries: [{ package: { name: "@scope/demo", ecosystem: "npm" }, version: "1.2.3" }],
+  });
+  expect((await scanDependencyFileText(file.name, "lockfileVersion: '4.0'\npackages: {}\n", "workspace", options)).status)
+    .toBe("incomplete");
+  expect((await scanDependencyFileText(file.name, "lockfileVersion: '9.0'\npackages: *missing\n", "workspace", options)).status)
+    .toBe("incomplete");
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["pnpm-lock.yaml", "npm", "lockfileVersion: 5.4\npackages:\n  /demo/1.2.3:\n    resolution: {integrity: sha512-fixture}\n"],
+  ["yarn.lock", "npm", '__metadata:\n  version: 8\n"demo@npm:^1":\n  version: 1.2.3\n  resolution: "demo@npm:1.2.3"\n  linkType: hard\n'],
+  ["bun.lock", "npm", '{"lockfileVersion":1,"packages":{"demo":["demo@1.2.3","",{},"sha512-fixture",],},}'],
+  ["poetry.lock", "PyPI", '[[package]]\nname="demo"\nversion="1.2.3"\n[metadata]\nlock-version="2.1"\n'],
+  ["uv.lock", "PyPI", 'version=1\n[[package]]\nname="demo"\nversion="1.2.3"\nsource={registry="https://pypi.org/simple"}\n'],
+])("scans an exact pin from %s", async (name, ecosystem, lock) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-lock-formats-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
+  const file = { name, webkitRelativePath: `app/${name}` };
+  expect(folderCandidates([file])).toEqual([file]);
+  expect(dependencyFileContentType(name)).toBe("text/plain");
+  const report = await scanDependencyFileText(name, lock, "fixture", {
+    fetcher, cacheFilePath: path.join(directory, "cache.json"),
+  });
+  expect(report).toMatchObject({ status: "clean", ecosystem, packagesScanned: 1 });
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
+    queries: [{ package: { name: "demo", ecosystem }, version: "1.2.3" }],
+  });
+});
+
+it.each([
+  ["yarn.lock", '__metadata:\n  version: 8\ndemo:\n  version: 1.2.3\n  resolution: "demo@npm:1.2.3"\n  linkType: hard\nlocal:\n  resolution: "local@file:../local"\n  linkType: hard\n'],
+  ["bun.lock", '{"lockfileVersion":1,"packages":{"demo":["demo@1.2.3","",{},"sha512-fixture"],"local":["local@file:../local"]}}'],
+  ["poetry.lock", '[[package]]\nname="demo"\nversion="1.2.3"\n[[package]]\nname="local"\nversion="1.0.0"\nsource={type="directory",url="../local"}\n[metadata]\nlock-version="2.1"\n'],
+  ["uv.lock", 'version=1\n[[package]]\nname="demo"\nversion="1.2.3"\nsource={registry="https://pypi.org/simple"}\n[[package]]\nname="local"\nversion="1.0.0"\nsource={directory="../local"}\n'],
+])("keeps mixed supported and local sources incomplete in %s", async (name, lock) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-lock-formats-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
+  const report = await scanDependencyFileText(name, lock, "fixture", {
+    fetcher, cacheFilePath: path.join(directory, "cache.json"),
+  });
+  expect(report).toMatchObject({ status: "incomplete", packagesScanned: 1 });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(String(fetcher.mock.calls[0]?.[1]?.body)).not.toContain("local");
+});
+
+it("deduplicates pnpm v6 peer variants", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-pnpm6-test-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
+  const report = await scanDependencyFileText("pnpm-lock.yaml", `lockfileVersion: '6.0'
+packages:
+  /demo@1.2.3(peer@1.0.0):
+    resolution: {integrity: sha512-fixture}
+  /demo@1.2.3(peer@2.0.0):
+    resolution: {integrity: sha512-fixture}
+`, "workspace", { fetcher, cacheFilePath: path.join(directory, "cache.json") });
+  expect(report).toMatchObject({ status: "clean", ecosystem: "npm", packagesScanned: 1 });
+});
+
+it("queries public pylock pins and marks direct sources incomplete", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-pylock-test-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
+  const file = { name: "pylock.toml", webkitRelativePath: "app/pylock.toml" };
+  expect(folderCandidates([file])).toEqual([file]);
+  const report = await scanDependencyFileText(file.name, `lock-version = "1.0"
+created-by = "test"
+[[packages]]
+name = "demo_pkg"
+version = "1.2.3"
+[[packages.wheels]]
+url = "https://files.pythonhosted.org/packages/demo_pkg-1.2.3-py3-none-any.whl"
+hashes = {sha256 = "0000000000000000000000000000000000000000000000000000000000000000"}
+[[packages]]
+name = "local"
+[packages.directory]
+path = "./local"
+`, "python", { fetcher, cacheFilePath: path.join(directory, "cache.json") });
+  expect(report).toMatchObject({ status: "incomplete", ecosystem: "PyPI", packagesScanned: 1 });
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({
+    queries: [{ package: { name: "demo-pkg", ecosystem: "PyPI" }, version: "1.2.3" }],
+  });
+});
+
 async function scan(lockText: string, targetName: string, options: Parameters<typeof scanNpmLockText>[2] = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-upload-test-"));
   temporaryDirectories.push(directory);
