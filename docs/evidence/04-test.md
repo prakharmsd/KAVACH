@@ -159,6 +159,8 @@ Guide follow-up: Used Codex to compare the documented input names with the folde
 
 Guide next-step lookup: Used the existing explanations as link targets and encoded the selected explanation level in the URL so a shared link opens at the relevant section. Browser coverage follows all eight result and mode links and checks both the selected mode and the visible target.
 
+Dashboard shortcuts guide: Added a screenshot of the dashboard's five trial shortcuts with numbered interactive pointers and Simple and Technical descriptions. The browser test opens the Guide topic and verifies selection of all five pointers.
+
 Guide walkthrough: Started in the Guide, chose the npm fixture lockfile, opened the Ready for review replay, and downloaded Markdown from a saved trial. The walkthrough exposed two ambiguities: the verdict summary was circular, and the replay and saved trial led to different evidence views. The revised Guide explains verdict scope and names the exact History controls. The browser test repeats the path with a fixture and validates the downloaded advisory comparison.
 
 Deployment smoke dashboard: Used Codex to add opt-in local report persistence and render the two HTTP outcomes together. Installed and verified minimatch 3.1.1 and 3.1.5 in separate copies of the controlled workspace fixture and ran each as a loopback HTTP server. Both GET requests returned HTTP 200 with the expected sign-in button text. Verified the local dashboard link and saved results over HTTP. This run covered the public root route of the fixture. The GitHub deployment records for KAVACH and Land Acquisition Platform were empty.

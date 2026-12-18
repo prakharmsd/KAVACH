@@ -39,6 +39,16 @@ const figures: Partial<Record<string, Figure>> = {
       { x: 50, y: 69, label: "Verdict", detail: "Read the reason below the verdict to see which outcome drove the decision." },
     ],
   },
+  "trial-shortcuts": {
+    file: "trial-shortcuts", width: 562, height: 498, caption: "Dashboard trial shortcuts and bundled examples",
+    markers: [
+      { x: 54, y: 7, label: "Deployment smoke evidence", detail: "See the saved baseline and candidate HTTP results side by side." },
+      { x: 46, y: 25, label: "View saved CLI trial", detail: "Open the latest saved command-line project trial, or see whether one still needs to be run." },
+      { x: 44, y: 69, label: "Pick an upgrade", detail: "Choose a bundled candidate and reveal its before-and-after project check and verdict." },
+      { x: 86, y: 69, label: "Open upgrade demo", detail: "Open the recorded controlled upgrade, including the checks and proposed dependency changes.", left: true },
+      { x: 54, y: 85, label: "Open regression demo", detail: "Open the recorded example where a baseline project check passed and the upgraded fixture failed." },
+    ],
+  },
   compare: {
     file: "candidate", width: 904, height: 193, caption: "Candidate picker from the bundled offline replay",
     markers: [

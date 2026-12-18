@@ -95,6 +95,19 @@ export const topics: GuideTopic[] = [
     link: { href: "/demo/candidates?mode=replay", label: "Compare outcomes in the offline replay" },
   },
   {
+    id: "trial-shortcuts", title: "Dashboard trial shortcuts and bundled examples",
+    keywords: "deployment smoke evidence view saved CLI trial pick an upgrade open upgrade demo open regression demo sidebar",
+    simple: [
+      "The two shortcuts above Bundled examples open evidence saved on this machine. The three links inside Bundled examples let you explore KAVACH’s sample upgrades.",
+      "Try Pick an upgrade for an example you can open immediately. The other demo pages can be empty on a fresh checkout until their local reports have been generated.",
+    ],
+    technical: [
+      "Deployment smoke evidence opens the latest local comparison saved by verify:deployment --save. It reports matched response text and HTTP outcomes for the selected route. View saved CLI trial opens the latest project-trial CLI summary with its recorded check outcomes.",
+      "Pick an upgrade supports bundled offline replay and a locally recorded comparison. Generate the other two fixture reports with npm run trial and npm run demo:regression. Those reports describe controlled fixtures.",
+    ],
+    link: { href: "/#dashboard-trial-shortcuts", label: "Find the shortcuts on the dashboard" },
+  },
+  {
     id: "compare", title: "Compare candidates and bundled demos",
     keywords: "ranking smallest verified upgrade fixture replay regression screenshot local recording lodash try demo",
     simple: ["Pick an upgrade lets you choose a candidate and reveal what happened to the same project check before and after. Offline replay shows recorded fixture evidence immediately.", "Open upgrade demo shows a saved controlled upgrade. Open regression demo shows a saved example of a check breaking. Those two pages can be empty until their local demos have run."],
