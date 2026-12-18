@@ -68,6 +68,12 @@ test("opens a saved scan, ranks upgrades, shows a regression and exports evidenc
     await page.getByRole("link", { name: "Open local History" }).click();
     const project = page.locator(".history-group").filter({ has: page.getByRole("heading", { name: "Browser test fixture", exact: true }) });
     await project.getByRole("link", { name: /GitHub Actions.*1\.0\.1/ }).click();
+    const checks = page.getByRole("table", { name: "Before-and-after checks · Attempt 1" });
+    await expect(checks.getByRole("columnheader", { name: "Baseline" })).toBeVisible();
+    await expect(checks.getByRole("columnheader", { name: "Candidate" })).toBeVisible();
+    await expect(checks.getByRole("row").filter({ hasText: "Open the project list" }).last()).toContainText("Passed");
+    const advisoryTable = page.getByRole("table", { name: "Advisory comparison · Attempt 1" });
+    await expect(advisoryTable.getByRole("row", { name: /FIXTURE-1/ })).toContainText("Cleared");
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("region", { name: "Download report" }).getByRole("link", { name: "Markdown", exact: true }).click(),
