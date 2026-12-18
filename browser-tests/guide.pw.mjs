@@ -51,10 +51,14 @@ test("opens the guide, searches controls, and switches the explanation", async (
   await page.goto("/");
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Guide" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("The KAVACH guide");
+  const technical = page.getByRole("button", { name: "Technical", exact: true });
+  await expect(async () => {
+    await technical.click();
+    await expect(technical).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+  }).toPass({ timeout: 8000 });
   await page.getByRole("searchbox").fill("offline archive");
   await expect(page.locator("#advisories")).toBeVisible();
   await expect(page.locator("#history")).toBeHidden();
-  await page.getByRole("button", { name: "Technical", exact: true }).click();
   await expect(page.locator("#advisories")).toContainText("exact package/version");
   await page.getByRole("searchbox").fill("zz-no-match");
   await expect(page.getByText("No matching topics.")).toBeVisible();

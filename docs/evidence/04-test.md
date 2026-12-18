@@ -1,5 +1,7 @@
 # 04 — Test
 
+Land Acquisition hosted rerun: Attempt 2 of run 49796898563 used source commit d824fcd280332310f5ff5acf5369d4b737186edb and disposable backend data. The baseline Vite 5.4.21 and candidate 6.4.6 both passed the build, Administrator sign-in and seeded project-list browser check, and required API check. Verified both installed lockfile artifacts against the reviewed baseline fingerprint. A fresh advisory comparison cleared 10 advisories, retained two, and introduced none. The dashboard History report shows paired check and advisory tables. [Hosted attempt](https://github.com/prakharmsd/Land_Acquisition_Platform/actions/runs/49796898563/attempts/2)
+
 ## Test strategy
 - Unit-test lockfile parsing, OSV request/response handling, pagination, advisory hydration, report status, and scan failure states.
 - Keep live OSV calls out of unit tests by injecting a fetch implementation.

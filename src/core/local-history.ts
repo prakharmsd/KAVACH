@@ -35,6 +35,7 @@ export interface HistoryReport extends HistoryEntry {
   firstFailure?: UpgradeVerdict["firstFailure"];
   scan?: StoredScanRecord;
   checks: ReportCheck[];
+  pairedChecks?: { attempt: number; rows: { name: string; baseline: string; candidate: string }[] }[];
   advisories?: (AdvisoryComparison & { attempt?: number })[];
   links?: { label: string; url: string }[];
   raw: unknown;
@@ -128,6 +129,17 @@ async function ciHistory(scan: Pick<StoredScanRecord, "id">, project: string, ru
       return url ? [{ label: `GitHub Actions attempt ${item.runAttempt}`, url }] : [];
     })],
     checks: attempts.flatMap(item => item.checks.map(check => ({ name: `Attempt ${item.runAttempt} · ${check.phase} · ${ciCheckLabel(check.check, run.checkTitle)}`, result: sourceLabels[check.result] ?? check.result }))),
+    pairedChecks: attempts.flatMap(item => {
+      if (!item.runAttempt || !item.checks.length) return [];
+      const names = [...new Set(item.checks.map(check => check.check))];
+      const result = (check: string, phase: "baseline" | "upgrade") => {
+        const outcome = item.checks.find(entry => entry.check === check && entry.phase === phase)?.result;
+        return outcome ? sourceLabels[outcome] ?? outcome : "No result";
+      };
+      return [{ attempt: item.runAttempt, rows: names.map(check => ({
+        name: ciCheckLabel(check, run.checkTitle), baseline: result(check, "baseline"), candidate: result(check, "upgrade"),
+      })) }];
+    }),
     advisories, raw: { run, attempts, advisories } };
 }
 
