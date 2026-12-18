@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+test("documents every dashboard trial shortcut with a screenshot and pointer", async ({ page }) => {
+  await page.goto("/guide#trial-shortcuts");
+  const topic = page.locator("#trial-shortcuts");
+  await expect(topic.getByRole("img", { name: "Dashboard trial shortcuts and bundled examples" })).toBeVisible();
+  const names = ["Deployment smoke evidence", "View saved CLI trial", "Pick an upgrade", "Open upgrade demo", "Open regression demo"];
+  for (const [index, name] of names.entries()) {
+    const marker = topic.getByRole("button", { name: `${index + 1}. ${name}`, exact: true });
+    await marker.click();
+    await expect(marker).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
 test("opens each next-step explanation in the selected mode", async ({ page }) => {
   const targets = [
     ["Scan incomplete", "advisories"],

@@ -123,7 +123,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <div className="panel-foot"><span>DATA SOURCE</span><strong>{report?.dataSource ?? "OSV.dev"}</strong><span className="foot-separator">/</span><span>SCAN TIME</span><strong>{report ? new Date(report.generatedAt).toLocaleString() : "Not run"}</strong>{report?.cacheUpdatedAt && <><span className="foot-separator">/</span><span>CACHE</span><strong>{new Date(report.cacheUpdatedAt).toLocaleString()}</strong></>}</div>
         </article>
 
-        <aside className="side-column">
+        <aside className="side-column" id="dashboard-trial-shortcuts">
           <a className="secondary-button" href="/deployments">Deployment smoke evidence ↗</a>
           {!scanId && <a className="secondary-button" href="/trials/latest">View saved CLI trial ↗</a>}
           {!scanId && <article id="upgrade-trial" className="panel trial-panel">
