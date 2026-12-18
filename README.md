@@ -162,6 +162,16 @@ Additional import proposals support minimatch majors up to 5 moving to 9, 10, or
 
 ### Check a deployed route before and after an upgrade
 
+For existing pnpm, Bun, uv, Poetry, or standard Python deployments, compare matching baseline and candidate lockfiles and the same HTTP route:
+
+```sh
+npm run --silent trial:paired -- before/pnpm-lock.yaml after/pnpm-lock.yaml example-package 2.0.0 https://baseline.example/health https://candidate.example/health "Service ready"
+```
+
+The JSON includes the locked versions, lockfile fingerprints, advisory changes, and both HTTP outcomes. The command reads files and queries advisories. It relies on you to supply each deployment’s matching lockfile and covers only the named route. Exit codes are 0 for checks passed, 1 for a regression or advisories requiring review, and 2 for inconclusive evidence or invalid input.
+
+The glob 8 or 9 to 10 migration proposal rewrites a default import to the named `glob` export. Review the diff and verify calling conventions and behavior in the project trial.
+
 Run this command against two deployments you maintain. Use the same unauthenticated route and response text in both deployments.
 
 ```sh

@@ -65,7 +65,7 @@ export const topics: GuideTopic[] = [
     id: "trial", title: "Run before-and-after checks",
     keywords: "Docker GitHub Actions GitLab CI project tests build browser smoke API integration required checks suggested checks approval",
     simple: ["Open a saved npm scan and choose an upgrade. Select local Docker or a configured GitHub Actions workflow. Approve the run after reviewing the dependency, version, and checks.", "Use What would change this verdict? to review or edit a suggested check. Pick a real action your project needs to keep working, such as opening its sign-in form."],
-    technical: ["Use a matching lockfile and the same named checks for baseline and candidate. Local Docker trials use a disposable environment. Hosted trials require the workflow, matching repository ref, and access to its run and artifacts.", "A build checks compilation. Browser, API, and required project checks add targeted behavior coverage where supported. The deployment smoke CLI can separately compare the same HTTP route against two deployments."],
+    technical: ["Use a matching lockfile and the same named checks for baseline and candidate. Local Docker trials use a disposable environment. Hosted trials require the workflow, matching repository ref, and access to its run and artifacts.", "A build checks compilation. Browser, API, and required project checks add targeted behavior coverage where supported. Use npm run trial:paired for supplied pnpm, Bun text, uv, Poetry, or standard Python lockfiles and the same route on two running deployments."],
     link: { href: "/history", label: "Open a saved scan to start" },
   },
   {
