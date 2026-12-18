@@ -45,7 +45,13 @@ For a [Pipenv spec 6 lockfile](https://pipenv.pypa.io/en/stable/pipfile.html), u
 
 For [Deno lockfiles](https://docs.deno.com/examples/dependency_lockfile_tutorial/) v4 and v5, upload `deno.lock` or use `npm run scan:file -- path/to/deno.lock`. Checks cover exact npm coordinates and assume those coordinates refer to the public npm registry. Files with JSR or remote imports retain npm findings and report incomplete coverage. KAVACH never invokes Deno during a scan.
 
-For [Yarn Classic](https://classic.yarnpkg.com/en/docs/yarn-lock) v1, upload `yarn.lock` or use `npm run scan:file -- path/to/yarn.lock`. KAVACH checks exact versions backed by public Yarn or npm registry tarballs. Git, local, alias, and private registry entries make coverage incomplete. Yarn Berry lockfiles are unsupported. Scanning reads the lockfile without invoking Yarn.
+For pnpm, upload `pnpm-lock.yaml` or run `npm run scan:file -- path/to/pnpm-lock.yaml`. KAVACH reads formats 5.4, 6.0 and 9.0 and queries exact, registry-style npm coordinates across the lockfile. Use the root lockfile for a shared workspace. Workspace links do not supply advisory coordinates, and unsupported package sources make the scan incomplete. This path does not invoke pnpm.
+
+For Python's standard lockfile, upload `pylock.toml` or run `npm run scan:file -- path/to/pylock.toml`. Format 1.0 is supported for exact pins with public PyPI artifacts. KAVACH checks the recorded versions across environments without evaluating markers or installing packages. Local, VCS, direct archive, and alternate-source entries make the report incomplete.
+
+Upload `yarn.lock` for Yarn Classic v1 or Yarn Berry metadata versions 4, 5, 6, 8 and 10. Use `bun.lock` for Bun text lockfile versions 0 and 1. These scans read supported npm registry resolutions without invoking Yarn or Bun. Unsupported sources make coverage incomplete.
+
+Upload `poetry.lock` (format 2.0 or 2.1) or `uv.lock` (format 1) to scan exact PyPI pins across recorded groups and environments. KAVACH does not evaluate markers, resolve environments, or install packages. Unsupported external and local sources make a scan incomplete.
 
 For [Gradle dependency locking](https://docs.gradle.org/current/userguide/dependency_locking.html), upload `gradle.lockfile` or `buildscript-gradle.lockfile`, or pass its path to `npm run scan:file`. KAVACH checks exact coordinates across the locked configurations against Maven Central advisory data. It does not run Gradle or inspect repository configuration. Changing versions such as snapshots and unsupported records make coverage incomplete. Scan each subproject's lockfile for its locked coordinates.
 
