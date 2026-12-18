@@ -26,7 +26,7 @@ export const topics: GuideTopic[] = [
       { manager: "npm", names: ["package-lock.json", "npm-shrinkwrap.json"], technical: "Lockfile versions 2 and 3." },
       { manager: "Yarn Classic", names: ["yarn.lock"], technical: "Yarn v1 with supported public npm registry entries." },
       { manager: "Deno", names: ["deno.lock"], technical: "Versions 4 and 5, npm entries only." },
-      { manager: "pip or Pipenv", names: ["requirements.txt", "requirements-dev.txt", "requirements-test.txt", "requirements-prod.txt", "Pipfile.lock"], technical: "Use exact pins in requirements files. Pipenv reads locked packages." },
+      { manager: "pip or Pipenv", names: ["requirements.txt", "requirements-dev.txt", "requirements-test.txt", "requirements-prod.txt", "requirements-ci.txt", "Pipfile.lock"], technical: "Use exact pins in requirements files. Pipenv reads locked packages." },
       { manager: "Cargo", names: ["Cargo.lock"], technical: "Versions 3 and 4, crates.io packages." },
       { manager: "Go modules", names: ["go.sum"], technical: "May contain retained versions that the current build no longer selects." },
       { manager: "NuGet", names: ["packages.lock.json"], technical: "Lockfile versions 1 and 2." },

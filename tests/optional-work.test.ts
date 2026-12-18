@@ -16,6 +16,7 @@ it("rewrites only the matching runtime default import", () => {
   expect(namedMigrationExport("lru-cache", 6, 11)).toBe("LRUCache");
   expect(namedMigrationExport("lru-cache", 6, 9)).toBe("LRUCache");
   expect(namedMigrationExport("lru-cache", 7, 10)).toBe("LRUCache");
+  expect(namedMigrationExport("lru-cache", 8, 9)).toBe("LRUCache");
   expect(namedMigrationExport("lru-cache", 9, 10)).toBeUndefined();
 });
 

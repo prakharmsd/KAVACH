@@ -124,6 +124,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </article>
 
         <aside className="side-column">
+          <a className="secondary-button" href="/deployments">Deployment smoke evidence ↗</a>
           {!scanId && <a className="secondary-button" href="/trials/latest">View saved CLI trial ↗</a>}
           {!scanId && <article id="upgrade-trial" className="panel trial-panel">
             <div className="panel-heading compact-heading"><h2>Bundled examples</h2></div>
