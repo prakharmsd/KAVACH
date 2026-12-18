@@ -47,7 +47,9 @@ export function parseBunLock(text: string, limit: number) {
   const value: unknown = parseJsonc(text.replace(/^\uFEFF/, ""), errors, { allowTrailingComma: true });
   if (errors.length) throw new Error("bun.lock is not valid JSON with comments");
   const lock = mapping(value);
-  if (lock.lockfileVersion !== 1 && lock.lockfileVersion !== 0) throw new Error("Expected text bun.lock version 0 or 1");
+  if (lock.lockfileVersion !== 2 && lock.lockfileVersion !== 1 && lock.lockfileVersion !== 0) {
+    throw new Error("Expected text bun.lock version 0, 1, or 2");
+  }
   return scanCoordinates(Object.entries(mapping(lock.packages)), limit, entry => {
     if (!Array.isArray(entry) || typeof entry[0] !== "string") return "";
     if (/@workspace:[^@]+$/.test(entry[0])) return null;

@@ -24,9 +24,9 @@ export const topics: GuideTopic[] = [
     ],
     files: [
       { manager: "npm", names: ["package-lock.json", "npm-shrinkwrap.json"], technical: "Lockfile versions 2 and 3." },
-      { manager: "pnpm", names: ["pnpm-lock.yaml"], technical: "Formats 5.4, 6.0 and 9.0. Uses exact npm coordinates from the packages table. Select the shared root lockfile for a workspace." },
+      { manager: "pnpm", names: ["pnpm-lock.yaml"], technical: "Formats 5.3, 5.4, 6.0, 6.1, 9.0 and 13.0. Uses exact npm coordinates from the packages table. Select the shared root lockfile for a workspace." },
       { manager: "Yarn", names: ["yarn.lock"], technical: "Classic v1 and Berry metadata versions 4, 5, 6, 8 and 10. Uses supported npm resolutions." },
-      { manager: "Bun", names: ["bun.lock"], technical: "Text lockfile versions 0 and 1 with supported registry pins." },
+      { manager: "Bun", names: ["bun.lock", "bun.lockb"], technical: "Text versions 0–2 and binary format 2. Uses supported npm registry pins." },
       { manager: "Deno", names: ["deno.lock"], technical: "Versions 4 and 5, npm entries only." },
       { manager: "pip or Pipenv", names: ["requirements.txt", "requirements-dev.txt", "requirements-test.txt", "requirements-prod.txt", "requirements-ci.txt", "Pipfile.lock"], technical: "Use exact pins in requirements files. Pipenv reads locked packages." },
       { manager: "Python standard lockfile", names: ["pylock.toml"], technical: "Format 1.0. Scans exact public PyPI pins across recorded environments. Environment markers are not evaluated." },

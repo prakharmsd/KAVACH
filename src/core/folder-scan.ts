@@ -2,9 +2,10 @@ const jsonFiles = new Set(["package-lock.json", "packages.lock.json", "composer.
 export const pythonRequirementsNames = new Set(["requirements.txt", "requirements-dev.txt", "requirements-test.txt", "requirements-prod.txt", "requirements-ci.txt"]);
 const textFiles = new Set([...pythonRequirementsNames, "pylock.toml", "poetry.lock", "uv.lock", "Cargo.lock", "go.sum",
   "Gemfile.lock", "gems.locked", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "gradle.lockfile", "buildscript-gradle.lockfile"]);
-export const dependencyFileNames = new Set([...jsonFiles, ...textFiles]);
+export const dependencyFileNames = new Set([...jsonFiles, ...textFiles, "bun.lockb"]);
 
 export function dependencyFileContentType(fileName: string) {
+  if (fileName === "bun.lockb") return "application/octet-stream";
   if (jsonFiles.has(fileName)) return "application/json";
   if (textFiles.has(fileName)) return "text/plain";
   return undefined;

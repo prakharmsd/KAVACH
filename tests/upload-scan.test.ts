@@ -40,9 +40,10 @@ snapshots:
 });
 
 it.each([
+  ["pnpm-lock.yaml", "npm", "lockfileVersion: 5.3\npackages:\n  /demo/1.2.3:\n    resolution: {integrity: sha512-fixture}\n"],
   ["pnpm-lock.yaml", "npm", "lockfileVersion: 5.4\npackages:\n  /demo/1.2.3:\n    resolution: {integrity: sha512-fixture}\n"],
   ["yarn.lock", "npm", '__metadata:\n  version: 8\n"demo@npm:^1":\n  version: 1.2.3\n  resolution: "demo@npm:1.2.3"\n  linkType: hard\n'],
-  ["bun.lock", "npm", '{"lockfileVersion":1,"packages":{"demo":["demo@1.2.3","",{},"sha512-fixture",],},}'],
+  ["bun.lock", "npm", '{"lockfileVersion":2,"packages":{"demo":["demo@1.2.3","",{},"sha512-fixture",],},}'],
   ["poetry.lock", "PyPI", '[[package]]\nname="demo"\nversion="1.2.3"\n[metadata]\nlock-version="2.1"\n'],
   ["uv.lock", "PyPI", 'version=1\n[[package]]\nname="demo"\nversion="1.2.3"\nsource={registry="https://pypi.org/simple"}\n'],
 ])("scans an exact pin from %s", async (name, ecosystem, lock) => {
@@ -78,11 +79,11 @@ it.each([
   expect(String(fetcher.mock.calls[0]?.[1]?.body)).not.toContain("local");
 });
 
-it("deduplicates pnpm v6 peer variants", async () => {
+it.each(["6.0", "6.1"])("deduplicates pnpm %s peer variants", async version => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-pnpm6-test-"));
   temporaryDirectories.push(directory);
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
-  const report = await scanDependencyFileText("pnpm-lock.yaml", `lockfileVersion: '6.0'
+  const report = await scanDependencyFileText("pnpm-lock.yaml", `lockfileVersion: '${version}'
 packages:
   /demo@1.2.3(peer@1.0.0):
     resolution: {integrity: sha512-fixture}
@@ -90,6 +91,28 @@ packages:
     resolution: {integrity: sha512-fixture}
 `, "workspace", { fetcher, cacheFilePath: path.join(directory, "cache.json") });
   expect(report).toMatchObject({ status: "clean", ecosystem: "npm", packagesScanned: 1 });
+});
+
+it("scans both YAML documents and reports unsupported compact pnpm sources", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-pnpm13-test-"));
+  temporaryDirectories.push(directory);
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}, {}] }));
+  const report = await scanDependencyFileText("pnpm-lock.yaml", `lockfileVersion: '9.0'
+packages:
+  tool@1.0.0:
+    resolution: {integrity: sha512-fixture}
+---
+lockfileVersion: '13.0'
+packages:
+  demo@1.2.3:
+    integrity: sha512-fixture
+  alternate@1.0.0:
+    integrity: sha512-fixture
+    tarball: https://example.test/alternate.tgz
+`, "fixture", { fetcher, cacheFilePath: path.join(directory, "cache.json") });
+  expect(report).toMatchObject({ status: "incomplete", ecosystem: "npm", packagesScanned: 2 });
+  expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body)).queries.map((query: { package: { name: string } }) => query.package.name))
+    .toEqual(["tool", "demo"]);
 });
 
 it("queries public pylock pins and marks direct sources incomplete", async () => {
