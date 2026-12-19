@@ -2,7 +2,11 @@
 
 KAVACH helps developers inspect dependency risk and review a controlled upgrade using project-specific evidence. Use the CLI or local dashboard to scan npm v2/v3 lockfiles, NuGet `packages.lock.json`, Composer `composer.lock`, PyPI `requirements.txt` and `Pipfile.lock`, Cargo.lock v3/v4, Go `go.sum`, and Ruby Bundler `Gemfile.lock`.
 
-**[Watch the three-minute walkthrough](https://github.com/prakharmsd/KAVACH/releases/download/v0.3.3/KAVACH-Walkthrough.mp4)** · [Walkthrough notes](docs/evidence/09-demo.md) · [Release](https://github.com/prakharmsd/KAVACH/releases/tag/v0.3.3)
+## Three-minute walkthrough
+
+https://github.com/user-attachments/assets/6a661267-6356-4fae-af1f-473cfc5c6938
+
+[Download the full-quality MP4](https://github.com/prakharmsd/KAVACH/releases/download/v0.3.3/KAVACH-Walkthrough.mp4) · [Walkthrough notes](docs/evidence/09-demo.md) · [Release](https://github.com/prakharmsd/KAVACH/releases/tag/v0.3.3)
 
 ## Status
 Competition MVP in active development. KAVACH supports read-only npm, exact-pin PyPI, crates.io, and Go dependency scans, advisory-backed reports, a local dashboard and cache, and a controlled upgrade trial on the bundled fixture. It is not a guarantee of security or an automatic repair tool.
