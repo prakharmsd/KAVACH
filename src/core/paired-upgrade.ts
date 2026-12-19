@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { compareDeployments } from "./deployed-smoke.ts";
 import { parseBunLock } from "./modern-js-locks.ts";
 import { parsePnpmLock } from "./pnpm-lock.ts";
+import { isPylockFileName } from "./folder-scan.ts";
 import { parsePylock } from "./pylock.ts";
 import { parsePythonIndexLock } from "./python-index-lock.ts";
 import { normalizePythonName } from "./python-requirements.ts";
@@ -11,11 +12,12 @@ import { compareUpgradeAdvisories } from "./upgrade-advisories.ts";
 export function lockedVersions(fileName: string, text: string, name: string): string[] {
   if (Buffer.byteLength(text) > MAX_LOCKFILE_BYTES) throw new Error("Lockfile exceeds the maximum size");
   let packages;
-  switch (fileName) {
+  const format = isPylockFileName(fileName) ? "pylock.toml" : fileName;
+  switch (format) {
     case "pnpm-lock.yaml": packages = parsePnpmLock(text, MAX_LOCKED_PACKAGES).packages; break;
     case "bun.lock": packages = parseBunLock(text, MAX_LOCKED_PACKAGES).packages; break;
     case "uv.lock":
-    case "poetry.lock": packages = parsePythonIndexLock(fileName, text, MAX_LOCKED_PACKAGES).packages; break;
+    case "poetry.lock": packages = parsePythonIndexLock(format, text, MAX_LOCKED_PACKAGES).packages; break;
     case "pylock.toml": packages = parsePylock(text, MAX_LOCKED_PACKAGES).packages; break;
     default: throw new Error("Choose matching pnpm, Bun text, uv, Poetry, or pylock.toml files");
   }

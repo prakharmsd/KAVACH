@@ -184,3 +184,9 @@ Automated paired fixtures: Used Codex to automate preparing pinned dependencies,
 ## Dashboard entry and trial coverage
 
 The local suite passed 207 unit tests, type checking, and the production build. All 10 browser tests passed with one worker. The parallel run timed out once in the existing footer touch test. The browser journeys verified the recorded regression download and the saved-trial coverage table with completed CI status supplied by a test fixture.
+
+## Hosted Next.js preset on KAVACH
+
+Both phases built the Next.js dashboard, opened the recorded replay in Chrome, and passed dependency-tree validation. The uploaded lockfiles resolved docx 9.16.2 before and 9.18.0 after. The run used KAVACH itself and did not change BlogHub. The browser check covered opening the replay. Report export and authenticated API flows were outside this check. [Hosted run](https://github.com/prakharmsd/KAVACH/actions/runs/50467726564)
+
+Named standard Python lockfiles such as pylock.production.toml now use the same PyPI parser and incomplete-result handling as pylock.toml in folder discovery, uploads, the CLI, advisory refresh, and paired comparisons. The Guide lists both filename forms.

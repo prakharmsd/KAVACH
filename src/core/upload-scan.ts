@@ -20,7 +20,7 @@ import { parseBunLock, parseYarnBerryLock } from "./modern-js-locks.ts";
 import { parseBunLockb } from "./bun-lockb.ts";
 import { parseYarnClassicLock } from "./yarn-classic-lock.ts";
 import { parseGradleLock } from "./gradle-lock.ts";
-import { pythonRequirementsNames } from "./folder-scan.ts";
+import { isPylockFileName, pythonRequirementsNames } from "./folder-scan.ts";
 
 export async function scanBunBinaryLock(file: Uint8Array, targetName: string, options: UploadedLockScanOptions = {}) {
   if (file.byteLength > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError("bun.lockb exceeds the maximum size");
@@ -179,11 +179,12 @@ export async function scanDependencyFileText(
       return buildIncompleteReport(targetName, 0, readableError(error), undefined, fileName, undefined, "RubyGems");
     }
   }
-  if (fileName === "pylock.toml" || fileName === "poetry.lock" || fileName === "uv.lock") {
+  const pythonLockFormat = isPylockFileName(fileName) ? "pylock.toml" : fileName;
+  if (pythonLockFormat === "pylock.toml" || pythonLockFormat === "poetry.lock" || pythonLockFormat === "uv.lock") {
     if (Buffer.byteLength(text) > (options.maxBytes ?? MAX_LOCKFILE_BYTES)) throw new LockfileInputError(`${fileName} exceeds the maximum size`);
     try {
       const limit = options.maxPackages ?? MAX_LOCKED_PACKAGES;
-      const { packages, skipped } = fileName === "pylock.toml" ? parsePylock(text, limit) : parsePythonIndexLock(fileName, text, limit);
+      const { packages, skipped } = pythonLockFormat === "pylock.toml" ? parsePylock(text, limit) : parsePythonIndexLock(pythonLockFormat, text, limit);
       if (!packages.length) return buildIncompleteReport(targetName, 0, "No supported public PyPI pins were present.", undefined, fileName, undefined, "PyPI");
       const report = await scanWithAdvisoryFallback(packages, targetName, options);
       if (report.dataSource) report.dataSource += ` · ${fileName} pins across environments; markers are not evaluated`;

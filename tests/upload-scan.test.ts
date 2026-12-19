@@ -115,11 +115,13 @@ packages:
     .toEqual(["tool", "demo"]);
 });
 
-it("queries public pylock pins and marks direct sources incomplete", async () => {
+it.each(["pylock.toml", "pylock.production.toml"])("queries public %s pins and marks direct sources incomplete", async name => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "kavach-pylock-test-"));
   temporaryDirectories.push(directory);
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ results: [{}] }));
-  const file = { name: "pylock.toml", webkitRelativePath: "app/pylock.toml" };
+  const file = { name, webkitRelativePath: `app/${name}` };
+  expect(dependencyFileContentType(name)).toBe("text/plain");
+  expect(dependencyFileContentType("pylock.a.b.toml")).toBeUndefined();
   expect(folderCandidates([file])).toEqual([file]);
   const report = await scanDependencyFileText(file.name, `lock-version = "1.0"
 created-by = "test"

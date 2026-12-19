@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { dependencyFileContentType, dependencyFileNames, folderCandidates } from "@/core/folder-scan";
+import { dependencyFileContentType, folderCandidates } from "@/core/folder-scan";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
@@ -45,7 +45,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
       setError("Choose a supported dependency file such as package-lock.json, yarn.lock, gradle.lockfile, or buildscript-gradle.lockfile.");
       return;
     }
-    if (!dependencyFileNames.has(file.name)) {
+    if (!dependencyFileContentType(file.name)) {
       setError("Choose a supported dependency file such as package-lock.json, pnpm-lock.yaml, or requirements.txt.");
       return;
     }
@@ -92,7 +92,7 @@ export function ProjectScanForm({ goCacheStatus }: ProjectScanFormProps) {
     const file = mode === "folder" ? folderFile : form?.get("lockfile");
     const projectName = String(form?.get("projectName") ?? "").trim();
     if (!(file instanceof File) || file.size === 0) { setError("Choose a dependency file before updating the local database."); return; }
-    if (!dependencyFileNames.has(file.name)) { setError("Choose a supported dependency file such as package-lock.json, pnpm-lock.yaml, or requirements.txt."); return; }
+    if (!dependencyFileContentType(file.name)) { setError("Choose a supported dependency file such as package-lock.json, pnpm-lock.yaml, or requirements.txt."); return; }
     if (file.size > MAX_FILE_BYTES) { setError("This dependency file is larger than the 8 MiB limit."); return; }
     if (!projectName) { setError("Add a project label before updating the local database."); return; }
     setBusy(true);
