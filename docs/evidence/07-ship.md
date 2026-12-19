@@ -51,3 +51,9 @@ GitLab published both files under `kavach-evidence/`. I downloaded them individu
 | --- | --- |
 | `report.json` | `1c8718cdf2f4fd5610d94841d41459813b7731ef1c3033bcaa79300ca111e784` |
 | `proposal.diff` | `769623a4e5c71f1ed7d256625db99cfe04feb517ada3832bdb005b2b2a7bf995` |
+
+## Judge release v0.3.3
+
+- Open **Try a recorded upgrade** on the dashboard. Pick either bundled candidate, reveal its verdict, and download the sample Markdown report. The replay uses recorded fixture evidence and works without configuring a trial runner.
+- [Release and source download](https://github.com/prakharmsd/KAVACH/releases/tag/v0.3.3) · [Dashboard and Guide PR](https://github.com/prakharmsd/KAVACH/pull/33) · [Hosted dashboard validation](https://github.com/prakharmsd/KAVACH/actions/runs/50332767293) · [Real Land Acquisition verification](https://github.com/prakharmsd/Land_Acquisition_Platform/actions/runs/50329606284)
+- The independent first-use session is pending. Give the participant only the dashboard and this prompt: “Choose the upgrade you would review for adoption, explain what happened to the other candidate, and save a report you could share.” Record their choice, observed friction, and whether they completed the download without help.
