@@ -32,6 +32,19 @@ Show the release and the evidence pack. Explain that Codex helped implement the 
 - Show the report and trial sections in separate shots if the viewport cannot make both readable.
 - Save the final recording and any screenshots under `docs/evidence/` only after visually reviewing them for private project names or paths.
 
-## Capture status — 2026-12-05
+## Original capture — 2026-12-05
 - Screenshot complete. The image shows the disposable `kavach-demo-live-access` scan, its findings state, and the successful controlled fixture trial; it contains no personal target paths.
-- Video remains pending. Snip & Sketch on this machine only offers still capture, and temporary browser-recorder installation did not complete. Do not claim a recording exists.
+- The initial session produced a still capture. The finished walkthrough is linked below.
+
+## Recorded walkthrough
+
+[Watch the three-minute MP4](KAVACH-Walkthrough.mp4). The narrated video opens with the upgrade decision, then follows the pointer through the dashboard, the two recorded candidates, and the downloaded sample report. Callouts highlight advisory clearance and the project-list regression. It closes with the real Land Acquisition verification and the Codex evidence.
+
+- 0:00 — What KAVACH helps maintainers decide
+- 0:20 — Choose a dependency file
+- 0:43 — Open the bundled candidate comparison
+- 1:03 — Review the passing candidate
+- 1:27 — See the project-list regression
+- 1:53 — Inspect the downloaded report
+- 2:13 — Review the Land Acquisition hosted checks
+- 2:38 — Find the release and Codex evidence
