@@ -29,7 +29,7 @@ export const topics: GuideTopic[] = [
       { manager: "Bun", names: ["bun.lock", "bun.lockb"], technical: "Text versions 0–2 and binary format 2. Uses supported npm registry pins." },
       { manager: "Deno", names: ["deno.lock"], technical: "Versions 4 and 5, npm entries only." },
       { manager: "pip or Pipenv", names: ["requirements.txt", "requirements-dev.txt", "requirements-test.txt", "requirements-prod.txt", "requirements-ci.txt", "Pipfile.lock"], technical: "Use exact pins in requirements files. Pipenv reads locked packages." },
-      { manager: "Python standard lockfile", names: ["pylock.toml"], technical: "Format 1.0. Scans exact public PyPI pins across recorded environments. Environment markers are not evaluated." },
+      { manager: "Python standard lockfile", names: ["pylock.toml", "pylock.<name>.toml"], technical: "Format 1.0. Scans exact public PyPI pins across recorded environments. Environment markers are not evaluated." },
       { manager: "Poetry", names: ["poetry.lock"], technical: "Formats 2.0 and 2.1. Scans exact PyPI pins across groups." },
       { manager: "uv", names: ["uv.lock"], technical: "Format 1. Scans exact public PyPI pins across recorded environments." },
       { manager: "Cargo", names: ["Cargo.lock"], technical: "Versions 3 and 4, crates.io packages." },

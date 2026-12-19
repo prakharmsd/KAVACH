@@ -3,7 +3,7 @@ import { advisoryCacheStatus, cacheAdvisories, cachedPackageCoordinates, recordA
 import { scanNpmRegistryPackages } from "@/core/npm-audit";
 import { scanOsvPackages } from "@/core/osv";
 import { LockfileInputError, scanBunBinaryLock, scanDependencyFileText } from "@/core/upload-scan";
-import { dependencyFileContentType } from "@/core/folder-scan";
+import { dependencyFileContentType, isPylockFileName } from "@/core/folder-scan";
 
 export const runtime = "nodejs";
 
@@ -49,8 +49,8 @@ export async function POST(request: Request): Promise<Response> {
     const bytes = await readDependencyUpload(request);
     const report = fileName === "bun.lockb" ? await scanBunBinaryLock(bytes, name)
       : await scanDependencyFileText(fileName, new TextDecoder().decode(bytes), name);
-    const partialRegistryRefresh = ["deno.lock", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "pylock.toml", "poetry.lock",
-      "uv.lock", "gradle.lockfile", "buildscript-gradle.lockfile"].includes(fileName) && report.cacheUpdatedAt;
+    const partialRegistryRefresh = (isPylockFileName(fileName) || ["deno.lock", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb", "poetry.lock",
+      "uv.lock", "gradle.lockfile", "buildscript-gradle.lockfile"].includes(fileName)) && report.cacheUpdatedAt;
     if ((report.status === "incomplete" && !partialRegistryRefresh) || report.dataSource?.startsWith("Local advisory cache")) {
       const cache = await advisoryCacheStatus();
       const diagnostics = [...(report.providerErrors ?? [report.error ?? "Online advisory lookup failed."])];
